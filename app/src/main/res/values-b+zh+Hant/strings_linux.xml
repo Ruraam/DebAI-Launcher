@@ -10,6 +10,8 @@
     <string name="linux_step_download">正在下載 Debian 13 ARM64</string>
     <string name="linux_step_configure">設定系統</string>
     <string name="linux_step_forks">檢查程式能否啟動</string>
+    <string name="linux_step_keyring">初始化 pacman 金鑰圈</string>
+    <string name="linux_step_no_kernel">移除核心套件</string>
     <string name="linux_step_packages">安裝套件</string>
     <string name="linux_step_keymap">編譯鍵盤對應表</string>
     <string name="linux_step_cliamp">安裝 cliamp</string>
