@@ -14,6 +14,8 @@
     <string name="linux_step_download">Đang tải Debian 13 ARM64</string>
     <string name="linux_step_configure">Đang cấu hình hệ thống</string>
     <string name="linux_step_forks">Đang kiểm tra chương trình có khởi chạy được không</string>
+    <string name="linux_step_keyring">Đang khởi tạo keyring của pacman</string>
+    <string name="linux_step_no_kernel">Đang xóa gói kernel</string>
     <string name="linux_step_packages">Đang cài đặt gói</string>
     <string name="linux_step_keymap">Đang biên dịch keymap</string>
     <string name="linux_step_cliamp">Đang cài đặt cliamp</string>
@@ -242,5 +244,8 @@
     <string name="link_paused">đang tạm dừng. không thiết bị nào truy cập được thiết bị này và nó không theo thiết bị nào cho đến khi bạn tiếp tục.</string>
     <string name="link_activity">hoạt động</string>
     <string name="link_activity_none">chưa có gì</string>
+    <string name="linux_app_removes_package">Xóa gói %1$s và những gì chỉ gói này cần.</string>
+    <string name="linux_app_deletes_file">Xóa %1$s.</string>
+    <string name="linux_app_uninstall_failed">không gỡ cài đặt được %1$s</string>
     <string name="linux_error_rootfs_mismatch">Tải xuống Debian không khớp với tổng kiểm tra mong đợi; chưa có gì được cài đặt, hãy thử lại</string>
 </resources>

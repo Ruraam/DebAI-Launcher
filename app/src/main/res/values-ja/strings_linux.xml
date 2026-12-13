@@ -10,6 +10,8 @@
     <string name="linux_step_download">Debian 13 ARM64 をダウンロード中</string>
     <string name="linux_step_configure">システムの設定</string>
     <string name="linux_step_forks">プログラムの起動確認</string>
+    <string name="linux_step_keyring">pacman キーリングの初期化</string>
+    <string name="linux_step_no_kernel">カーネルパッケージの削除</string>
     <string name="linux_step_packages">パッケージのインストール</string>
     <string name="linux_step_keymap">キーマップのコンパイル</string>
     <string name="linux_step_cliamp">cliamp のインストール</string>
@@ -227,5 +229,8 @@
     <string name="link_paused">一時停止中。再開するまで、どのデバイスもこのデバイスに接続できず、このデバイスも他のデバイスに従いません。</string>
     <string name="link_activity">アクティビティ</string>
     <string name="link_activity_none">まだありません</string>
+    <string name="linux_app_removes_package">パッケージ %1$s と、それだけが必要としていたものを削除します。</string>
+    <string name="linux_app_deletes_file">%1$s を削除します。</string>
+    <string name="linux_app_uninstall_failed">%1$s をアンインストールできませんでした</string>
     <string name="linux_error_rootfs_mismatch">Debian のダウンロードが想定されるチェックサムと一致しません。何もインストールされていません。再試行してください</string>
 </resources>
