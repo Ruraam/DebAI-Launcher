@@ -115,6 +115,8 @@ class NativeTerminalView(
 
     internal var onFirstContent: () -> Unit = {}
 
+    internal var onInput: () -> Unit = {}
+
     private var hadContent = false
 
     var cellWidth = 1
@@ -468,6 +470,7 @@ class NativeTerminalView(
     private fun drawCursor(canvas: Canvas) {
         val x = cells.cursorX
         val y = cells.cursorY
+        if (session?.hasOutput != true) return
         if (!cells.cursorVisible || x < 0 || y < 0 || x >= cells.cols || y >= cells.rows || composingText.isNotEmpty()) return
         val col = if (cells.cursorWideTail && x > 0) x - 1 else x
         val i = cells.index(col, y)
@@ -666,7 +669,7 @@ class NativeTerminalView(
         when (val a = keys.key(s.vt, code, pressed)) {
             is TerminalKeyboard.Action.Send -> {
                 if (selection != null) clearSelection()
-                firstContent()
+                onInput()
                 s.send(a.bytes)
                 toBottom()
             }
@@ -678,14 +681,14 @@ class NativeTerminalView(
 
     override fun typeCodePoint(cp: Int) {
         val s = session ?: return
-        firstContent()
+        onInput()
         s.type(String(Character.toChars(cp)))
         toBottom()
     }
 
     override fun paste(text: String) {
         val s = session ?: return
-        firstContent()
+        onInput()
         s.paste(text)
         toBottom()
     }
