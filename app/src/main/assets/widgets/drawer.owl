@@ -434,6 +434,20 @@ panel "app drawer" {
     }
   }
 
+  // Always two lines tall, so a row keeps its height whichever apps fill it. A long word, like calculator, is set
+  // smaller, down to 9, so it doesn't break in the middle.
+  component Name(name, spacing = null) {
+    Text {
+      text: name
+      fontSize: clamp(112 / max(1, reduce(words(name), (longest, w) => max(longest, len(w)), 0)), 9, 12)
+      letterSpacing: spacing
+      align: center
+      maxLines: 2
+      minLines: 2
+      fill: width
+    }
+  }
+
   component Cell(a, picked) {
     Column {
       weight: 1
@@ -453,16 +467,7 @@ panel "app drawer" {
         menuShortcuts = shortcuts(a.key)
       }
       AppIcon { a: a }
-      // Always two lines tall, so a row keeps its height whichever apps fill it.
-      Text {
-        text: a.key == "l:ulpm-handler" ? "ULPM" : a.name
-        fontSize: 12
-        letterSpacing: a.name == "Back2OldGames" ? -1 : null
-        align: center
-        maxLines: 2
-        minLines: 2
-        fill: width
-      }
+      Name { name: a.key == "l:ulpm-handler" ? "ULPM" : a.name; spacing: a.name == "Back2OldGames" ? -1 : null }
       Popup {
         visible: menu == a.key && menuShortcuts != null
         position: above
@@ -500,6 +505,7 @@ panel "app drawer" {
       padding: [4, 10]
       radius: 16 * corners
       onTap: { haptic(); launcher("store:apps") }
+      onLongPress: { haptic(); menu = "launcher:store" }
       Box {
         size: 52
         radius: 12
@@ -507,7 +513,15 @@ panel "app drawer" {
         align: center
         Image { src: bag; size: 34; tint: accent; label: str.appStore }
       }
-      Text { text: str.appStore; fontSize: 12; align: center; maxLines: 2; minLines: 2; fill: width }
+      Name { name: str.appStore }
+      Popup {
+        visible: menu == "launcher:store"
+        position: above
+        onDismiss: menu = ""
+        width: 200
+        gap: 0
+        Text { text: str.pin; fontSize: 15; fill: width; padding: [12, 12]; onTap: { menu = ""; appAction("pin", "launcher:store") } }
+      }
     }
   }
 
