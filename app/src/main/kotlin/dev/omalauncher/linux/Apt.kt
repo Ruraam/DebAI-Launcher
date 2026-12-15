@@ -22,6 +22,13 @@ data class Package(
     val installed: Boolean,
 )
 
+data class LinuxUpdate(
+    val name: String,
+    val installed: String,
+    val available: String,
+    val repo: String?,
+)
+
 class Apt(
     private val context: Context,
     private val proot: Proot,
@@ -35,6 +42,9 @@ class Apt(
     val core = CORE_PACKAGES
 
     var protectedPkgs by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    var upgradeBlocked by mutableStateOf(false)
         private set
 
     private val statusFile = File(proot.rootfs, "var/lib/dpkg/status")
@@ -89,8 +99,29 @@ class Apt(
 
     private val shell = GuestShell(proot)
 
-    private suspend fun output(script: String): String =
-        runCatching { shell.run(script, timeoutSeconds = 60).out }.getOrElse {
+    suspend fun linuxUpdates(): List<LinuxUpdate> {
+        val apt = parseUpgradable(output("apt list --upgradable 2>/dev/null"))
+        val debup = parseDebupDryUpgrade(output("dbp -d -u 2>/dev/null", timeoutSeconds = 180))
+        return (apt + debup).distinctBy { it.name }.sortedBy { it.name }
+    }
+
+    suspend fun debupUpgrade(): Boolean {
+        upgradeBlocked = false
+        val prot = protectedNames()
+        val threatened = removalSet(output("apt-get -s dist-upgrade")).intersect(prot)
+        if (threatened.isNotEmpty()) {
+            Log.w(TAG, "refusing dist-upgrade: it would remove $threatened")
+            upgradeBlocked = true
+            return false
+        }
+        return run("dbp-upgrade", R.string.linux_job_updating, "dbp -u -y")
+    }
+
+    private suspend fun output(
+        script: String,
+        timeoutSeconds: Int = 60,
+    ): String =
+        runCatching { shell.run(script, timeoutSeconds = timeoutSeconds).out }.getOrElse {
             Log.w(TAG, "apt query failed", it)
             ""
         }
@@ -157,6 +188,47 @@ class Apt(
                 }
             }
             return out
+        }
+
+        internal fun parseUpgradable(out: String): List<LinuxUpdate> =
+            Regex("""^([^\s/]+)/\S+ (\S+) \S+ \[upgradable from: ([^\]]+)\]""", RegexOption.MULTILINE)
+                .findAll(out)
+                .map { LinuxUpdate(it.groupValues[1], it.groupValues[3].trim(), it.groupValues[2], null) }
+                .toList()
+
+        internal fun parseDebupDryUpgrade(out: String): List<LinuxUpdate> {
+            val clean = out.replace(Regex("\u001B\\[[0-9;]*m"), "")
+            val updates = ArrayList<LinuxUpdate>()
+            var name: String? = null
+            var installed = ""
+            var repo: String? = null
+            var latest: String? = null
+            fun flush() {
+                val n = name
+                val l = latest
+                if (n != null && l != null) updates.add(LinuxUpdate(n, installed, l.removePrefix("v"), repo))
+                name = null
+                installed = ""
+                repo = null
+                latest = null
+            }
+            for (line in clean.lines()) {
+                val head = Regex("""^(\S+) =(\S+)= =\((.+)\)=$""").find(line.trim())
+                if (head != null) {
+                    flush()
+                    name = head.groupValues[1]
+                    installed = head.groupValues[2]
+                    repo = head.groupValues[3]
+                    continue
+                }
+                if (line.trim().startsWith("Latest version: ")) latest = line.trim().removePrefix("Latest version: ").trim()
+                if (line.trim() == "Already up to date.") {
+                    name = null
+                    latest = null
+                }
+            }
+            flush()
+            return updates
         }
 
         internal fun parseDpkgStatus(text: String): List<Package> =

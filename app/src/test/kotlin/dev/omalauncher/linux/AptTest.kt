@@ -104,6 +104,40 @@ class AptTest {
         assertEquals(emptySet<String>(), Apt.removalSet("Reading package lists...\nDone\n"))
     }
 
+    @Test fun readsUpgradableAptPackages() {
+        val out =
+            """
+            Listing...
+            curl/stable 8.5.0-2+deb13u2 arm64 [upgradable from: 8.5.0-2]
+            git/stable 1:2.47.3-0+deb13u3 arm64 [upgradable from: 1:2.47.3-0+deb13u2]
+            """.trimIndent() + "\n"
+        assertEquals(
+            listOf(
+                LinuxUpdate("curl", "8.5.0-2", "8.5.0-2+deb13u2", null),
+                LinuxUpdate("git", "1:2.47.3-0+deb13u2", "1:2.47.3-0+deb13u3", null),
+            ),
+            Apt.parseUpgradable(out),
+        )
+        assertEquals(emptyList<LinuxUpdate>(), Apt.parseUpgradable("Listing...\n"))
+    }
+
+    @Test fun readsOutdatedDebupPackagesFromDryUpgrade() {
+        val out =
+            "\u001B[0;34m=::= \u001B[1mUpgrading APT packages...\u001B[0m\n" +
+                "Package information\n" +
+                "debup =\u001B[0;36m4.2.2\u001B[0m= =\u001B[0;90m(Ruraam/debup)\u001B[0m=\n" +
+                "Latest version: 4.2.2\n" +
+                "Already up to date.\n" +
+                "Package information\n" +
+                "termscp =\u001B[0;36m1.2.3-1\u001B[0m= =\u001B[0;90m(veeso/termscp)\u001B[0m=\n" +
+                "Latest version: 1.2.4\n" +
+                "Update available.\n"
+        assertEquals(
+            listOf(LinuxUpdate("termscp", "1.2.3-1", "1.2.4", "veeso/termscp")),
+            Apt.parseDebupDryUpgrade(out),
+        )
+    }
+
     @Test fun readsCandidateVersionsFromPolicy() {
         val out =
             """

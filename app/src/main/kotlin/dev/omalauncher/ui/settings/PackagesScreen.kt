@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import dev.omalauncher.Runtime
 import dev.omalauncher.R
 import dev.omalauncher.linux.JobState
+import dev.omalauncher.linux.LinuxUpdate
 import dev.omalauncher.linux.Package
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,6 +69,101 @@ fun PackagesScreen(
             Modifier.padding(vertical = 8.dp),
             style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
         )
+        if (query.isBlank()) {
+            var updates by remember { mutableStateOf<List<LinuxUpdate>?>(null) }
+            var checking by remember { mutableStateOf(false) }
+            var updating by remember { mutableStateOf(false) }
+            var blocked by remember { mutableStateOf(false) }
+            Column(
+                Modifier
+                    .card(10.dp)
+                    .padding(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        stringResource(R.string.linux_updates_title),
+                        Modifier.weight(1f),
+                        style = Mono.copy(fontSize = TextSize.Item),
+                    )
+                    if (!checking && !updating) {
+                        BracketAction(
+                            stringResource(R.string.linux_updates_check),
+                            Palette.accent,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) {
+                            scope.launch {
+                                checking = true
+                                updates = apt.linuxUpdates()
+                                checking = false
+                            }
+                        }
+                    }
+                }
+                when {
+                    checking -> BasicText(
+                        stringResource(R.string.packages_loading),
+                        Modifier.padding(top = 6.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
+                    updates != null && updates.isEmpty() -> BasicText(
+                        stringResource(R.string.linux_updates_none),
+                        Modifier.padding(top = 6.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
+                    !updates.isNullOrEmpty() -> {
+                        val list = updates.orEmpty()
+                        BasicText(
+                            pluralStringResource(R.plurals.linux_updates_count, list.size, list.size),
+                            Modifier.padding(top = 6.dp),
+                            style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small),
+                        )
+                        for (u in list) {
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
+                                BasicText(u.name, style = Mono.copy(fontSize = TextSize.Small))
+                                Spacer(Modifier.padding(start = 8.dp))
+                                BasicText(
+                                    "${u.installed} → ${u.available} · ${u.repo ?: stringResource(R.string.linux_updates_apt)}",
+                                    style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (blocked) {
+                            BasicText(
+                                stringResource(R.string.linux_updates_blocked),
+                                Modifier.padding(top = 6.dp),
+                                style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                            )
+                        }
+                        if (!updating) {
+                            BracketAction(
+                                stringResource(R.string.linux_updates_all),
+                                Palette.accent,
+                                Modifier
+                                    .padding(top = 6.dp)
+                                    .takesPassedKeys()
+                                    .passesKeys(),
+                            ) {
+                                scope.launch {
+                                    updating = true
+                                    blocked = false
+                                    val ok = apt.debupUpgrade()
+                                    updating = false
+                                    if (ok) {
+                                        updates = emptyList()
+                                        runtime.refreshApps()
+                                    } else {
+                                        blocked = apt.upgradeBlocked
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                JobLog(apt.states["dbp-upgrade"] ?: JobState.Idle)
+            }
+            Spacer(Modifier.padding(bottom = 8.dp))
+        }
         val list = loaded?.second.orEmpty()
         val status =
             when {

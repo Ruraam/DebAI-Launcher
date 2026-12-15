@@ -34,6 +34,14 @@
     <string name="linux_error_cant_run">Linux 无法在这里运行命令（退出码 %1$d）</string>
     <string name="linux_error_kernel">这台手机的内核不允许 Linux 程序启动其他程序，所以安装无法继续。使用 4.14 内核的第三方 ROM 需要维护者加入内核提交 05b289263772；参见 github issue #105</string>
     <string name="linux_error_command">`%1$s` 失败（退出码 %2$d）</string>
+    <string name="linux_updates_title">Linux 更新</string>
+    <string name="linux_updates_check">检查</string>
+    <string name="linux_updates_none">已全部最新</string>
+    <string name="linux_updates_all">全部更新</string>
+    <string name="linux_updates_blocked">某个必要软件包会被删除，因此未作更改</string>
+    <string name="linux_updates_apt">APT</string>
+    <string name="linux_job_updating">正在更新</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d 个更新可用</item><item quantity="other">%1$d 个更新可用</item></plurals>
     <string name="linux_error_cant_replace">无法替换 %1$s</string>
 
     <string name="linux_job_installing">正在安装</string>

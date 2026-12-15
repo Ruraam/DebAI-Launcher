@@ -54,6 +54,14 @@
     <string name="linux_error_kernel">هسته این تلفن نمی‌گذارد برنامه‌های Linux برنامه‌های دیگر را اجرا کنند، برای همین راه‌اندازی ادامه پیدا نمی‌کند. رام‌های سفارشی با هسته 4.14 به commit شماره 05b289263772 هسته نیاز دارند که نگه‌دارنده رام باید اضافه کند؛ issue شماره 105 را در github ببینید</string>
     <!-- %1$s: the start of a shell command, %2$d: its exit code. -->
     <string name="linux_error_command">⁨`%1$s`⁩ ناموفق بود (کد خروج %2$d)</string>
+    <string name="linux_updates_title">به‌روزرسانی‌های linux</string>
+    <string name="linux_updates_check">بررسی</string>
+    <string name="linux_updates_none">همه به‌روز است</string>
+    <string name="linux_updates_all">به‌روزرسانی همه</string>
+    <string name="linux_updates_blocked">یک بسته ضروری حذف می‌شد؛ چیزی تغییر نکرد</string>
+    <string name="linux_updates_apt">APT</string>
+    <string name="linux_job_updating">در حال به‌روزرسانی</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d به‌روزرسانی موجود است</item><item quantity="other">%1$d به‌روزرسانی موجود است</item></plurals>
     <string name="linux_error_cant_replace">نمی‌توان %1$s را جایگزین کرد</string>
 
     <!-- What a job in the guest is doing, shown as "installing…" on its row. -->

@@ -34,6 +34,14 @@
     <string name="linux_error_cant_run">Linux tu nemůže spouštět příkazy (kód %1$d)</string>
     <string name="linux_error_kernel">jádro tohoto telefonu brání linuxovým programům spouštět další programy, takže instalace nemůže pokračovat. vlastní ROM s jádrem 4.14 potřebují od svého správce commit jádra 05b289263772; viz issue #105 na githubu</string>
     <string name="linux_error_command">`%1$s` selhal (kód %2$d)</string>
+    <string name="linux_updates_title">aktualizace linuxu</string>
+    <string name="linux_updates_check">zkontrolovat</string>
+    <string name="linux_updates_none">vše je aktuální</string>
+    <string name="linux_updates_all">aktualizovat vše</string>
+    <string name="linux_updates_blocked">došlo by k odebrání nezbytného balíčku, takže se nic nezměnilo</string>
+    <string name="linux_updates_apt">APT</string>
+    <string name="linux_job_updating">aktualizace</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d aktualizace je k dispozici</item><item quantity="other">%1$d aktualizací je k dispozici</item></plurals>
     <string name="linux_error_rootfs_mismatch">stažení Debianu neodpovídá očekávanému kontrolnímu součtu; nic nebylo nainstalováno, zkuste to znovu</string>
     <string name="linux_error_cant_replace">nelze nahradit %1$s</string>
     <string name="linux_job_installing">instaluje se</string>

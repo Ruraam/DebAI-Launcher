@@ -58,6 +58,14 @@
     <string name="linux_error_kernel">نواة هذا الهاتف تمنع برامج Linux من تشغيل برامج أخرى، فلا يمكن متابعة الإعداد. الرومات المعدلة ذات النواة 4.14 تحتاج إلى إيداع النواة (commit) 05b289263772 من القائمين عليها؛ راجع المسألة ⁨#105⁩ على github</string>
     <!-- %1$s: the start of a shell command, %2$d: its exit code. -->
     <string name="linux_error_command">فشل الأمر ⁨`%1$s`⁩ (رمز الخروج %2$d)</string>
+    <string name="linux_updates_title">تحديثات linux</string>
+    <string name="linux_updates_check">تحقق</string>
+    <string name="linux_updates_none">كل شيء محدّث</string>
+    <string name="linux_updates_all">تحديث الكل</string>
+    <string name="linux_updates_blocked">سيُزال حزمة أساسية؛ لم يتغير شيء</string>
+    <string name="linux_updates_apt">APT</string>
+    <string name="linux_job_updating">جارٍ التحديث</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d تحديث متاح</item><item quantity="other">%1$d تحديث متاح</item></plurals>
     <string name="linux_error_cant_replace">تعذر استبدال %1$s</string>
 
     <!-- What a job in the guest is doing, shown as "installing…" on its row. -->
