@@ -116,7 +116,14 @@ class Apt(
         return withVersions + extra
     }
 
-    suspend fun debupTracked(): Map<String, String> = parseDebupList(output("dbp -l", timeoutSeconds = 60))
+    private var trackedCache: Pair<Int, Map<String, String>>? = null
+
+    suspend fun debupTracked(): Map<String, String> {
+        trackedCache?.let { if (it.first == revision.intValue) return it.second }
+        val fetched = parseDebupList(output("dbp -l", timeoutSeconds = 60))
+        trackedCache = revision.intValue to fetched
+        return fetched
+    }
 
     suspend fun installed(): List<Package> {
         val manual = output("apt-mark showmanual").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
