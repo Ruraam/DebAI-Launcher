@@ -89,6 +89,7 @@ fun PackagesScreen(
     var tab by remember { mutableStateOf(PackageTab.All) }
     var stateFilter by remember { mutableStateOf(PackageStateFilter.All) }
     var detailFor by remember { mutableStateOf<Package?>(null) }
+    var detailAutoPlan by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var quota by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var updates by remember { mutableStateOf<LinuxUpdates?>(null) }
@@ -422,14 +423,21 @@ fun PackagesScreen(
                     core = pkg.name in apt.core || pkg.name in apt.protectedPkgs,
                     state = apt.states[pkg.name] ?: JobState.Idle,
                     update = update,
-                    onOpen = { detailFor = pkg },
-                    onInstall = { act { apt.install(pkg) } },
-                    onRemove = { act { apt.remove(pkg.name) } },
+                    onOpen = {
+                        detailFor = pkg
+                        detailAutoPlan = false
+                    },
+                    onInstall = {
+                        detailFor = pkg
+                        detailAutoPlan = true
+                    },
+                    onRemove = {
+                        detailFor = pkg
+                        detailAutoPlan = true
+                    },
                     onUpdate = {
-                        act {
-                            val repo = update?.repo ?: pkg.debupRepo
-                            if (repo != null) apt.debupInstall(pkg.name, repo) else apt.install(pkg)
-                        }
+                        detailFor = pkg
+                        detailAutoPlan = true
                     },
                 )
             }
@@ -442,7 +450,11 @@ fun PackagesScreen(
             state = apt.states[pkg.name] ?: JobState.Idle,
             update = updates?.all?.firstOrNull { it.name == pkg.name },
             apt = apt,
-            onDismiss = { detailFor = null },
+            autoStartPlan = detailAutoPlan,
+            onDismiss = {
+                detailFor = null
+                detailAutoPlan = false
+            },
             onApplyPlan = { plan ->
                 val ok =
                     apt.applyPlan(
@@ -484,6 +496,7 @@ private fun PackageDetailOverlay(
     state: JobState,
     update: LinuxUpdate?,
     apt: Apt,
+    autoStartPlan: Boolean = false,
     onDismiss: () -> Unit,
     onApplyPlan: suspend (PlanInfo) -> Boolean,
     onInstall: () -> Unit,
@@ -492,6 +505,7 @@ private fun PackageDetailOverlay(
 ) {
     var plan by remember(pkg.name, pkg.debupRepo) { mutableStateOf<PlanInfo?>(null) }
     var planning by remember(pkg.name, pkg.debupRepo) { mutableStateOf(false) }
+    var fallbackIntent by remember(pkg.name, pkg.debupRepo) { mutableStateOf<String?>(null) }
     val detailScope = rememberCoroutineScope()
     fun startPlan() {
         val removeIntent = pkg.installed && !pkg.updateAvailable && update == null
@@ -505,13 +519,17 @@ private fun PackageDetailOverlay(
                 }
             planning = false
             if (plan == null) {
-                when {
-                    removeIntent -> onRemove()
-                    pkg.updateAvailable || update != null -> onUpdate()
-                    else -> onInstall()
-                }
+                fallbackIntent =
+                    when {
+                        removeIntent -> "remove"
+                        pkg.updateAvailable || update != null -> "update"
+                        else -> "install"
+                    }
             }
         }
+    }
+    LaunchedEffect(autoStartPlan, pkg.name, pkg.debupRepo) {
+        if (autoStartPlan) startPlan()
     }
     var inspectInfo by remember(pkg.debupRepo) { mutableStateOf<InspectInfo?>(null) }
     var inspectLoaded by remember(pkg.debupRepo) { mutableStateOf(false) }
@@ -595,6 +613,43 @@ private fun PackageDetailOverlay(
                                         Palette.muted,
                                         Modifier.takesPassedKeys().passesKeys(),
                                     ) { plan = null }
+                                }
+                            }
+                            fallbackIntent != null -> {
+                                val intent = fallbackIntent!!
+                                DetailLine(
+                                    stringResource(R.string.packages_detail_version),
+                                    "${pkg.installedVersion ?: "-"} -> ${pkg.version}",
+                                )
+                                pkg.debupRepo?.let { repo ->
+                                    DetailLine(stringResource(R.string.packages_detail_source), repo)
+                                }
+                                Row(Modifier.padding(top = 6.dp)) {
+                                    BracketAction(
+                                        stringResource(
+                                            when (intent) {
+                                                "remove" -> R.string.packages_remove
+                                                "update" -> R.string.linux_updates_update_one
+                                                else -> R.string.packages_install
+                                            },
+                                        ),
+                                        if (intent == "remove") Palette.red else Palette.accent,
+                                        Modifier.takesPassedKeys().passesKeys(),
+                                    ) {
+                                        when (intent) {
+                                            "remove" -> onRemove()
+                                            "update" -> onUpdate()
+                                            else -> onInstall()
+                                        }
+                                        fallbackIntent = null
+                                        onDismiss()
+                                    }
+                                    Spacer(Modifier.padding(start = 8.dp))
+                                    BracketAction(
+                                        stringResource(R.string.linux_cancel),
+                                        Palette.muted,
+                                        Modifier.takesPassedKeys().passesKeys(),
+                                    ) { fallbackIntent = null }
                                 }
                             }
                             pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
@@ -688,7 +743,6 @@ private fun PackageRow(
     onRemove: () -> Unit,
     onUpdate: () -> Unit,
 ) {
-    var confirming by remember(pkg.name, pkg.installed) { mutableStateOf(false) }
     Column(
         Modifier.card(10.dp),
     ) {
@@ -725,14 +779,12 @@ private fun PackageRow(
                     )
                 }
             }
-            val confirm = remember { FocusRequester() }
             when {
                 state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
                 pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
-                pkg.installed && update != null && !confirming -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
-                pkg.installed && confirming -> BracketAction(stringResource(R.string.packages_confirm), Palette.red, Modifier.focusRequester(confirm).passesKeys(), onRemove)
-                pkg.installed -> BracketAction(stringResource(R.string.packages_remove), Palette.red, Modifier.takesPassedKeys().passesKeys(confirm)) { confirming = true }
+                pkg.installed && update != null -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
+                pkg.installed -> BracketAction(stringResource(R.string.packages_remove), Palette.red, Modifier.takesPassedKeys().passesKeys(), onRemove)
                 else -> BracketAction(stringResource(R.string.packages_install), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onInstall)
             }
         }
