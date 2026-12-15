@@ -66,6 +66,9 @@ android {
     // android.util.Log and friends are no-ops in JVM tests instead of throwing.
     testOptions { unitTests.isReturnDefaultValues = true }
 
+    val debugKeystore = providers.environmentVariable("DEBAI_DEBUG_KEYSTORE").orNull?.let { file(it) }
+        ?: File(System.getProperty("user.home"), ".android/debug.keystore")
+
     signingConfigs {
         create("release") {
             uploadKey?.let {
@@ -75,11 +78,22 @@ android {
                 keyPassword = it.getProperty("keyPassword")
             }
         }
+        if (debugKeystore.exists()) {
+            create("stableDebug") {
+                storeFile = debugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
         // en-XA and ar-XB: text that stays plain English or left-to-right there isn't in res/ yet.
-        debug { isPseudoLocalesEnabled = true }
+        debug {
+            isPseudoLocalesEnabled = true
+            if (debugKeystore.exists()) signingConfig = signingConfigs.getByName("stableDebug")
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-sherpa.pro", "proguard-reproducible.pro")

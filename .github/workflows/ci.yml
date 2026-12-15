@@ -77,6 +77,9 @@ jobs:
           mkdir -p "$HOME/.android"
           printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
+          ls -la "$HOME/.android/debug.keystore"
+          sha256sum "$HOME/.android/debug.keystore"
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android 2>&1 | grep -i "SHA256:" || echo "keytool could not read the restored keystore with password android"
 
       # Builds without proot (scripts/fetch-proot.sh), which is enough to compile wlbridge and run lint.
       # The play build adds Play's in-app updates and their dependencies; linting it too catches what they break.
