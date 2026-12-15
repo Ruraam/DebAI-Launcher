@@ -154,4 +154,69 @@ class AptTest {
             Apt.parsePolicy(out),
         )
     }
+
+    @Test fun readsTrackedDebupPackagesFromCleanAndDecoratedListOutput() {
+        val clean =
+            "debup                    Ruraam/debup                        active\n" +
+                "termscp                  veeso/termscp                       active\n"
+        val decorated =
+            "=\u001B[0;36mdebup =\u001B[0m =Ruraam/debup =\u001B[0;32mactive=\u001B[0m\n" +
+                "=\u001B[0;36mtermscp =\u001B[0m =veeso/termscp =\u001B[0;32mactive=\u001B[0m\n"
+        val expected = mapOf("debup" to "Ruraam/debup", "termscp" to "veeso/termscp")
+        assertEquals(expected, Apt.parseDebupList(clean))
+        assertEquals(expected, Apt.parseDebupList(decorated))
+    }
+
+    @Test fun readsCleanDryUpgradeWithOutdatedPackage() {
+        val out =
+            "debup \u001B[0;36m4.2.2\u001B[0m (\u001B[0;90mRuraam/debup\u001B[0m)\n" +
+                "Latest version: 4.2.2\n" +
+                "Already up to date.\n" +
+                "termscp \u001B[0;36m1.2.3-1\u001B[0m (\u001B[0;90mveeso/termscp\u001B[0m)\n" +
+                "Latest version: \u001B[0;32m1.2.4\u001B[0m\n"
+        assertEquals(2, Apt.debupBlocks(out))
+        assertEquals(
+            listOf(LinuxUpdate("termscp", "1.2.3-1", "1.2.4", "veeso/termscp")),
+            Apt.parseDebupDryUpgrade(out),
+        )
+    }
+
+    @Test fun readsCuratedAndStarredSearchCandidatesFromCleanOutput() {
+        val fastfetch =
+            " [1] fastfetch (APT)\n" +
+                "     neofetch-like tool for fetching system information\n" +
+                " \u001B[1;33m[3]\u001B[0m \u001B[1mfastfetch-cli/fastfetch            \u001B[0m \u001B[0;36m(curated)\u001B[0m\n" +
+                "     \u001B[0;90mCurated package: fastfetch\u001B[0m\n" +
+                "     \u001B[0;36mRelease 2.72.0 — fastfetch-linux-aarch64-polyfilled.deb\u001B[0m\n"
+        assertEquals(
+            listOf(Package("fastfetch", "2.72.0", "", "Debup", false, "fastfetch-cli/fastfetch")),
+            Apt.parseDebupSearch(fastfetch),
+        )
+        val ulpm =
+            " \u001B[1;33m[1]\u001B[0m \u001B[1mRuraam/ulpm                        \u001B[0m \u001B[1;33m★ 2     \u001B[0m\n" +
+                "     \u001B[0;90mLightweight, rootless, zero-daemon, sandboxed applications/read-only O\u001B[0m\n" +
+                "     \u001B[0;36mRelease v6.0.0 — ulpm_6.0.0-1_all.deb\u001B[0m\n"
+        assertEquals(
+            listOf(Package("ulpm", "6.0.0", "", "Debup", false, "Ruraam/ulpm")),
+            Apt.parseDebupSearch(ulpm),
+        )
+    }
+
+    @Test fun readsDecoratedSearchCandidatesFromLegacyOutput() {
+        val fastfetch =
+            " =\u001B[1;33m[3]=\u001B[0m =\u001B[1mfastfetch-cli/fastfetch =\u001B[0m =\u001B[0;36m(curated)=\u001B[0m\n" +
+                "     =\u001B[0;90mCurated package: fastfetch=\u001B[0m\n" +
+                "     =\u001B[0;36mRelease 2.72.0 — fastfetch-linux-aarch64-polyfilled.deb=\u001B[0m\n"
+        assertEquals(
+            listOf(Package("fastfetch", "2.72.0", "", "Debup", false, "fastfetch-cli/fastfetch")),
+            Apt.parseDebupSearch(fastfetch),
+        )
+        val ulpm =
+            " =\u001B[1;33m[1]=\u001B[0m =\u001B[1mRuraam/ulpm =\u001B[0m =\u001B[1;33m★ 2 =\u001B[0m\n" +
+                "     =\u001B[0;36mRelease v6.0.0 — ulpm_6.0.0-1_all.deb=\u001B[0m\n"
+        assertEquals(
+            listOf(Package("ulpm", "6.0.0", "", "Debup", false, "Ruraam/ulpm")),
+            Apt.parseDebupSearch(ulpm),
+        )
+    }
 }

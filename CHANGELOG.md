@@ -8,8 +8,10 @@ Dates are when the build was uploaded to Play.
 
 - Every package surface now shares one APT + Debup backend: the settings system-updates section and the
   drawer's Outils shortcut show APT and Debup/GitHub counts separately and never claim "up to date" when a
-  source could not be checked; package search also finds Debup's curated GitHub packages, installs and
-  removals of tracked packages go through Debup, and the installed list includes them.
+  source could not be checked; package search runs Debup's own search (curated catalog first, then
+  verified GitHub releases, in the guest with Debup's own GitHub token) and shows APT and Debup/GitHub
+  rows side by side with their source, installs and removals of tracked packages go through Debup,
+  and the installed list includes them.
 - Idle widgets no longer re-evaluate thirty times a second (folders, system monitor, Fetch and météo
   keep their animations exactly when they play).
 

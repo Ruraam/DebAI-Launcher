@@ -90,7 +90,7 @@ class Apt(
             }
         val extra =
             curated
-                .filter { c -> withVersions.none { it.name == c.name } }
+                .distinctBy { it.debupRepo }
                 .map { c ->
                     c.copy(installed = c.name in installed || c.debupRepo?.let { byRepo[it] } in installed)
                 }
@@ -280,7 +280,9 @@ class Apt(
             }
             for (raw in clean.lines()) {
                 val line = raw.trim().trimStart('=').trim()
-                val head = Regex("""^(\S+) =(\S+)= =\((.+)\)=$""").find(line)
+                val head =
+                    Regex("""^(\S+) =(\S+)= =\((.+)\)=$""").find(line)
+                        ?: Regex("""^(\S+) (\S+) \((.+)\)$""").find(line)
                 if (head != null) {
                     flush()
                     name = head.groupValues[1]
@@ -330,7 +332,12 @@ class Apt(
             val clean = out.replace(Regex("\u001B\\[[0-9;]*m"), "")
             val result = LinkedHashMap<String, String>()
             for (line in clean.lines()) {
-                val parts = line.split("=").map { it.trim() }.filter { it.isNotEmpty() }
+                val parts =
+                    if ('=' in line) {
+                        line.split("=").map { it.trim() }.filter { it.isNotEmpty() }
+                    } else {
+                        line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                    }
                 if (parts.size >= 3 && parts[2] == "active") result[parts[0]] = parts[1]
             }
             return result
@@ -354,14 +361,28 @@ class Apt(
                 version = null
             }
             val head = Regex("""^\[\d+\]\s+(\S+)\s+\(curated\)$""")
+            val starred = Regex("""^\[\d+\]\s+(\S+/\S+)\s+★.*$""")
             val pkgLine = Regex("""^Curated package: (\S+)""")
             val relLine = Regex("""^Release (\S+) — \S+\.deb$""")
             for (raw in clean.lines()) {
-                val line = raw.trim().trimStart('=').trim()
+                val trimmed = raw.trim().trimStart('=').trim()
+                val line =
+                    if (trimmed.startsWith("[") || trimmed.startsWith("Release ") || trimmed.startsWith("Curated package:")) {
+                        trimmed.replace("=", "")
+                    } else {
+                        trimmed
+                    }
                 val h = head.find(line)
                 if (h != null) {
                     flush()
                     repo = if (h.groupValues[1].contains('/')) h.groupValues[1] else null
+                    continue
+                }
+                val s = starred.find(line)
+                if (s != null) {
+                    flush()
+                    repo = s.groupValues[1]
+                    name = repo?.substringAfter('/')?.lowercase()
                     continue
                 }
                 pkgLine.find(line)?.let { name = it.groupValues[1] }
@@ -406,7 +427,7 @@ class Apt(
                     if (name.isEmpty() || ' ' in name) {
                         null
                     } else {
-                        Package(name, "", line.substringAfter(" - ", "").trim(), null, name in installedNames)
+                        Package(name, "", line.substringAfter(" - ", "").trim(), "APT", name in installedNames)
                     }
                 }.distinctBy { it.name }
 
