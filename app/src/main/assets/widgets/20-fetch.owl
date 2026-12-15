@@ -3,7 +3,9 @@ widget "fetch" {
   order: 2
   size: 3x3
   minSize: 2x2
-  meta { description: "Your phone at a glance, fastfetch style, with or without Linux: CPU, memory, storage, battery and theme, plus Debian's packages once Linux is installed. Tap it for every detail"; version: "1.14"; license: "MIT"; category: "system"; owl: 27 }
+  meta { description: "Votre téléphone en un coup d'œil, style fastfetch, avec ou sans Linux : CPU, mémoire, stockage, batterie et thème, plus les paquets Debian une fois Linux installé. Touchez pour tous les détails"; version: "1.12-debai1"; license: "MIT"; category: "system"; owl: 27 }
+
+  fps: 30
 
   // What it says, in the phone's language where it has a set. Words fastfetch and Linux use as names (os, host,
   // kernel, cpu, shell) stay as they are. Android's battery words come in English, so a set names them itself.
@@ -15,7 +17,7 @@ widget "fetch" {
       speed: "speed"; received: "received"; sent: "sent"; mobile: "mobile"; level: "level"; temperature: "temperature"
       voltage: "voltage"; health: "health"; cycles: "cycles"; technology: "technology"; version: "version"
       explicit: "explicit"; upgraded: "upgraded"; never: "never"; unknown: "unknown"; installLinux: "install linux"
-      notInstalled: "not installed. debian 13 adds a terminal, agents, apt and debup to the launcher."
+      notInstalled: "not installed. debian 13 adds a terminal, agents and apt to the launcher."
       upTo: ghz => " · up to ${ghz} GHz"
       androidApps: n => "${n} android apps"
       appCount: n => "${n} apps"
@@ -29,7 +31,7 @@ widget "fetch" {
       level: "level"; temperature: "suhu"; voltage: "tegangan"; health: "kondisi"; cycles: "siklus"
       technology: "teknologi"; version: "versi"; explicit: "diinstal manual"; upgraded: "diperbarui"; never: "belum pernah"
       unknown: "tidak diketahui"; installLinux: "instal linux"
-      notInstalled: "belum terinstal. debian 13 menambahkan terminal, agen, apt, dan debup ke launcher."
+      notInstalled: "belum terinstal. debian 13 menambahkan terminal, agen, dan apt ke launcher."
       upTo: ghz => " · hingga ${ghz} GHz"
       androidApps: n => "${n} aplikasi android"
       appCount: n => "${n} aplikasi"
@@ -48,7 +50,7 @@ widget "fetch" {
       level: "nivel"; temperature: "temperatura"; voltage: "voltaje"; health: "salud"; cycles: "ciclos"
       technology: "tecnología"; version: "versión"; explicit: "explícitos"; upgraded: "actualizado"; never: "nunca"
       unknown: "desconocido"; installLinux: "instalar linux"
-      notInstalled: "no instalado. debian 13 suma una terminal, agentes, apt y debup al launcher."
+      notInstalled: "no instalado. debian 13 suma una terminal, agentes y apt al launcher."
       upTo: ghz => " · hasta ${ghz} GHz"
       androidApps: n => "${n} apps de android"
       appCount: n => "${n} apps"
@@ -67,7 +69,7 @@ widget "fetch" {
       level: "nível"; temperature: "temperatura"; voltage: "tensão"; health: "saúde"; cycles: "ciclos"
       technology: "tecnologia"; version: "versão"; explicit: "explícitos"; upgraded: "atualizado"; never: "nunca"
       unknown: "desconhecido"; installLinux: "instalar linux"
-      notInstalled: "não instalado. o debian 13 adiciona um terminal, agentes, apt e debup ao launcher."
+      notInstalled: "não instalado. o debian 13 adiciona um terminal, agentes e o apt ao launcher."
       upTo: ghz => " · até ${ghz} GHz"
       androidApps: n => "${n} apps android"
       appCount: n => "${n} apps"
@@ -86,7 +88,7 @@ widget "fetch" {
       level: "ladestand"; temperature: "temperatur"; voltage: "spannung"; health: "zustand"; cycles: "ladezyklen"
       technology: "technologie"; version: "version"; explicit: "explizit"; upgraded: "aktualisiert"; never: "nie"
       unknown: "unbekannt"; installLinux: "linux installieren"
-      notInstalled: "nicht installiert. debian 13 bringt ein terminal, agenten, apt und debup in den launcher."
+      notInstalled: "nicht installiert. debian 13 bringt ein terminal, agenten und apt in den launcher."
       upTo: ghz => " · bis ${ghz} GHz"
       androidApps: n => "${n} android-apps"
       appCount: n => "${n} apps"
@@ -105,7 +107,7 @@ widget "fetch" {
       level: "电量"; temperature: "温度"; voltage: "电压"; health: "健康度"; cycles: "循环次数"
       technology: "类型"; version: "版本"; explicit: "手动安装"; upgraded: "上次升级"; never: "从未"
       unknown: "未知"; installLinux: "安装 linux"
-      notInstalled: "未安装。debian 13 为启动器带来终端、智能体、apt 和 debup。"
+      notInstalled: "未安装。debian 13 为启动器带来终端、智能体和 apt。"
       upTo: ghz => " · 最高 ${ghz} GHz"
       androidApps: n => "${n} 个 android 应用"
       appCount: n => "${n} 个应用"
@@ -116,24 +118,6 @@ widget "fetch" {
         "failing": "故障", "wireless": "无线", "dock": "底座"
       }, w, w)
     }
-    zht {
-      uptime: "運作時間"; packages: "套件"; display: "螢幕"; theme: "主題"; memory: "記憶體"; disk: "磁碟"
-      battery: "電池"; apps: "應用程式"; byDefault: "預設"; phone: "手機"; device: "裝置"; hardware: "硬體"
-      network: "網路"; launcher: "啟動器"; security: "安全性更新"; build: "版本號碼"; locale: "語言"; cores: "核心"
-      storage: "儲存空間"; speed: "網路速度"; received: "接收"; sent: "傳送"; mobile: "行動數據"
-      level: "電量"; temperature: "溫度"; voltage: "電壓"; health: "健康度"; cycles: "循環次數"
-      technology: "類型"; version: "版本"; explicit: "手動安裝"; upgraded: "上次升級"; never: "從未"
-      unknown: "未知"; installLinux: "安裝 linux"
-      notInstalled: "未安裝。debian 13 為啟動器帶來終端機、AI 代理、apt 和 debup。"
-      upTo: ghz => " · 最高 ${ghz} GHz"
-      androidApps: n => "${n} 個 android 應用程式"
-      appCount: n => "${n} 個應用程式"
-      word: w => get({
-        "charging": "充電中", "plugged in": "已接電源", "on battery": "電池供電", "good": "良好",
-        "overheating": "過熱", "dead": "損壞", "over voltage": "電壓過高", "cold": "過冷",
-        "failing": "故障", "wireless": "無線", "dock": "底座"
-      }, w, w)
-    }
     ru {
       uptime: "аптайм"; packages: "пакеты"; display: "экран"; theme: "тема"; memory: "память"; disk: "диск"
       battery: "батарея"; apps: "приложения"; byDefault: "по умолчанию"; phone: "телефон"; device: "устройство"
@@ -142,7 +126,7 @@ widget "fetch" {
       mobile: "по моб. сети"; level: "заряд"; temperature: "температура"; voltage: "напряжение"; health: "состояние"
       cycles: "циклы"; technology: "технология"; version: "версия"; explicit: "вручную"; upgraded: "обновлено"
       never: "никогда"; unknown: "неизвестно"; installLinux: "установить linux"
-      notInstalled: "не установлен. debian 13 добавляет в лаунчер терминал, агентов, apt и debup."
+      notInstalled: "не установлен. debian 13 добавляет в лаунчер терминал, агентов и apt."
       upTo: ghz => " · до ${ghz} ГГц"
       androidApps: n => "${n} " + (n % 10 == 1 && n % 100 != 11 ? "android-приложение" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "android-приложения" : "android-приложений")
       appCount: n => "${n} " + (n % 10 == 1 && n % 100 != 11 ? "приложение" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "приложения" : "приложений")
@@ -161,7 +145,7 @@ widget "fetch" {
       mobile: "モバイル"; level: "残量"; temperature: "温度"; voltage: "電圧"; health: "状態"
       cycles: "サイクル数"; technology: "種類"; version: "バージョン"; explicit: "個は明示的にインストール"; upgraded: "最終更新"
       never: "なし"; unknown: "不明"; installLinux: "linux をインストール"
-      notInstalled: "未インストール。debian 13 を入れると、ランチャーでターミナル、エージェント、apt、debup が使えます。"
+      notInstalled: "未インストール。debian 13 を入れると、ランチャーでターミナル、エージェント、apt が使えます。"
       upTo: ghz => " · 最大 ${ghz} GHz"
       androidApps: n => "android アプリ ${n} 個"
       appCount: n => "アプリ ${n} 個"
@@ -180,7 +164,7 @@ widget "fetch" {
       mobile: "моб. мережа"; level: "заряд"; temperature: "температура"; voltage: "напруга"; health: "стан"
       cycles: "цикли"; technology: "технологія"; version: "версія"; explicit: "вручну"; upgraded: "оновлено"
       never: "ніколи"; unknown: "невідомо"; installLinux: "встановити linux"
-      notInstalled: "не встановлено. debian 13 додає до лаунчера термінал, агентів, apt і debup."
+      notInstalled: "не встановлено. debian 13 додає до лаунчера термінал, агентів і apt."
       upTo: ghz => " · до ${ghz} ГГц"
       androidApps: n => "${n} " + (n % 10 == 1 && n % 100 != 11 ? "android-додаток" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "android-додатки" : "android-додатків")
       appCount: n => "${n} " + (n % 10 == 1 && n % 100 != 11 ? "додаток" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "додатки" : "додатків")
@@ -199,7 +183,7 @@ widget "fetch" {
       level: "charge"; temperature: "température"; voltage: "tension"; health: "état"; cycles: "cycles"
       technology: "techno"; version: "version"; explicit: "explicites"; upgraded: "mis à jour"; never: "jamais"
       unknown: "inconnu"; installLinux: "installer linux"
-      notInstalled: "pas installé. debian 13 ajoute un terminal, des agents, apt et debup au launcher."
+      notInstalled: "pas installé. debian 13 ajoute un terminal, des agents et apt au launcher."
       upTo: ghz => " · jusqu’à ${ghz} GHz"
       androidApps: n => "${n} " + (n < 2 ? "appli android" : "applis android")
       appCount: n => "${n} " + (n < 2 ? "appli" : "applis")
@@ -218,7 +202,7 @@ widget "fetch" {
       level: "şarj"; temperature: "sıcaklık"; voltage: "voltaj"; health: "sağlık"; cycles: "döngü"
       technology: "teknoloji"; version: "sürüm"; explicit: "elle yüklenen"; upgraded: "son güncelleme"; never: "hiç yapılmadı"
       unknown: "bilinmiyor"; installLinux: "linux’u yükle"
-      notInstalled: "yüklü değil. debian 13, başlatıcıya bir terminal, ajanlar, apt ve debup ekler."
+      notInstalled: "yüklü değil. debian 13, başlatıcıya bir terminal, ajanlar ve apt ekler."
       upTo: ghz => " · en fazla ${ghz} GHz"
       androidApps: n => "${n} android uygulaması"
       appCount: n => "${n} uygulama"
@@ -237,7 +221,7 @@ widget "fetch" {
       level: "carica"; temperature: "temperatura"; voltage: "tensione"; health: "stato"; cycles: "cicli"
       technology: "tecnologia"; version: "versione"; explicit: "espliciti"; upgraded: "aggiornato"; never: "mai"
       unknown: "sconosciuto"; installLinux: "installa linux"
-      notInstalled: "non installato. debian 13 aggiunge al launcher un terminale, agenti, apt e debup."
+      notInstalled: "non installato. debian 13 aggiunge al launcher un terminale, gli agenti e apt."
       upTo: ghz => " · fino a ${ghz} GHz"
       androidApps: n => "${n} app android"
       appCount: n => "${n} app"
@@ -256,7 +240,7 @@ widget "fetch" {
       level: "mức pin"; temperature: "nhiệt độ"; voltage: "điện áp"; health: "tình trạng"; cycles: "chu kỳ"
       technology: "công nghệ"; version: "phiên bản"; explicit: "tự cài"; upgraded: "cập nhật"; never: "chưa bao giờ"
       unknown: "không rõ"; installLinux: "cài đặt linux"
-      notInstalled: "chưa cài đặt. debian 13 thêm terminal, tác nhân, apt và debup vào launcher."
+      notInstalled: "chưa cài đặt. debian 13 thêm terminal, tác nhân và apt vào launcher."
       upTo: ghz => " · tối đa ${ghz} GHz"
       androidApps: n => "${n} ứng dụng android"
       appCount: n => "${n} ứng dụng"
@@ -275,7 +259,7 @@ widget "fetch" {
       level: "مستوى الشحن"; temperature: "الحرارة"; voltage: "الجهد"; health: "الحالة"; cycles: "دورات الشحن"
       technology: "التقنية"; version: "الإصدار"; explicit: "مثبتة يدويا"; upgraded: "آخر ترقية"; never: "لم تتم بعد"
       unknown: "غير معروفة"; installLinux: "تثبيت linux"
-      notInstalled: "غير مثبت. يضيف debian 13 طرفية ووكلاء و apt و debup إلى المشغّل."
+      notInstalled: "غير مثبت. يضيف debian 13 طرفية ووكلاء و apt إلى المشغّل."
       upTo: ghz => " · حتى ${ghz} GHz"
       // Arabic counts: none, one and two in words, 3 to 10 plural, 11 to 99 singular with -an, hundreds singular.
       androidApps: n => n == 0 ? "لا تطبيقات android" : n == 1 ? "تطبيق android واحد" : n == 2 ? "تطبيقا android" : "${n} " + (n % 100 >= 3 && n % 100 <= 10 ? "تطبيقات" : n % 100 >= 11 ? "تطبيقا" : "تطبيق") + " android"
@@ -295,7 +279,7 @@ widget "fetch" {
       level: "شارژ"; temperature: "دما"; voltage: "ولتاژ"; health: "سلامت"; cycles: "چرخه شارژ"
       technology: "فناوری"; version: "نسخه"; explicit: "نصب دستی"; upgraded: "آخرین ارتقا"; never: "هنوز نه"
       unknown: "نامشخص"; installLinux: "نصب linux"
-      notInstalled: "نصب نشده. debian 13 یک ترمینال، عامل‌ها، apt و debup را به لانچر اضافه می‌کند."
+      notInstalled: "نصب نشده. debian 13 یک ترمینال، عامل‌ها و apt را به لانچر اضافه می‌کند."
       upTo: ghz => " · تا ${ghz} GHz"
       // Persian nouns stay singular after a number.
       androidApps: n => "${n} برنامه android"
@@ -307,59 +291,35 @@ widget "fetch" {
         "failing": "معیوب", "wireless": "بی‌سیم", "dock": "پایه"
       }, w, w)
     }
-    ko {
-      uptime: "가동 시간"; packages: "패키지"; display: "화면"; theme: "테마"; memory: "메모리"; disk: "디스크"
-      battery: "배터리"; apps: "앱"; byDefault: "기본"; phone: "휴대전화"; device: "기기"; hardware: "하드웨어"
-      network: "네트워크"; launcher: "런처"; security: "보안"; build: "빌드"; locale: "언어"; cores: "코어"
-      storage: "저장용량"; speed: "속도"; received: "받음"; sent: "보냄"; mobile: "모바일 데이터"
-      level: "잔량"; temperature: "온도"; voltage: "전압"; health: "상태"; cycles: "충전 횟수"
-      technology: "종류"; version: "버전"; explicit: "직접 설치"; upgraded: "마지막 업그레이드"; never: "없음"
-      unknown: "알 수 없음"; installLinux: "linux 설치"
-      notInstalled: "설치되지 않았습니다. debian 13을 설치하면 런처에 터미널, 에이전트, apt, debup이 추가됩니다."
-      upTo: ghz => " · 최대 ${ghz} GHz"
-      androidApps: n => "android 앱 ${n}개"
-      appCount: n => "앱 ${n}개"
-      // android.battery's status, health and plug.
-      word: w => get({
-        "charging": "충전 중", "plugged in": "전원 연결됨", "on battery": "배터리 사용 중", "good": "좋음",
-        "overheating": "과열", "dead": "수명 다함", "over voltage": "과전압", "cold": "저온",
-        "failing": "이상", "wireless": "무선", "dock": "도크"
-      }, w, w)
-    }
-    pl {
-      uptime: "czas działania"; packages: "pakiety"; display: "ekran"; theme: "motyw"; memory: "pamięć"; disk: "dysk"
-      battery: "bateria"; apps: "aplikacje"; byDefault: "domyślny"; phone: "telefon"; device: "urządzenie"; hardware: "sprzęt"
-      network: "sieć"; launcher: "launcher"; security: "zabezpieczenia"; build: "kompilacja"; locale: "język"; cores: "rdzenie"
-      storage: "pamięć wewnętrzna"; speed: "prędkość"; received: "odebrano"; sent: "wysłano"; mobile: "dane komórkowe"
-      level: "poziom"; temperature: "temperatura"; voltage: "napięcie"; health: "stan"; cycles: "cykle ładowania"
-      technology: "technologia"; version: "wersja"; explicit: "zainstalowane ręcznie"; upgraded: "ostatnia aktualizacja"; never: "nigdy"
-      unknown: "nieznane"; installLinux: "zainstaluj linux"
-      notInstalled: "nie zainstalowano. debian 13 dodaje do launchera terminal, agentów, apt i debup."
-      upTo: ghz => " · do ${ghz} GHz"
-      androidApps: n => "${n} " + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "aplikacje android" : n == 1 ? "aplikacja android" : "aplikacji android")
-      appCount: n => "${n} " + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "aplikacje" : n == 1 ? "aplikacja" : "aplikacji")
-      // android.battery's status, health and plug.
-      word: w => get({
-        "charging": "ładowanie", "plugged in": "podłączono", "on battery": "na baterii", "good": "dobry",
-        "overheating": "przegrzanie", "dead": "zużyta", "over voltage": "przepięcie", "cold": "zimna",
-        "failing": "awaria", "wireless": "bezprzewodowo", "dock": "stacja dokująca"
-      }, w, w)
-    }
   }
 
   // The phone, from Android: works without Linux.
   source dev = android.device
   source sys = android.system every 5s
   source bat = android.battery
+  source power = android.power every 10s
+  source ambianceClock = clock every 5m
+  state ambientOn = false persist
+  let localHour = num(fmtTime(ambianceClock, "H"), 12) + num(fmtTime(ambianceClock, "m"), 0) / 60
+  let ambientStops = [
+    {h: 0, c: #9fa6db}, {h: 5, c: #9fa6db}, {h: 8, c: #e6c48b},
+    {h: 11, c: accent}, {h: 16, c: accent}, {h: 20, c: #d7a47f},
+    {h: 23, c: #9fa6db}, {h: 24, c: #9fa6db}
+  ]
+  let ambientRight = find(ambientStops, s => s.h > localHour) ?? last(ambientStops)
+  let ambientLeft = last(ambientStops.filter(s => s.h <= localHour)) ?? first(ambientStops)
+  let ambientInk = ambientOn ? mix(ambientLeft.c, ambientRight.c, clamp((localHour - ambientLeft.h) / max(1, ambientRight.h - ambientLeft.h), 0, 1)) : accent
   // The Debian side, once Linux is installed. Base tools only, so it doesn't make the widget need Linux.
+  // DebAI adaptation (same correction as DebAI stock fetch, commit b266c4e):
+  // dpkg/apt-mark counters and last upgrade date from /var/log/dpkg.log.
   source net = android.network every 5s
   // Where the launcher is itself Linux, android.system already has these facts, and this never runs.
   source lxCmd = cmd("""
     . /etc/os-release
-    printf '{"os":"%s","pkgs":%s,"explicit":%s,"shell":"%s","upgraded":"%s"}' \
+    printf '{"os":"%s","pkgs":%s,"explicit":%s,"shell":"%s","upgraded":"%s","arch":"%s"}' \
       "$PRETTY_NAME" "$(dpkg -l 2>/dev/null | grep -c '^ii')" "$(apt-mark showmanual 2>/dev/null | wc -l)" \
-      "$(basename "$SHELL") $(bash --version | head -1 | awk '{print $4}' | cut -d'(' -f1)" \
-      "$(grep -E ' (install|upgrade) ' /var/log/dpkg.log 2>/dev/null | tail -1 | cut -c1-10)"
+      "${SHELL##*/}" \
+      "$(grep -E ' (install|upgrade) ' /var/log/dpkg.log 2>/dev/null | tail -1 | cut -c1-10)" "$(uname -m)"
   """) every 5m json optional
 
   let lx = sys.linux ?? lxCmd
@@ -384,41 +344,85 @@ widget "fetch" {
   // A narrow tile (two columns on a phone) has room for a label and a number: no os, host or kernel,
   // uptime in its largest unit, and memory, disk and battery as percentages.
   let narrow = tileWidth != null && tileWidth < 170
-  // Japanese, Chinese and Korean labels come from a taller font than the mono one, and eleven lines of them run past
+  // Japanese and Chinese labels come from a taller font than the mono one, and eleven lines of them run past
   // the bottom of a phone's 3x3 tile: shell or display gives way there.
-  let tall = (lang() == "ja" || lang() == "zh" || lang() == "ko") && tileHeight != null && tileHeight < 215
+  let tall = (lang() == "ja" || lang() == "zh") && tileHeight != null && tileHeight < 215
 
-  // Bytes a second over the last two reads; null until there are two, and after a reboot restarts the counters.
+  let cardGlass = alpha(surface, 0.73)
+  let socName = sys.cpu == null ? null : trim("${sys.cpu.maker ?? ""} ${sys.cpu.soc || sys.cpu.hardware || ""}")
+  let cpuClock = sys.cpu.maxMhz > 0 ? "${fixed(sys.cpu.maxMhz / 1000, 2)} GHz" : "Indisponible"
+  let displayInfo = shown.width != null && shown.height != null ? "${shown.width} × ${shown.height}${shown.hz != null ? " · ${shown.hz} Hz" : ""}" : null
+  let batteryInk = bat.level == 100 ? mix(bright_green, #a2dfc0, 0.55)
+    : bat.charging == true ? mix(bright_green, #91f4be, 0.70)
+    : bat.level < 10 ? bright_red : bat.level <= 20 ? mix(orange, yellow, 0.20) : cyan
+  // Calcul d’Energy Core sur les mesures Android, sans extrapolation de pourcentage.
+  let draw = bat.status == "on battery" && (power.currentAvg ?? 0) < 0 ? -power.currentAvg : 0
+  let recentDraw = history(draw, 3)
+  let smoothedDraw = draw > 0 && len(recentDraw) == 3 && all(recentDraw, sample => sample > 0) ? avg(recentDraw) : draw
+  let dischargeSeconds = smoothedDraw > 0 && (power.charge ?? 0) > 0 ? 3600 * power.charge / smoothedDraw : null
+  let chargeSeconds = (power.chargeTime ?? 0) > 0 ? power.chargeTime : null
+  let batterySeconds = bat.charging == true ? chargeSeconds : (bat.status == "on battery" ? dischargeSeconds : null)
+  let batteryMinutes = floor(batterySeconds / 60)
+  let batteryHours = floor(batteryMinutes / 60)
+  let batteryDuration = batteryMinutes == 0 ? "< 1 min" : batteryHours > 0 ? "${batteryHours} h ${pad(batteryMinutes % 60, 2, "0")}" : "${batteryMinutes} min"
+  let batteryTime = bat.level == 100 ? "Charge complète"
+    : batterySeconds == null ? "Estimation indisponible"
+    : bat.charging == true ? "Recharge · ${batteryDuration}" : "Autonomie · ${batteryDuration}"
+  // Android ne distingue pas un zéro constructeur non renseigné d’un vrai premier cycle.
+  let batteryCycles = bat.cycles > 0 ? str(bat.cycles) : "Indisponible"
+
+  // Le presse-papiers reçoit une liste positive de caractéristiques génériques.
+  let safeReport = join([
+    "Rapport système Android Time",
+    dev.android != null ? "Android ${dev.android} · API ${dev.sdk ?? "—"}" : null,
+    sys.patch != null ? "Correctif Android · ${sys.patch}" : null,
+    sys.cpu.cores != null ? "CPU · ${sys.cpu.cores} cœurs · ${sys.cpu.abi ?? "—"} · ${cpuClock}" : null,
+    displayInfo != null ? "Écran · ${displayInfo}" : null,
+    mem.total > 0 ? "RAM · ${fmtBytes(mem.total)}" : null,
+    disk.total > 0 ? "Stockage · ${fmtBytes(disk.total)}" : null,
+    linux && lx.os != null ? "Linux · ${lx.os}${lx.arch != null ? " · " + lx.arch : ""}" : null,
+    sys.launcher != null ? "Launcher · ${sys.launcher}" : null
+  ].filter(x => x != null), "\n")
+
   state down = null
   state up = null
+  state copied = false
+  let rxHistory = history(down, 28)
+  let txHistory = history(up, 28)
   on net {
-    if old != null && value.rx >= old.rx && value.uptime > old.uptime {
-      down = (value.rx - old.rx) / (value.uptime - old.uptime)
-      up = (value.tx - old.tx) / (value.uptime - old.uptime)
-    }
+    let dt = old.uptime != null && value.uptime > old.uptime ? value.uptime - old.uptime : null
+    down = dt != null && old.rx != null && value.rx != null && value.rx >= old.rx ? (value.rx - old.rx) / dt : null
+    up = dt != null && old.tx != null && value.tx != null && value.tx >= old.tx ? (value.tx - old.tx) / dt : null
   }
 
-  onTap: screen()
+  state startedAt = null
+  state finishAt = null
+  let openAge = startedAt == null ? 0.23 : (time + 0.04 < startedAt ? time : time - startedAt)
+  let openAmount = clamp(openAge / 0.23, 0, 1)
+  let closeAmount = finishAt == null ? 0 : clamp((time - finishAt) / 0.22, 0, 1)
+  let viewOpacity = (1 - (1 - openAmount) * (1 - openAmount)) * (1 - closeAmount)
+  when startedAt != null && openAge >= 0.23 { startedAt = null }
+  when finishAt != null && time - finishAt >= 0.22 { finishAt = null; close() }
 
-  // Debian's spiral, or Android's head, in the accent color.
-  component Logo(debian) {
-    Canvas {
+  onTap: { haptic("light"); copied = false; finishAt = null; startedAt = time; screen() }
+
+  // The official Debian swirl (openlogo-nd.svg, seeded into the guest, see
+  // scripts/debian-logo.mjs), tinted with the theme accent, or Android's head.
+  component Logo(debian, size) {
+    Box {
+      size: size
       if debian {
-        let cx = width / 2
-        let cy = height / 2
-        let r = min(width, height) * 0.42
-        let lw = max(min(width, height) / 9, 1.5)
-        arc(cx, cy, r, 30, 290, stroke: accent, width: lw, cap: round)
-        arc(cx, cy, r * 0.64, 170, 290, stroke: accent, width: lw, cap: round)
-        arc(cx, cy, r * 0.3, 310, 290, stroke: accent, width: lw, cap: round)
+        Image { src: "~/.local/share/omalauncher/debian-swirl.svg"; width: size; height: size; tint: accent }
       } else {
-        let r = width * 0.46
-        let cy = height * 0.8
-        line(width * 0.3, cy - r * 0.62, width * 0.18, cy - r * 1.05, stroke: accent, width: max(width / 20, 1.5), cap: round)
-        line(width * 0.7, cy - r * 0.62, width * 0.82, cy - r * 1.05, stroke: accent, width: max(width / 20, 1.5), cap: round)
-        arc(width / 2, cy, r, 270, 180, fill: accent)
-        circle(width / 2 - r * 0.42, cy - r * 0.45, r * 0.09, fill: background)
-        circle(width / 2 + r * 0.42, cy - r * 0.45, r * 0.09, fill: background)
+        Canvas {
+          let r = width * 0.46
+          let cy = height * 0.8
+          line(width * 0.3, cy - r * 0.62, width * 0.18, cy - r * 1.05, stroke: accent, width: max(width / 20, 1.5), cap: round)
+          line(width * 0.7, cy - r * 0.62, width * 0.82, cy - r * 1.05, stroke: accent, width: max(width / 20, 1.5), cap: round)
+          arc(width / 2, cy, r, 270, 180, fill: accent)
+          circle(width / 2 - r * 0.42, cy - r * 0.45, r * 0.09, fill: background)
+          circle(width / 2 + r * 0.42, cy - r * 0.45, r * 0.09, fill: background)
+        }
       }
     }
   }
@@ -443,25 +447,95 @@ widget "fetch" {
     }
   }
 
-  component Heading(label) {
-    Column {
-      gap: 4
-      Spacer { height: 6 }
-      Text { text: label; style: label; color: accent }
-      Spacer { height: 1; fill: width; background: alpha(muted, 0.25) }
+  component CategoryMark(kind) {
+    Box {
+      size: 29
+      align: center
+      radius: 9 * corners
+      background: alpha(ambientInk, 0.13)
+      animate background: tween(220ms, "ease")
+      Canvas {
+        size: 18
+        let ink = ambientInk
+        if kind == "android" {
+          arc(9, 11, 6, 270, 180, fill: ink)
+          line(5, 6, 3.5, 3, stroke: ink, cap: round)
+          line(13, 6, 14.5, 3, stroke: ink, cap: round)
+          circle(6.5, 8.5, 0.7, fill: background)
+          circle(11.5, 8.5, 0.7, fill: background)
+        } else if kind == "cpu" || kind == "memory" {
+          rect(4.5, 4.5, 9, 9, radius: 1.5, stroke: ink, width: 1.4)
+          if kind == "cpu" {
+            rect(7, 7, 4, 4, radius: 0.7, fill: ink)
+            for i in [6, 9, 12] {
+              line(i, 2, i, 4, stroke: ink, cap: round)
+              line(i, 14, i, 16, stroke: ink, cap: round)
+            }
+          } else {
+            for i in [7, 10] {
+              line(6.5, i, 11.5, i, stroke: ink, cap: round)
+            }
+          }
+        } else if kind == "network" {
+          path([[2, 13], [6, 7], [9, 10], [14, 4], [16, 4]], stroke: ink, width: 1.6)
+          path([[2, 16], [6, 13], [10, 14], [16, 9]], stroke: alpha(ink, 0.6), width: 1.3)
+        } else if kind == "battery" {
+          rect(2, 5, 13, 8, radius: 2, stroke: ink, width: 1.5)
+          line(17, 7.5, 17, 10.5, stroke: ink, width: 1.4, cap: round)
+          rect(4.5, 7, 5, 4, radius: 1, fill: ink)
+        } else {
+          rect(2, 4, 14, 10, radius: 2, stroke: ink, width: 1.4)
+          path([[5, 7], [8, 9], [5, 11]], stroke: ink, width: 1.3)
+          line(10, 11, 13, 11, stroke: ink, cap: round)
+        }
+      }
+    }
+  }
+
+  component CategoryTitle(kind, label) {
+    Row {
+      fill: width
+      align: center
+      gap: 8
+      CategoryMark { kind: kind }
+      Text { text: label; font: mono; fontSize: 14; bold: true; color: foreground; weight: 1 }
+    }
+  }
+
+  component Detail(label, content, ink = foreground) {
+    if content != null && content != "" {
+      Row {
+        fill: width
+        gap: 8
+        align: top
+        Text { text: label; font: mono; fontSize: 11; color: mix(muted, foreground, 0.35); width: (screenWidth ?? 350) < 280 ? 81 : 105 }
+        Text { text: content; font: mono; fontSize: 12; color: ink; weight: 1 }
+      }
     }
   }
 
   component Meter(label, used, total, tint = accent) {
     Column {
-      gap: 3
-      Line { key: label; value: total ? "${fmtBytes(used)} / ${fmtBytes(total)} (${round(used / total * 100)}%)" : null; size: 13; keyWidth: 110 }
-      Progress { value: round(used / total * 100) ?? 0; color: tint; padding: [116, 0, 0, 0] }
+      fill: width
+      gap: 4
+      Detail { label: label; content: total > 0 && used != null ? "${fmtBytes(used)} / ${fmtBytes(total)} · ${round(used / total * 100)} %" : "Indisponible" }
+      if total > 0 && used != null {
+        Progress { value: used; max: total; color: tint; track: alpha(background, 0.8); fill: width; height: 7; radius: 4 * corners; clip: true; animate value: tween(240ms, "ease") }
+      }
+    }
+  }
+
+  component FetchAction(caption, ink = accent) {
+    Row {
+      padding: [9, 6]
+      radius: 9 * corners
+      background: alpha(ink, 0.13)
+      Text { text: caption; font: mono; fontSize: 12; color: ink }
     }
   }
 
   Column {
-    gap: 1
+    gap: short && !low && !narrow ? 3 : 1
     Row {
       gap: 8
       align: center
@@ -486,9 +560,6 @@ widget "fetch" {
       if !short {
         Line { key: "cpu"; value: sys.cpu == null ? null : "${sys.cpu.cores}" }
       }
-      Line { key: str.memory; value: mem == null ? null : "${round(mem.used / mem.total * 100)}%" }
-      Line { key: str.disk; value: disk == null ? null : "${round(disk.used / disk.total * 100)}%" }
-      Line { key: str.battery; value: bat == null ? null : "${bat.level}%" }
     } else {
       if !tiny {
         Line { key: "os"; value: linux ? lx.os : dev == null ? null : "Android ${dev.android}" }
@@ -501,7 +572,12 @@ widget "fetch" {
         Line { key: str.uptime; value: sys.uptime == null ? null : fmtDuration(sys.uptime) }
       }
       if !low {
-        Line { key: str.packages; value: linux ? (lx.pkgs == null ? null : onAndroid ? "${lx.pkgs} (apt), ${sys.apps} (${str.apps})" : "${lx.pkgs} (apt)") : "${sys.apps} (${str.apps})" }
+        if short && linux && onAndroid {
+          Line { key: str.packages; value: lx.pkgs == null ? null : "${lx.pkgs} (apt)" }
+          Line { key: str.apps; value: sys.apps }
+        } else {
+          Line { key: str.packages; value: linux ? (lx.pkgs == null ? null : onAndroid ? "${lx.pkgs} (apt), ${sys.apps} (${str.apps})" : "${lx.pkgs} (apt)") : "${sys.apps} (${str.apps})" }
+        }
       }
       if !short {
         if !tall {
@@ -514,95 +590,192 @@ widget "fetch" {
         Line { key: str.theme; value: sys.theme ?? str.byDefault }
         Line { key: "cpu"; value: sys.cpu == null ? null : "${sys.cpu.soc == "" ? sys.cpu.hardware : sys.cpu.soc} (${sys.cpu.cores})" }
       }
-      Line { key: str.memory; value: mem == null ? null : "${fmtBytes(mem.used)} / ${fmtBytes(mem.total)} (${round(mem.used / mem.total * 100)}%)" }
-      Line { key: str.disk; value: disk == null ? null : "${fmtBytes(disk.used)} / ${fmtBytes(disk.total)} (${round(disk.used / disk.total * 100)}%)" }
-      Line { key: str.battery; value: bat == null ? null : "${bat.level}% · ${str.word(bat.status)}" }
     }
   }
 
   screen {
-    title: "fetch"
+    title: "Fastfetch"
     Column {
+      fill: true
       scroll: true
-      gap: 6
-      Row {
-        gap: 16
-        align: center
-        Logo { debian: linux; size: 72 }
+      gap: 8
+      opacity: viewOpacity
+      offset: [0, (1 - viewOpacity) * 7]
+      padding: [1, 2]
+
+      Column {
+        fill: width
+        gap: 8
+        padding: 11
+        radius: 14 * corners
+        background: cardGlass
+        Row {
+          align: center
+          gap: 12
+          Logo { debian: linux; size: 56 }
+          Column {
+            gap: 4
+            weight: 1
+            Text { text: "${user}@${host}"; fontSize: 18; font: mono; bold: true; color: accent }
+            Text { text: "${sys.launcher ?? "—"} · ${sys.theme ?? str.byDefault}"; font: mono; fontSize: 11; color: mix(muted, foreground, 0.35) }
+            Palette { box: 16 }
+          }
+        }
+        Flow {
+          fill: width
+          gap: 5
+          Box {
+            radius: 9 * corners
+            onTap: { haptic("light"); copy(safeReport); copied = true }
+            FetchAction { caption: copied ? "Rapport copié" : "Copier le rapport" }
+          }
+          Box {
+            radius: 9 * corners
+            onTap: { haptic("light"); ambientOn = !ambientOn }
+            FetchAction { caption: ambientOn ? "Ambiance horaire · oui" : "Ambiance horaire · non"; ink: ambientOn ? ambientInk : mix(muted, foreground, 0.45) }
+          }
+        }
+      }
+
+      if onAndroid {
         Column {
-          gap: 6
-          weight: 1
-          Text { text: "${user}@${host}"; fontSize: 18; font: mono; bold: true; color: accent; maxLines: 1 }
-          Text { text: "omalauncher ${sys.launcher} · ${lower(sys.theme ?? str.byDefault)}"; style: small; color: muted; maxLines: 1 }
-          Palette { box: 18 }
+          fill: width
+          padding: 10
+          gap: 5
+          radius: 14 * corners
+          background: cardGlass
+          CategoryTitle { kind: "android"; label: "Android" }
+          Detail { label: str.device; content: dev == null ? null : "${dev.maker} ${dev.model}" }
+          Detail { label: str.version; content: "${dev.android} · API ${dev.sdk ?? "—"}" }
+          Detail { label: "Launcher"; content: sys.launcher }
+          Detail { label: str.security; content: sys.patch }
+          Detail { label: str.build; content: sys.build }
+          Detail { label: "Noyau"; content: sys.kernel }
+          Detail { label: str.uptime; content: sys.uptime == null ? null : fmtDuration(sys.uptime) }
+          Detail { label: str.locale; content: sys.locale == null ? null : "${sys.locale} · ${sys.timezone}" }
+          Detail { label: str.apps; content: sys.apps }
         }
       }
 
-      Heading { label: onAndroid ? str.phone : str.device }
-      Line { key: "host"; value: dev == null ? null : "${dev.maker} ${dev.model}${sys.codename == null ? "" : " (${sys.codename})"}"; size: 13; keyWidth: 110 }
-      // Android's own facts: absent where the launcher is Linux.
-      if dev.android != null {
-        Line { key: "android"; value: "${dev.android} (sdk ${dev.sdk})"; size: 13; keyWidth: 110 }
-      }
-      if sys.patch != null {
-        Line { key: str.security; value: sys.patch; size: 13; keyWidth: 110 }
-      }
-      if sys.build != null {
-        Line { key: str.build; value: sys.build; size: 13; keyWidth: 110 }
-      }
-      Line { key: "kernel"; value: sys.kernel; size: 13; keyWidth: 110 }
-      Line { key: str.uptime; value: sys.uptime == null ? null : fmtDuration(sys.uptime); size: 13; keyWidth: 110 }
-      Line { key: str.locale; value: sys.locale == null ? null : "${sys.locale} · ${sys.timezone}"; size: 13; keyWidth: 110 }
-
-      Heading { label: str.hardware }
-      Line { key: "cpu"; value: sys.cpu == null ? null : trim("${sys.cpu.maker} ${sys.cpu.soc == "" ? sys.cpu.hardware : sys.cpu.soc}"); size: 13; keyWidth: 110 }
-      Line { key: str.cores; value: sys.cpu == null ? null : "${sys.cpu.cores} · ${sys.cpu.abi}${!sys.cpu.maxMhz ? "" : str.upTo(fixed(sys.cpu.maxMhz / 1000, 2))}"; size: 13; keyWidth: 110 }
-      Line { key: str.display; value: shown.width == null ? null : "${shown.width}x${shown.height} @ ${shown.hz}Hz${shown.dpi == null ? "" : " · ${shown.dpi} dpi"}"; size: 13; keyWidth: 110 }
-      Meter { label: str.memory; used: mem.used; total: mem.total; tint: round(mem.used / mem.total * 100) > 85 ? red : accent }
-      Meter { label: str.storage; used: disk.used; total: disk.total; tint: round(disk.used / disk.total * 100) > 90 ? red : accent }
-
-      Heading { label: str.network }
-      Line { key: str.speed; value: down == null ? null : "↓ ${fmtBytes(down)}/s · ↑ ${fmtBytes(up)}/s"; size: 13; keyWidth: 110 }
-      Line { key: str.received; value: net.rx == null ? null : "${fmtBytes(net.rx)}${net.mobileRx == null ? "" : " (${fmtBytes(net.mobileRx)} ${str.mobile})"}"; size: 13; keyWidth: 110 }
-      Line { key: str.sent; value: net.tx == null ? null : "${fmtBytes(net.tx)}${net.mobileTx == null ? "" : " (${fmtBytes(net.mobileTx)} ${str.mobile})"}"; size: 13; keyWidth: 110 }
-
-      Heading { label: str.battery }
-      Line { key: str.level; value: bat == null ? null : "${bat.level}% · ${str.word(bat.status)}${bat.plugged == null ? "" : " (" + str.word(bat.plugged) + ")"}"; size: 13; keyWidth: 110 }
-      Progress { value: bat.level ?? 0; color: batColor; padding: [116, 0, 0, 0] }
-      if bat.temp != null {
-        Line { key: str.temperature; value: "${fixed(bat.temp, 1)}°C"; size: 13; keyWidth: 110 }
-      }
-      if bat.voltage != null {
-        Line { key: str.voltage; value: "${fixed(bat.voltage, 2)} V"; size: 13; keyWidth: 110 }
-      }
-      Line { key: str.health; value: bat.health == null ? str.unknown : str.word(bat.health); size: 13; keyWidth: 110 }
-      if bat.cycles != null {
-        Line { key: str.cycles; value: bat.cycles; size: 13; keyWidth: 110 }
-      }
-      if bat.technology != null {
-        Line { key: str.technology; value: bat.technology; size: 13; keyWidth: 110 }
+      Column {
+        fill: width
+        padding: 10
+        gap: 5
+        radius: 14 * corners
+        background: cardGlass
+        CategoryTitle { kind: "cpu"; label: "Matériel" }
+        Detail { label: "SoC"; content: socName }
+        Detail { label: str.cores; content: sys.cpu.cores }
+        Detail { label: "ABI"; content: sys.cpu.abi }
+        Detail { label: "Fréquence max."; content: cpuClock }
+        Detail { label: str.display; content: displayInfo }
+        Detail { label: "Densité"; content: shown.dpi != null ? "${shown.dpi} dpi" : null }
       }
 
-      Heading { label: str.launcher }
-      Line { key: str.version; value: sys.launcher; size: 13; keyWidth: 110 }
-      Line { key: str.theme; value: sys.theme ?? str.byDefault; size: 13; keyWidth: 110 }
-      Line { key: str.apps; value: sys.apps == null ? null : onAndroid ? str.androidApps(sys.apps) : str.appCount(sys.apps); size: 13; keyWidth: 110 }
+      Column {
+        fill: width
+        padding: 10
+        gap: 7
+        radius: 14 * corners
+        background: cardGlass
+        CategoryTitle { kind: "memory"; label: "RAM et stockage Android" }
+        Meter { label: "RAM"; used: mem.used; total: mem.total; tint: cyan }
+        Meter { label: str.storage; used: disk.used; total: disk.total; tint: green }
+      }
 
-      Heading { label: "linux" }
-      if linux {
-        Line { key: "os"; value: lx.os; size: 13; keyWidth: 110 }
-        Line { key: str.packages; value: lx.pkgs == null ? null : "${lx.pkgs} (${lx.explicit} ${str.explicit})"; size: 13; keyWidth: 110 }
-        Line { key: "shell"; value: lx.shell; size: 13; keyWidth: 110 }
-        Line { key: str.upgraded; value: (lx.upgraded ?? "") == "" ? str.never : lx.upgraded; size: 13; keyWidth: 110 }
+      Column {
+        fill: width
+        padding: 10
+        gap: 5
+        radius: 14 * corners
+        background: cardGlass
+        CategoryTitle { kind: "network"; label: "Réseau Android" }
         Row {
-          justify: end
-          Button { text: "fastfetch ↗"; color: muted; onTap: terminal("command -v fastfetch >/dev/null && fastfetch || echo 'fastfetch is not installed: apt-get install fastfetch'", "fastfetch") }
+          fill: width
+          gap: 8
+          Text { text: down == null ? "RX —" : "RX ${fmtBytes(down)}/s"; font: mono; fontSize: 12; color: cyan; weight: 1 }
+          Text { text: up == null ? "TX —" : "TX ${fmtBytes(up)}/s"; font: mono; fontSize: 12; color: green; weight: 1 }
         }
-      } else {
-        Text { text: str.notInstalled; style: small; color: muted }
-        Row {
-          justify: end
-          Button { text: str.installLinux; color: accent; onTap: launcher("linux") }
+        Canvas {
+          fill: width
+          height: 51
+          let top = 4
+          let baseline = height - 4
+          let ceiling = max(max(rxHistory ?? []) ?? 0, max(txHistory ?? []) ?? 0, 1024)
+          let step = (width - 8) / 27
+          line(4, baseline, width - 4, baseline, stroke: alpha(foreground, 0.13))
+          line(4, height / 2, width - 4, height / 2, stroke: alpha(foreground, 0.08))
+          for series in [{samples: rxHistory ?? [], ink: cyan}, {samples: txHistory ?? [], ink: green}] {
+            let start = width - 4 - max(0, len(series.samples) - 1) * step
+            for i in range(1, len(series.samples)) {
+              let a = series.samples[i - 1]
+              let b = series.samples[i]
+              if a != null && b != null {
+                line(start + (i - 1) * step, baseline - (baseline - top) * a / ceiling, start + i * step, baseline - (baseline - top) * b / ceiling, stroke: series.ink, width: 1.5, cap: round)
+              }
+            }
+          }
+        }
+        Detail { label: str.received; content: net.rx == null ? null : fmtBytes(net.rx) }
+        Detail { label: str.sent; content: net.tx == null ? null : fmtBytes(net.tx) }
+        Detail { label: "Mobile RX/TX"; content: net.mobileRx != null && net.mobileTx != null ? "${fmtBytes(net.mobileRx)} / ${fmtBytes(net.mobileTx)}" : null }
+      }
+
+      Column {
+        fill: width
+        padding: 10
+        gap: 6
+        radius: 14 * corners
+        background: cardGlass
+        CategoryTitle { kind: "battery"; label: "Batterie" }
+        Text { text: bat.level == null ? "Indisponible" : "${bat.level} % · ${batteryTime}"; font: mono; fontSize: 14; color: batteryInk; animate color: tween(240ms, "ease") }
+        if bat.level != null {
+          Progress { value: bat.level; color: batteryInk; track: alpha(background, 0.8); fill: width; height: 7; radius: 4 * corners; clip: true; animate value: tween(240ms, "ease") }
+        }
+        Detail { label: "État"; content: bat.status == null ? null : str.word(bat.status) }
+        Detail { label: "Alimentation"; content: bat.plugged == null ? null : str.word(bat.plugged) }
+        Detail { label: str.temperature; content: bat.temp == null ? null : "${fixed(bat.temp, 1)} °C" }
+        Detail { label: str.voltage; content: bat.voltage == null ? null : "${fixed(bat.voltage, 2)} V" }
+        Detail { label: str.health; content: bat.health == null ? "Indisponible" : str.word(bat.health) }
+        Detail { label: str.cycles; content: batteryCycles }
+        Detail { label: str.technology; content: bat.technology }
+      }
+
+      Column {
+        fill: width
+        padding: 10
+        gap: 5
+        radius: 14 * corners
+        background: cardGlass
+        CategoryTitle { kind: "linux"; label: "Debian 13 · PRoot" }
+        if linux {
+          Detail { label: "Distribution"; content: lx.os }
+          Detail { label: "Architecture"; content: lx.arch }
+          Detail { label: str.packages; content: lx.pkgs == null ? null : "${lx.pkgs} · ${lx.explicit} ${str.explicit}" }
+          Detail { label: "Shell"; content: lx.shell }
+          Detail { label: str.upgraded; content: (lx.upgraded ?? "") == "" ? str.never : lx.upgraded }
+          Box {
+            radius: 9 * corners
+            onTap: { haptic("light"); terminal("command -v fastfetch >/dev/null && fastfetch || echo 'fastfetch is not installed: apt-get install fastfetch'", "fastfetch") }
+            FetchAction { caption: "Fastfetch dans le terminal ↗" }
+          }
+        } else {
+          Text { text: str.notInstalled; font: mono; fontSize: 11; color: muted }
+          Box {
+            radius: 9 * corners
+            onTap: launcher("linux")
+            FetchAction { caption: str.installLinux }
+          }
+        }
+      }
+
+      Row {
+        fill: width
+        justify: end
+        Box {
+          radius: 9 * corners
+          onTap: { if finishAt == null { haptic("light"); finishAt = time } }
+          FetchAction { caption: "Fermer" }
         }
       }
     }

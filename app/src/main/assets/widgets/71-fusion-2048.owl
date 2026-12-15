@@ -1,0 +1,261 @@
+widget "fusion 2048" {
+  meta { owl: 21; description: "2048 tactile : glisse pour fusionner les tuiles, atteins 2048 et garde ton record"; version: "1.0"; license: "MIT"; category: "games" }
+  page: 3
+  order: 11
+  size: 3x4
+  minSize: 2x3
+  padding: 8
+  fps: anim > 0 ? 30 : 2
+
+  state board = [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0] persist
+  state score = 0 persist
+  state best = 0 persist
+  state won = false persist
+  state over = false persist
+  state ddx = 0
+  state ddy = 0
+  state anim = 0
+  state msg = ""
+  state confirmReset = false
+
+  let teal = cyan
+  let mint = green
+  let copper = orange
+  let emptyCount = count(board, v => v == 0)
+  let maxTile = max(board)
+  let isEmpty = !any(board, v => v != 0)
+
+  when isEmpty {
+    let p1 = random(16)
+    let b1 = set(board, p1, 2)
+    let empties2 = range(16).filter(i => b1[i] == 0)
+    let p2 = empties2[random(len(empties2))]
+    board = set(b1, p2, random(10) == 0 ? 4 : 2)
+    score = 0
+    won = false
+    over = false
+  }
+
+  every frame {
+    if anim > 0 { anim = max(0, anim - dt * 3) }
+  }
+
+  Box {
+    fill: true
+    radius: 10 * corners
+    background: alpha(background, 0.18)
+
+    onDrag: {
+      ddx = ddx + dx
+      ddy = ddy + dy
+    }
+    onDragEnd: {
+      let ax = abs(ddx)
+      let ay = abs(ddy)
+      if (ax > 18 || ay > 18) && !confirmReset {
+        let dir = ax >= ay ? (ddx > 0 ? "r" : "l") : (ddy > 0 ? "d" : "u")
+        // build 4 lines in move order
+        let lines = dir == "l" ? [take(board,4), take(drop(board,4),4), take(drop(board,8),4), take(drop(board,12),4)]
+          : (dir == "r" ? [reverse(take(board,4)), reverse(take(drop(board,4),4)), reverse(take(drop(board,8),4)), reverse(take(drop(board,12),4))]
+          : (dir == "u" ? [[board[0],board[4],board[8],board[12]], [board[1],board[5],board[9],board[13]], [board[2],board[6],board[10],board[14]], [board[3],board[7],board[11],board[15]]]
+          : [[board[12],board[8],board[4],board[0]], [board[13],board[9],board[5],board[1]], [board[14],board[10],board[6],board[2]], [board[15],board[11],board[7],board[3]]]))
+
+        // merge each line manually
+        let l0 = lines[0].filter(v => v != 0)
+        let l1 = lines[1].filter(v => v != 0)
+        let l2 = lines[2].filter(v => v != 0)
+        let l3 = lines[3].filter(v => v != 0)
+
+        let m0 = len(l0) == 0 ? {r:[0,0,0,0], g:0} : (len(l0) == 1 ? {r:[l0[0],0,0,0], g:0} : (len(l0) == 2 ? (l0[0] == l0[1] ? {r:[l0[0]*2,0,0,0], g:l0[0]*2} : {r:[l0[0],l0[1],0,0], g:0}) : (len(l0) == 3 ? (l0[0] == l0[1] ? {r:[l0[0]*2,l0[2],0,0], g:l0[0]*2} : (l0[1] == l0[2] ? {r:[l0[0],l0[1]*2,0,0], g:l0[1]*2} : {r:[l0[0],l0[1],l0[2],0], g:0})) : (l0[0] == l0[1] ? (l0[2] == l0[3] ? {r:[l0[0]*2,l0[2]*2,0,0], g:l0[0]*2+l0[2]*2} : {r:[l0[0]*2,l0[2],l0[3],0], g:l0[0]*2}) : (l0[1] == l0[2] ? {r:[l0[0],l0[1]*2,l0[3],0], g:l0[1]*2} : (l0[2] == l0[3] ? {r:[l0[0],l0[1],l0[2]*2,0], g:l0[2]*2} : {r:[l0[0],l0[1],l0[2],l0[3]], g:0}))))))
+        let m1 = len(l1) == 0 ? {r:[0,0,0,0], g:0} : (len(l1) == 1 ? {r:[l1[0],0,0,0], g:0} : (len(l1) == 2 ? (l1[0] == l1[1] ? {r:[l1[0]*2,0,0,0], g:l1[0]*2} : {r:[l1[0],l1[1],0,0], g:0}) : (len(l1) == 3 ? (l1[0] == l1[1] ? {r:[l1[0]*2,l1[2],0,0], g:l1[0]*2} : (l1[1] == l1[2] ? {r:[l1[0],l1[1]*2,0,0], g:l1[1]*2} : {r:[l1[0],l1[1],l1[2],0], g:0})) : (l1[0] == l1[1] ? (l1[2] == l1[3] ? {r:[l1[0]*2,l1[2]*2,0,0], g:l1[0]*2+l1[2]*2} : {r:[l1[0]*2,l1[2],l1[3],0], g:l1[0]*2}) : (l1[1] == l1[2] ? {r:[l1[0],l1[1]*2,l1[3],0], g:l1[1]*2} : (l1[2] == l1[3] ? {r:[l1[0],l1[1],l1[2]*2,0], g:l1[2]*2} : {r:[l1[0],l1[1],l1[2],l1[3]], g:0}))))))
+        let m2 = len(l2) == 0 ? {r:[0,0,0,0], g:0} : (len(l2) == 1 ? {r:[l2[0],0,0,0], g:0} : (len(l2) == 2 ? (l2[0] == l2[1] ? {r:[l2[0]*2,0,0,0], g:l2[0]*2} : {r:[l2[0],l2[1],0,0], g:0}) : (len(l2) == 3 ? (l2[0] == l2[1] ? {r:[l2[0]*2,l2[2],0,0], g:l2[0]*2} : (l2[1] == l2[2] ? {r:[l2[0],l2[1]*2,0,0], g:l2[1]*2} : {r:[l2[0],l2[1],l2[2],0], g:0})) : (l2[0] == l2[1] ? (l2[2] == l2[3] ? {r:[l2[0]*2,l2[2]*2,0,0], g:l2[0]*2+l2[2]*2} : {r:[l2[0]*2,l2[2],l2[3],0], g:l2[0]*2}) : (l2[1] == l2[2] ? {r:[l2[0],l2[1]*2,l2[3],0], g:l2[1]*2} : (l2[2] == l2[3] ? {r:[l2[0],l2[1],l2[2]*2,0], g:l2[2]*2} : {r:[l2[0],l2[1],l2[2],l2[3]], g:0}))))))
+        let m3 = len(l3) == 0 ? {r:[0,0,0,0], g:0} : (len(l3) == 1 ? {r:[l3[0],0,0,0], g:0} : (len(l3) == 2 ? (l3[0] == l3[1] ? {r:[l3[0]*2,0,0,0], g:l3[0]*2} : {r:[l3[0],l3[1],0,0], g:0}) : (len(l3) == 3 ? (l3[0] == l3[1] ? {r:[l3[0]*2,l3[2],0,0], g:l3[0]*2} : (l3[1] == l3[2] ? {r:[l3[0],l3[1]*2,0,0], g:l3[1]*2} : {r:[l3[0],l3[1],l3[2],0], g:0})) : (l3[0] == l3[1] ? (l3[2] == l3[3] ? {r:[l3[0]*2,l3[2]*2,0,0], g:l3[0]*2+l3[2]*2} : {r:[l3[0]*2,l3[2],l3[3],0], g:l3[0]*2}) : (l3[1] == l3[2] ? {r:[l3[0],l3[1]*2,l3[3],0], g:l3[1]*2} : (l3[2] == l3[3] ? {r:[l3[0],l3[1],l3[2]*2,0], g:l3[2]*2} : {r:[l3[0],l3[1],l3[2],l3[3]], g:0}))))))
+
+        let r0 = m0.r
+        let r1 = m1.r
+        let r2 = m2.r
+        let r3 = m3.r
+        let gain = m0.g + m1.g + m2.g + m3.g
+
+        // rebuild board from moved lines
+        let nb = dir == "l" ? r0 + r1 + r2 + r3
+          : (dir == "r" ? reverse(r0) + reverse(r1) + reverse(r2) + reverse(r3)
+          : (dir == "u" ? [r0[0],r1[0],r2[0],r3[0], r0[1],r1[1],r2[1],r3[1], r0[2],r1[2],r2[2],r3[2], r0[3],r1[3],r2[3],r3[3]]
+          : [r0[3],r1[3],r2[3],r3[3], r0[2],r1[2],r2[2],r3[2], r0[1],r1[1],r2[1],r3[1], r0[0],r1[0],r2[0],r3[0]]))
+
+        let changed = any(range(16), i => board[i] != nb[i])
+        if changed {
+          let empties = range(16).filter(i => nb[i] == 0)
+          let pick = empties[random(len(empties))]
+          let nv = random(10) == 0 ? 4 : 2
+          let placed = set(nb, pick, nv)
+          board = placed
+          score = score + gain
+          best = max(best, score)
+          anim = 1
+          won = won || any(placed, v => v >= 2048)
+          let hasEmpty = any(placed, v => v == 0)
+          let canMerge = any(range(4), r => any(range(3), c => placed[r*4+c] == placed[r*4+c+1])) || any(range(3), r => any(range(4), c => placed[r*4+c] == placed[(r+1)*4+c]))
+          over = !hasEmpty && !canMerge
+          if !hasEmpty && !canMerge { msg = "perdu" }
+        }
+      }
+      ddx = 0
+      ddy = 0
+    }
+
+    Column {
+      fill: true
+      padding: 8
+      gap: 5
+
+      Row {
+        fill: width
+        gap: 6
+        align: center
+        Column {
+          weight: 1
+          gap: 0
+          Text { text: "FUSION 2048"; style: small; font: mono; bold: true; color: alpha(teal, 0.85); maxLines: 1 }
+          Text { text: "record ${best}"; style: muted; font: mono; maxLines: 1 }
+        }
+        Text { text: "${score}"; style: small; font: mono; bold: true; color: teal; maxLines: 1 }
+      }
+
+      Box {
+        weight: 1
+        fill: width
+        align: center
+
+        Box {
+          width: min(tileWidth - 24, (tileHeight ?? 360) - 108)
+          height: min(tileWidth - 24, (tileHeight ?? 360) - 108)
+          radius: 10 * corners
+          background: alpha(foreground, 0.04)
+          padding: 6
+          align: center
+
+          Column {
+            fill: true
+            gap: 5
+            for rr in range(4) {
+              Row {
+                fill: width
+                weight: 1
+                gap: 5
+                for cc in range(4) {
+                  let v = board[rr * 4 + cc]
+                  let bg = v == 0 ? alpha(foreground, 0.07)
+                    : (v == 2 ? alpha(#9ed8c8, 0.20)
+                    : (v == 4 ? alpha(#7fcfb8, 0.28)
+                    : (v == 8 ? alpha(#6bc9ae, 0.38)
+                    : (v == 16 ? alpha(#5cc2c2, 0.46)
+                    : (v == 32 ? alpha(#57b8d8, 0.54)
+                    : (v == 64 ? alpha(#6aaee8, 0.62)
+                    : (v == 128 ? alpha(#d4a76a, 0.64)
+                    : (v == 256 ? alpha(#e0a15a, 0.72)
+                    : (v == 512 ? alpha(#e08a5a, 0.78)
+                    : (v == 1024 ? alpha(#e07a6a, 0.84)
+                    : alpha(#f0c06a, 0.90)))))))))))
+                  let fg = v == 0 ? transparent : (v <= 8 ? alpha(foreground, 0.92) : #0f1a1a)
+                  Box {
+                    weight: 1
+                    fill: height
+                    radius: 6 * corners
+                    background: bg
+                    align: center
+                    Text {
+                      text: v == 0 ? "" : "${v}"
+                      style: small
+                      font: mono
+                      bold: true
+                      fontSize: v >= 1024 ? 12 : (v >= 128 ? 14 : 16)
+                      color: fg
+                      align: center
+                      maxLines: 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if over || (won && msg != "keep") || confirmReset {
+          Column {
+            fill: true
+            align: center
+            justify: center
+            Box {
+              padding: [12, 10]
+              radius: 10 * corners
+              background: alpha(background, 0.72)
+              Column {
+                gap: 6
+                align: center
+                Text {
+                  text: confirmReset ? "Réinitialiser ?" : (over ? "Partie bloquée" : "2048 !")
+                  style: small
+                  font: mono
+                  bold: true
+                  color: confirmReset ? copper : (over ? copper : mint)
+                  align: center
+                  maxLines: 1
+                }
+                Text {
+                  text: confirmReset ? "partie en cours perdue" : (over ? "score ${score}" : "continue ou rejoue")
+                  style: muted
+                  font: mono
+                  align: center
+                  maxLines: 2
+                }
+                if confirmReset {
+                  Row {
+                    gap: 8
+                    Button { text: "annuler"; onTap: confirmReset = false }
+                    Button {
+                      text: "ok"
+                      onTap: {
+                        let b0 = [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0]
+                        let p1 = random(16)
+                        let b1 = set(b0, p1, 2)
+                        let empties2 = range(16).filter(i => b1[i] == 0)
+                        let p2 = empties2[random(len(empties2))]
+                        board = set(b1, p2, random(10) == 0 ? 4 : 2)
+                        score = 0
+                        won = false
+                        over = false
+                        confirmReset = false
+                        msg = ""
+                      }
+                    }
+                  }
+                }
+                if won && !over && !confirmReset {
+                  Row {
+                    gap: 8
+                    Button { text: "continuer"; onTap: msg = "keep" }
+                    Button { text: "rejouer"; onTap: { confirmReset = true; won = false; msg = "" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      Row {
+        fill: width
+        gap: 8
+        Box {
+          weight: 1
+          background: alpha(accent, 0.16)
+          radius: 10 * corners
+          padding: [8, 10]
+          onTap: { confirmReset = true }
+          Text { text: "REJOUER"; style: small; font: mono; bold: true; color: accent; align: center; maxLines: 1 }
+        }
+      }
+    }
+  }
+}

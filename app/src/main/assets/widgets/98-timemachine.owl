@@ -1,0 +1,728 @@
+widget "TimeMachine" {
+  meta { owl: 16; description: "Versionne et restaure la configuration OmaLauncher : snapshots Git locaux, historique dpkg (Debian), profils, export/import. Sans secrets ni daemon."; version: "1.0"; license: "MIT"; category: "system" }
+  page: 2
+  order: 4
+  size: 3x3
+  minSize: 2x2
+
+  strings {
+    en {
+      title: "TimeMachine"; dirty: "changes"; clean: "clean"; snaps: "snapshots"; last: "last"
+      snapshot: "Snapshot"; refresh: "Refresh"; history: "History"; packages: "Packages"
+      profiles: "Profiles"; config: "Config"; restore: "Restore"; restoreFile: "Restore file"
+      save: "Save"; apply: "Apply"; delete: "Delete"; export: "Export"; import: "Import"
+      compare: "Compare"; name: "snapshot name"; profileName: "profile name"; noSnaps: "No snapshots yet"
+      noProfiles: "No profiles"; changedFiles: "Changed files"; diff: "Diff"; autoBackup: "Auto-backup before restore"
+      infoOnly: "Informational only — no automatic package restore"; files: "files"; selected: "Selected"
+      confirmRestore: "Confirm full restore"; confirmApply: "Confirm apply profile"; confirmDelete: "Delete this snapshot?"; deleteHint: "This rewrites the local Git history for this snapshot."; cancel: "Cancel"
+      newSnap: "New named snapshot"; exportOk: "Exported to"; importHint: "Import archive path"; full: "Full"
+      open: "Open"; tileSnap: "Snap"; tileOpen: "View"; timeline: "Timeline"; pick: "Pick a snapshot above"
+    }
+    fr {
+      title: "TimeMachine"; dirty: "modifs"; clean: "propre"; snaps: "snapshots"; last: "dernier"
+      snapshot: "Snapshot"; refresh: "Rafraîchir"; history: "Historique"; packages: "Paquets"
+      profiles: "Profils"; config: "Config"; restore: "Restaurer"; restoreFile: "Restaurer fichier"
+      save: "Sauver"; apply: "Appliquer"; delete: "Supprimer"; export: "Exporter"; import: "Importer"
+      compare: "Comparer"; name: "nom du snapshot"; profileName: "nom du profil"; noSnaps: "Aucun snapshot"
+      noProfiles: "Aucun profil"; changedFiles: "Fichiers modifiés"; diff: "Diff"; autoBackup: "Sauvegarde auto avant restauration"
+      infoOnly: "Informatif uniquement — aucune restauration automatique des paquets"; files: "fichiers"; selected: "Sélection"
+      confirmRestore: "Confirmer restauration complète"; confirmApply: "Confirmer application profil"; confirmDelete: "Supprimer ce snapshot ?"; deleteHint: "Cette action réécrit l’historique Git local de ce snapshot."; cancel: "Annuler"
+      newSnap: "Nouveau snapshot nommé"; exportOk: "Exporté vers"; importHint: "Chemin de l’archive à importer"; full: "Complet"
+      open: "Ouvrir"; tileSnap: "Snap"; tileOpen: "Voir"; timeline: "Timeline"; pick: "Choisissez un snapshot ci-dessus"
+    }
+  }
+
+  let TM = "bash ~/.local/share/omalauncher-timemachine/tm"
+
+  source status = cmd("${TM} status") every 30s json optional
+  source snaps = cmd("${TM} list 25") every 30s json optional
+  source pac = cmd("${TM} dpkg 30") every 60s json optional
+  source pacSum = cmd("${TM} dpkg-summary") every 60s json optional
+  source profs = cmd("${TM} profiles") every 30s json optional
+
+  state tab = "history"
+  state sel = ""
+  state selName = ""
+  state snapName = ""
+  state profileName = ""
+  state importPath = ""
+  state pendingRestore = ""
+  state pendingDelete = ""
+  state pendingProfile = ""
+  state pendingFile = ""
+  state message = ""
+  state showDiff = false
+
+  let snapList = snaps ?? []
+  let pacList = pac ?? []
+  let profList = profs ?? []
+  let dirty = status.changed == true
+  let snapCount = max((status.snapshots ?? 0) - 1, 0)
+  let lastName = status.last ?? "—"
+
+  source changed = cmd(sel == "" ? "echo ''" : "${TM} changed ${sh(sel)}") every 60s optional
+  source diffTxt = cmd(sel == "" ? "echo 'Sélectionnez un snapshot pour voir le diff.'" : "${TM} diff ${sh(sel)}") every 60s optional
+
+  let changedFiles = filter(split(changed ?? "", "\n"), l => trim(l) != "")
+  let diffLines = diffTxt ?? ""
+
+  // Selecting a snapshot on the tile opens the screen to restore/compare it.
+  onTap: screen()
+
+  // ── Tile: header, scrolling timeline, actions at the bottom ─────────────
+  Column {
+    fill: true
+    padding: 10
+    gap: 6
+
+    Row {
+      fill: width
+      gap: 8
+      align: center
+      Text { text: "◷"; color: accent; fontSize: 16; font: mono; maxLines: 1 }
+      Column {
+        weight: 1
+        gap: 1
+        Text { text: str.title; style: label; font: mono; fontSize: 13; color: foreground; maxLines: 1 }
+        Text { text: "${snapCount} ${str.snaps}"; style: small; font: mono; fontSize: 10; color: alpha(foreground, 0.72); maxLines: 1 }
+      }
+      Box {
+        width: 50
+        padding: [4, 3]
+        radius: 8 * corners
+        background: dirty ? alpha(yellow, 0.18) : alpha(green, 0.16)
+        border: 1
+        borderColor: dirty ? alpha(yellow, 0.40) : alpha(green, 0.34)
+        Text { text: dirty ? str.dirty : str.clean; style: small; font: mono; fontSize: 10; color: dirty ? yellow : green; align: center; maxLines: 1 }
+      }
+    }
+
+    Column {
+      weight: 1
+      fill: width
+      scroll: true
+      gap: 4
+      if len(snapList) == 0 {
+        Text { text: str.noSnaps; style: small; color: alpha(foreground, 0.70); font: mono; maxLines: 2 }
+      }
+      for s in snapList key s.full {
+        Box {
+          fill: width
+          padding: [8, 6]
+          radius: 8 * corners
+          background: sel == s.id ? alpha(accent, 0.14) : alpha(foreground, 0.035)
+          border: 1
+          borderColor: sel == s.id ? alpha(accent, 0.38) : alpha(foreground, 0.09)
+          onTap: {
+            sel = s.id
+            selName = s.name
+            pendingRestore = ""
+            pendingDelete = ""
+            pendingFile = ""
+            showDiff = false
+            refresh()
+            screen()
+          }
+          Column {
+            gap: 1
+            Text { text: s.name; font: mono; style: small; color: foreground; maxLines: 1 }
+            Text { text: replace(s.date, "T", " "); font: mono; style: small; fontSize: 9; color: alpha(foreground, 0.65); maxLines: 1 }
+          }
+        }
+      }
+    }
+
+    Row {
+      fill: width
+      gap: 6
+      Button {
+        text: str.tileSnap
+        weight: 1
+        onTap: {
+          run("${TM} snapshot")
+          message = "Snapshot créé"
+          refresh()
+        }
+      }
+      Button {
+        text: str.tileOpen
+        weight: 1
+        onTap: screen()
+      }
+      Button {
+        text: "↻"
+        onTap: refresh()
+      }
+    }
+  }
+
+  // ── Screen: fixed header, tab content that scrolls, action bar at bottom
+  screen {
+    title: "TimeMachine"
+    Column {
+      fill: true
+      padding: 14
+      gap: 10
+
+      Row {
+        fill: width
+        gap: 10
+        align: center
+        Text { text: "◷"; color: accent; fontSize: 22; font: mono; maxLines: 1 }
+        Column {
+          weight: 1
+          gap: 1
+          Text { text: "TimeMachine"; style: title; font: mono; color: foreground; maxLines: 1 }
+          Text { text: "${snapCount} ${str.snaps}"; style: small; color: alpha(foreground, 0.72); font: mono; maxLines: 1 }
+        }
+        Box {
+          width: 84
+          padding: [6, 5]
+          radius: 12 * corners
+          background: dirty ? alpha(yellow, 0.16) : alpha(green, 0.14)
+          border: 1
+          borderColor: dirty ? alpha(yellow, 0.38) : alpha(green, 0.32)
+          Text { text: dirty ? str.dirty : str.clean; style: small; font: mono; color: dirty ? yellow : green; align: center; maxLines: 1 }
+        }
+      }
+
+      Column {
+        fill: width
+        gap: 6
+        Row {
+          fill: width
+          gap: 6
+          Button { text: str.history; weight: 1; onTap: tab = "history" }
+          Button { text: str.packages; weight: 1; onTap: tab = "packages" }
+        }
+        Row {
+          fill: width
+          gap: 6
+          Button { text: str.profiles; weight: 1; onTap: tab = "profiles" }
+          Button { text: str.config; weight: 1; onTap: tab = "config" }
+        }
+      }
+
+      if message != "" {
+        Box {
+          fill: width
+          padding: 10
+          radius: 10 * corners
+          background: alpha(accent, 0.12)
+          border: 1
+          borderColor: alpha(accent, 0.28)
+          Row {
+            gap: 8
+            align: center
+            Text { text: message; weight: 1; font: mono; style: small; color: foreground; maxLines: 2 }
+            Button { text: "ok"; onTap: message = "" }
+          }
+        }
+      }
+
+      if tab == "history" {
+        Column {
+          weight: 1
+          fill: width
+          scroll: true
+          gap: 8
+
+          Box {
+            fill: width
+            padding: 12
+            radius: 12 * corners
+            background: alpha(foreground, 0.04)
+            border: 1
+            borderColor: alpha(foreground, 0.10)
+            Column {
+              gap: 8
+              Text { text: str.newSnap; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+              Row {
+                fill: width
+                gap: 8
+                Input { text: snapName; placeholder: str.name; weight: 1; onChange: snapName = value }
+                Button {
+                  text: str.save
+                  onTap: {
+                    run(snapName == "" ? "${TM} snapshot" : "${TM} snapshot ${sh(snapName)}")
+                    message = "Snapshot créé"
+                    snapName = ""
+                    refresh()
+                  }
+                }
+              }
+            }
+          }
+
+          if sel != "" {
+            Box {
+              fill: width
+              padding: 12
+              radius: 12 * corners
+              background: alpha(foreground, 0.04)
+              border: 1
+              borderColor: alpha(accent, 0.24)
+              Column {
+                gap: 8
+                Text { text: "${str.selected} · ${selName}"; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 2 }
+                Text { text: "${sel} · ${len(changedFiles)} ${str.files}"; style: small; color: alpha(foreground, 0.70); font: mono; maxLines: 2 }
+
+                if pendingRestore == sel {
+                  Box {
+                    fill: width
+                    padding: 10
+                    radius: 10 * corners
+                    background: alpha(red, 0.10)
+                    border: 1
+                    borderColor: alpha(red, 0.32)
+                    Column {
+                      gap: 8
+                      Text { text: "Restaurer toute la config depuis « ${selName} » ? Un backup automatique sera créé avant."; font: mono; style: small; color: foreground; maxLines: 4 }
+                      Row {
+                        fill: width
+                        gap: 8
+                        Button {
+                          text: str.restore
+                          weight: 1
+                          onTap: {
+                            run("${TM} restore ${sh(sel)}")
+                            message = "Restauration lancée depuis ${selName}"
+                            pendingRestore = ""
+                            refresh()
+                          }
+                        }
+                        Button { text: str.cancel; weight: 1; onTap: pendingRestore = "" }
+                      }
+                    }
+                  }
+                }
+
+                if showDiff {
+                  Text { text: str.changedFiles; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+                  if len(changedFiles) == 0 {
+                    Text { text: "—"; font: mono; color: alpha(foreground, 0.65) }
+                  }
+                  for f in changedFiles {
+                    Box {
+                      fill: width
+                      padding: 8
+                      radius: 8 * corners
+                      background: alpha(foreground, 0.03)
+                      border: 1
+                      borderColor: alpha(foreground, 0.08)
+                      Column {
+                        gap: 6
+                        Text { text: f; font: mono; style: small; color: foreground; maxLines: 2 }
+                        Row {
+                          gap: 8
+                          Button {
+                            text: str.restoreFile
+                            onTap: {
+                              pendingFile = f
+                              pendingRestore = ""
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+
+                  if pendingFile != "" {
+                    Box {
+                      fill: width
+                      padding: 10
+                      radius: 10 * corners
+                      background: alpha(yellow, 0.10)
+                      border: 1
+                      borderColor: alpha(yellow, 0.32)
+                      Column {
+                        gap: 8
+                        Text { text: "Restaurer ${pendingFile} ?"; font: mono; style: small; color: foreground; maxLines: 3 }
+                        Row {
+                          fill: width
+                          gap: 8
+                          Button {
+                            text: str.restoreFile
+                            weight: 1
+                            onTap: {
+                              run("${TM} restore ${sh(sel)} file ${sh(pendingFile)}")
+                              message = "Fichier restauré: ${pendingFile}"
+                              pendingFile = ""
+                              refresh()
+                            }
+                          }
+                          Button { text: str.cancel; weight: 1; onTap: pendingFile = "" }
+                        }
+                      }
+                    }
+                  }
+
+                  Text { text: str.diff; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+                  Box {
+                    fill: width
+                    padding: 10
+                    radius: 8 * corners
+                    background: alpha(background, 0.45)
+                    border: 1
+                    borderColor: alpha(foreground, 0.10)
+                    Text { text: diffLines == "" ? "—" : diffLines; font: mono; fontSize: 10; color: alpha(foreground, 0.88); maxLines: 40 }
+                  }
+                }
+              }
+            }
+          }
+
+          Text { text: "TIMELINE · ${len(snapList)} ${str.snaps}"; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+
+          if len(snapList) == 0 {
+            Box {
+              fill: width
+              padding: 12
+              radius: 10 * corners
+              background: alpha(foreground, 0.03)
+              border: 1
+              borderColor: alpha(foreground, 0.08)
+              Text { text: str.noSnaps; color: alpha(foreground, 0.72); font: mono; maxLines: 2 }
+            }
+          }
+
+          for s in snapList key s.full {
+            Box {
+              fill: width
+              padding: 10
+              radius: 10 * corners
+              background: sel == s.id ? alpha(accent, 0.14) : alpha(foreground, 0.035)
+              border: 1
+              borderColor: sel == s.id ? alpha(accent, 0.40) : alpha(foreground, 0.09)
+              onTap: {
+                sel = s.id
+                selName = s.name
+                pendingRestore = ""
+                pendingDelete = ""
+                pendingFile = ""
+                showDiff = false
+                refresh()
+              }
+              Row {
+                gap: 10
+                align: start
+                Column {
+                  width: 16
+                  align: center
+                  gap: 0
+                  Box {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    background: sel == s.id ? accent : (s.kind == "auto" ? alpha(foreground, 0.35) : alpha(accent, 0.75))
+                    border: 1
+                    borderColor: sel == s.id ? accent : alpha(foreground, 0.18)
+                  }
+                  Box { width: 2; height: 38; radius: 1; background: alpha(foreground, 0.12) }
+                }
+                Column {
+                  weight: 1
+                  gap: 3
+                  Text { text: s.name; font: mono; color: foreground; maxLines: 2 }
+                  Text { text: replace(s.date, "T", " "); style: small; color: alpha(foreground, 0.72); font: mono; maxLines: 1 }
+                  Row {
+                    gap: 8
+                    Text { text: s.id; style: small; color: alpha(foreground, 0.58); font: mono; maxLines: 1 }
+                    Text { text: s.kind; style: small; color: s.kind == "auto" ? alpha(foreground, 0.55) : accent; font: mono; maxLines: 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if pendingDelete != "" {
+          Box {
+            fill: width
+            padding: 10
+            radius: 10 * corners
+            background: alpha(red, 0.10)
+            border: 1
+            borderColor: alpha(red, 0.32)
+            Column {
+              gap: 6
+              Text { text: "${str.confirmDelete} « ${selName} »"; font: mono; style: small; color: foreground; maxLines: 3 }
+              Text { text: str.deleteHint; font: mono; style: small; color: alpha(foreground, 0.72); maxLines: 3 }
+              Row {
+                fill: width
+                gap: 8
+                Button {
+                  text: str.delete
+                  weight: 1
+                  color: red
+                  onTap: {
+                    run("${TM} delete --yes ${sh(sel)}")
+                    message = "Snapshot supprimé: ${selName}"
+                    pendingDelete = ""
+                    sel = ""
+                    selName = ""
+                    showDiff = false
+                    refresh()
+                  }
+                }
+                Button { text: str.cancel; weight: 1; onTap: pendingDelete = "" }
+              }
+            }
+          }
+        }
+
+        // Action bar, always at the bottom of the history view.
+        if sel == "" {
+          Box {
+            fill: width
+            padding: 10
+            radius: 10 * corners
+            background: alpha(foreground, 0.03)
+            border: 1
+            borderColor: alpha(foreground, 0.08)
+            Text { text: str.pick; style: small; color: alpha(foreground, 0.70); font: mono; align: center; maxLines: 1 }
+          }
+        } else {
+          Column {
+            fill: width
+            gap: 6
+            Row {
+              fill: width
+              gap: 8
+              Button { text: str.restore; weight: 1; onTap: pendingRestore = sel }
+              Button { text: str.compare; weight: 1; onTap: { showDiff = !showDiff; refresh() } }
+            }
+            Row {
+              fill: width
+              gap: 8
+              Button {
+                text: str.export
+                weight: 1
+                onTap: {
+                  run("${TM} export")
+                  message = "Export créé dans ~/.local/share/omalauncher-timemachine/exports/"
+                  refresh()
+                }
+              }
+              Button { text: str.delete; weight: 1; color: red; onTap: pendingDelete = sel }
+            }
+          }
+        }
+      }
+
+      if tab == "packages" {
+        Column {
+          weight: 1
+          fill: width
+          scroll: true
+          gap: 8
+          Box {
+            fill: width
+            padding: 12
+            radius: 12 * corners
+            background: alpha(foreground, 0.04)
+            border: 1
+            borderColor: alpha(foreground, 0.10)
+            Column {
+              gap: 6
+              Text { text: "Paquets Debian (dpkg) · ${str.infoOnly}"; style: small; color: alpha(foreground, 0.74); font: mono; maxLines: 3 }
+              Row {
+                gap: 10
+                Text { text: "total ${pacSum.total ?? 0}"; font: mono; style: small; color: foreground; maxLines: 1 }
+                Text { text: "+${pacSum.installed ?? 0}"; font: mono; style: small; color: green; maxLines: 1 }
+                Text { text: "↑${pacSum.upgraded ?? 0}"; font: mono; style: small; color: accent; maxLines: 1 }
+                Text { text: "-${pacSum.removed ?? 0}"; font: mono; style: small; color: red; maxLines: 1 }
+              }
+              Text { text: "dernier: ${pacSum.last ?? "—"}"; font: mono; style: small; color: alpha(foreground, 0.72); maxLines: 2 }
+            }
+          }
+          for p in pacList key "${p.date}-${p.pkg}-${p.action}" {
+            Box {
+              fill: width
+              padding: 8
+              radius: 8 * corners
+              background: alpha(foreground, 0.02)
+              border: 1
+              borderColor: alpha(foreground, 0.06)
+              Column {
+                gap: 2
+                Row {
+                  gap: 8
+                  align: center
+                  Text { text: p.action == "installed" ? "+" : (p.action == "removed" ? "-" : (p.action == "upgraded" ? "↑" : "~")); width: 14; font: mono; color: p.action == "installed" ? green : (p.action == "removed" ? red : accent); maxLines: 1 }
+                  Text { text: p.pkg; weight: 1; font: mono; color: foreground; maxLines: 1 }
+                  Text { text: p.ver; style: small; color: alpha(foreground, 0.68); font: mono; maxLines: 1 }
+                }
+                Text { text: replace(p.date, "T", " "); style: small; color: alpha(foreground, 0.62); font: mono; fontSize: 10; maxLines: 1 }
+              }
+            }
+          }
+        }
+      }
+
+      if tab == "profiles" {
+        Column {
+          weight: 1
+          fill: width
+          scroll: true
+          gap: 8
+          Box {
+            fill: width
+            padding: 12
+            radius: 12 * corners
+            background: alpha(foreground, 0.04)
+            border: 1
+            borderColor: alpha(foreground, 0.10)
+            Column {
+              gap: 8
+              Text { text: "Profils de bureau"; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+              Row {
+                fill: width
+                gap: 8
+                Input { text: profileName; placeholder: str.profileName; weight: 1; onChange: profileName = value }
+                Button {
+                  text: str.save
+                  onTap: {
+                    if profileName != "" {
+                      run("${TM} profile-save ${sh(profileName)}")
+                      message = "Profil sauvegardé: ${profileName}"
+                      profileName = ""
+                      refresh()
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if len(profList) == 0 {
+            Text { text: str.noProfiles; color: alpha(foreground, 0.72); font: mono; maxLines: 1 }
+          }
+          for pr in profList key pr.name {
+            Box {
+              fill: width
+              padding: 10
+              radius: 10 * corners
+              background: alpha(foreground, 0.03)
+              border: 1
+              borderColor: alpha(foreground, 0.09)
+              Column {
+                gap: 6
+                Text { text: pr.name; font: mono; color: foreground; maxLines: 1 }
+                Text { text: pr.modified; style: small; color: alpha(foreground, 0.68); font: mono; maxLines: 1 }
+                Row {
+                  fill: width
+                  gap: 8
+                  Button { text: str.apply; weight: 1; onTap: pendingProfile = pr.name }
+                  Button {
+                    text: str.delete
+                    weight: 1
+                    onTap: {
+                      run("${TM} profile-delete ${sh(pr.name)}")
+                      message = "Profil supprimé: ${pr.name}"
+                      refresh()
+                    }
+                  }
+                }
+                if pendingProfile == pr.name {
+                  Box {
+                    fill: width
+                    padding: 8
+                    radius: 8 * corners
+                    background: alpha(yellow, 0.10)
+                    border: 1
+                    borderColor: alpha(yellow, 0.32)
+                    Column {
+                      gap: 6
+                      Text { text: "${str.confirmApply} ${pr.name} ?"; font: mono; style: small; color: foreground; maxLines: 2 }
+                      Row {
+                        fill: width
+                        gap: 8
+                        Button {
+                          text: str.apply
+                          weight: 1
+                          onTap: {
+                            run("${TM} profile-apply ${sh(pr.name)}")
+                            message = "Profil appliqué: ${pr.name}"
+                            pendingProfile = ""
+                            refresh()
+                          }
+                        }
+                        Button { text: str.cancel; weight: 1; onTap: pendingProfile = "" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if tab == "config" {
+        Column {
+          weight: 1
+          fill: width
+          scroll: true
+          gap: 10
+          Box {
+            fill: width
+            padding: 12
+            radius: 12 * corners
+            background: alpha(foreground, 0.04)
+            border: 1
+            borderColor: alpha(foreground, 0.10)
+            Column {
+              gap: 10
+              Text { text: "Export / Import"; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+              Text { text: "L’export crée une archive .tar.gz de la config (sans secrets). L’import applique une archive et fait un backup auto."; style: small; color: alpha(foreground, 0.72); font: mono; maxLines: 4 }
+              Row {
+                fill: width
+                gap: 8
+                Button {
+                  text: str.export
+                  weight: 1
+                  onTap: {
+                    run("${TM} export")
+                    message = "Export créé dans ~/.local/share/omalauncher-timemachine/exports/"
+                    refresh()
+                  }
+                }
+                Button { text: str.refresh; weight: 1; onTap: refresh() }
+              }
+              Text { text: str.importHint; style: small; color: alpha(foreground, 0.72); font: mono; maxLines: 1 }
+              Input { text: importPath; placeholder: "/sdcard/Download/config.tar.gz"; fill: width; onChange: importPath = value }
+              Button {
+                text: str.import
+                onTap: {
+                  if importPath != "" {
+                    run("${TM} import ${sh(importPath)}")
+                    message = "Import lancé: ${importPath}"
+                    importPath = ""
+                    refresh()
+                  }
+                }
+              }
+              Text { text: "Chemins: style/style.toml · home/layout.toml · widgets/*.owl"; style: small; color: alpha(foreground, 0.62); font: mono; maxLines: 3 }
+            }
+          }
+          Box {
+            fill: width
+            padding: 12
+            radius: 12 * corners
+            background: alpha(foreground, 0.04)
+            border: 1
+            borderColor: alpha(foreground, 0.10)
+            Column {
+              gap: 6
+              Text { text: "Sécurité"; style: label; font: mono; color: alpha(foreground, 0.78); maxLines: 1 }
+              Text { text: "Exclus automatiquement: clés privées, tokens, credentials, .env, secrets d’agents IA, caches .check/.preview/.errors."; style: small; color: alpha(foreground, 0.72); font: mono; maxLines: 4 }
+              Text { text: "Aucun daemon, aucun polling excessif: sources rafraîchies seulement quand la page est visible."; style: small; color: alpha(foreground, 0.72); font: mono; maxLines: 3 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+

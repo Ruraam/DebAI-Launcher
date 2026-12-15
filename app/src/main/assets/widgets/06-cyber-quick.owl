@@ -1,0 +1,160 @@
+widget "cyber quick" {
+  meta { owl: 19; description: "Contrôles rapides : wifi, bluetooth, lampe et Dolby"; version: "1.2"; license: "MIT"; category: "system" }
+
+  page: 1
+  order: 6
+  size: 3x2
+  minSize: 3x2
+
+  source modes = android.modes
+  source bat = android.battery
+  source apps = android.apps
+
+  let teal = cyan
+  let ice = foreground
+  let mint = green
+  let sand = yellow
+  let dolby = (apps ?? []).find(a => a.profile == null && (contains(lower(a.package ?? ""), "dolby") || contains(lower(a.name ?? ""), "dolby")))
+  let cellHeight = clamp(((tileHeight ?? 100) - 30) / 2, 28, 44)
+
+  Box {
+    Column {
+      gap: 0
+      fill: true
+      justify: center
+
+      Grid {
+        columns: 2
+        gap: 4
+        fill: width
+
+        Box {
+          height: cellHeight
+          fill: width
+          onTap: settings("wifi")
+          Column {
+            fill: true
+            align: center
+            justify: center
+            Row {
+              gap: 8
+              align: center
+              justify: center
+              Canvas {
+                size: 18
+                let c = modes.wifi == true ? teal : muted
+                circle(9, 14, 1.3, fill: c)
+                line(6, 11, 9, 9, stroke: c, width: 1.4, cap: round)
+                line(9, 9, 12, 11, stroke: c, width: 1.4, cap: round)
+                line(4, 8, 9, 5, stroke: alpha(c, 0.7), width: 1.4, cap: round)
+                line(9, 5, 14, 8, stroke: alpha(c, 0.7), width: 1.4, cap: round)
+              }
+              Column {
+                width: 50
+                gap: 0
+                Text { text: "WIFI"; style: label; color: modes.wifi == true ? teal : alpha(foreground, 0.72); maxLines: 1 }
+                Text { text: modes.wifi == true ? "LIÉ" : "COUPÉ"; style: label; color: modes.wifi == true ? teal : foreground; maxLines: 1 }
+              }
+            }
+          }
+        }
+
+        Box {
+          height: cellHeight
+          fill: width
+          onTap: settings("bluetooth")
+          Column {
+            fill: true
+            align: center
+            justify: center
+            Row {
+              gap: 8
+              align: center
+              justify: center
+              Canvas {
+                size: 18
+                let c = modes.bluetooth == true ? teal : muted
+                line(9, 2, 9, 16, stroke: c, width: 1.5)
+                line(9, 2, 13, 6, stroke: c, width: 1.5)
+                line(13, 6, 5, 12, stroke: c, width: 1.5)
+                line(5, 6, 13, 12, stroke: c, width: 1.5)
+                line(13, 12, 9, 16, stroke: c, width: 1.5)
+                line(5, 6, 9, 2, stroke: c, width: 1.5)
+              }
+              Column {
+                width: 50
+                gap: 0
+                Text { text: "BT"; style: label; color: modes.bluetooth == true ? teal : alpha(foreground, 0.72); maxLines: 1 }
+                Text { text: modes.bluetooth == true ? "LIÉ" : "COUPÉ"; style: label; color: modes.bluetooth == true ? teal : foreground; maxLines: 1 }
+              }
+            }
+          }
+        }
+
+        Box {
+          height: cellHeight
+          fill: width
+          onTap: torch("toggle")
+          Column {
+            fill: true
+            align: center
+            justify: center
+            Row {
+              gap: 8
+              align: center
+              justify: center
+              Canvas {
+                size: 18
+                let c = modes.torch == true ? sand : muted
+                rect(6, 7, 6, 8, fill: alpha(c, 0.25), radius: 1)
+                rect(6, 7, 6, 8, stroke: c, width: 1.2)
+                line(7, 5, 11, 5, stroke: c, width: 1.2)
+                line(7, 3, 7, 5, stroke: c, width: 1.2)
+                line(11, 3, 11, 5, stroke: c, width: 1.2)
+                line(9, 1, 9, 3, stroke: c, width: 1.2)
+              }
+              Column {
+                width: 50
+                gap: 0
+                Text { text: "LAMPE"; style: label; color: modes.torch == true ? sand : alpha(foreground, 0.72); maxLines: 1 }
+                Text { text: modes.torch == true ? "ALLUMÉE" : "ÉTEINTE"; style: label; color: modes.torch == true ? sand : foreground; maxLines: 1 }
+              }
+            }
+          }
+        }
+
+        Box {
+          height: cellHeight
+          fill: width
+          onTap: { if dolby != null { open(dolby.key) } else { settings("sound") } }
+          Column {
+            fill: true
+            align: center
+            justify: center
+            Row {
+              gap: 8
+              align: center
+              justify: center
+              Canvas {
+                size: 18
+                let c = dolby != null ? mint : muted
+                rect(3, 7, 3, 4, fill: c, radius: 0.5)
+                line(6, 7, 10, 4, stroke: c, width: 1.4)
+                line(10, 4, 10, 14, stroke: c, width: 1.4)
+                line(10, 14, 6, 11, stroke: c, width: 1.4)
+                line(12, 7, 14, 9, stroke: alpha(c, 0.8), width: 1.2, cap: round)
+                line(14, 9, 12, 11, stroke: alpha(c, 0.8), width: 1.2, cap: round)
+              }
+              Column {
+                width: 50
+                gap: 0
+                Text { text: "DOLBY"; style: label; color: dolby != null ? mint : alpha(foreground, 0.72); maxLines: 1 }
+                Text { text: dolby != null ? "OUVRIR" : "SON"; style: label; color: dolby != null ? mint : foreground; maxLines: 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

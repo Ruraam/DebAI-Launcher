@@ -1,0 +1,271 @@
+widget "energy core" {
+  meta { owl: 23; description: "Noyau énergétique : niveau et état de batterie animés"; version: "1.1"; license: "MIT"; category: "system" }
+
+  size: 3x2
+  minSize: 3x2
+  fps: full ? (modes.saver ? 3 : 4) : (modes.saver ? 6 : 12)
+
+  source bat = android.battery
+  source power = android.power every 10s
+  source modes = android.modes
+
+  let level = bat != null ? clamp(num(bat.level, 0), 0, 100) : null
+  let charging = bat != null && bat.charging == true
+  let full = level == 100
+  let low = level != null && level <= 20
+  let critical = level != null && level < 10
+  let activeCharge = charging && !full
+  let targetTone = full ? mix(bright_green, #a2dfc0, 0.55)
+    : activeCharge ? mix(bright_green, #91f4be, 0.70)
+    : critical ? bright_red : low ? mix(orange, yellow, 0.20) : cyan
+  let targetSpeed = full ? 0.06 : activeCharge ? 1.60 : critical ? 0.30 : low ? 0.47 : 0.78
+  let targetPulse = full ? 0 : activeCharge ? 1 : critical ? 0.46 : low ? 0.38 : 0.25
+  let orbitTilts = [20, 80, 140]
+  let orbitTurns = [3, -2, 2]
+
+  state tone = null
+  state speed = null
+  state pulseStrength = null
+  state chargeFlow = 0
+  state phase = 0
+
+  let coreColor = tone ?? targetTone
+  let coreHighlight = alpha(charging || full ? #d6f5e4 : foreground, 0.88)
+  let barHighlight = mix(cyan, bright_foreground, 0.65)
+
+  every frame {
+    let blend = 1 - pow(0.10, dt)
+    if tone != targetTone {
+      let nextTone = mix(coreColor, targetTone, blend)
+      tone = nextTone == tone ? targetTone : nextTone
+    }
+    speed = lerp(speed ?? targetSpeed, targetSpeed, blend)
+    pulseStrength = lerp(pulseStrength ?? targetPulse, targetPulse, blend)
+    chargeFlow = lerp(chargeFlow, activeCharge ? 1 : 0, blend)
+    // All drawing cycles divide these 48 phase units, so the wrap is invisible.
+    phase = (phase + speed * dt) % 48
+  }
+
+  // Average only recent, valid discharge samples. Zero marks an interruption.
+  let draw = bat.status == "on battery" && (power.currentAvg ?? 0) < 0 ? -power.currentAvg : 0
+  let recentDraw = history(draw, 3)
+  let smoothedDraw = draw > 0 && len(recentDraw) == 3 && all(recentDraw, sample => sample > 0) ? avg(recentDraw) : draw
+  let dischargeSeconds = smoothedDraw > 0 && (power.charge ?? 0) > 0 ? 3600 * power.charge / smoothedDraw : null
+  let chargeSeconds = (power.chargeTime ?? 0) > 0 ? power.chargeTime : null
+  let seconds = charging ? chargeSeconds : dischargeSeconds
+  let minutes = floor(seconds / 60)
+  let hours = floor(minutes / 60)
+  let duration = minutes == 0 ? "< 1 min" : hours > 0 ? "${hours}h ${pad(minutes % 60, 2, "0")}" : "${minutes} min"
+  let timeText = full ? "Charge complète"
+    : seconds == null ? "Calcul…"
+    : charging ? "Charge : ${duration}"
+    : "Reste ${duration}"
+
+  let detailStatus = {"charging": "En charge", "plugged in": "Branchée", "on battery": "En décharge"}
+  let healthLabels = {good: "Bonne", overheating: "Surchauffe", dead: "Hors service", "over voltage": "Surtension", cold: "Froide", failing: "Dégradée"}
+  let plugLabels = {ac: "Secteur", usb: "USB", wireless: "Sans fil", dock: "Station"}
+  state pressed = false
+  state startedAt = null
+  state finishAt = null
+  let openAge = startedAt == null ? 0.23 : (time + 0.04 < startedAt ? time : time - startedAt)
+  let openAmount = clamp(openAge / 0.23, 0, 1)
+  let closeAmount = finishAt == null ? 0 : clamp((time - finishAt) / 0.22, 0, 1)
+  let viewOpacity = (1 - (1 - openAmount) * (1 - openAmount)) * (1 - closeAmount)
+  when startedAt != null && openAge >= 0.23 { startedAt = null }
+  when finishAt != null && time - finishAt >= 0.22 { finishAt = null; close() }
+
+  onTap: { haptic("light"); finishAt = null; startedAt = time; screen() }
+
+  Box {
+    onPress: pressed = true
+    onRelease: pressed = false
+    Row {
+      scale: pressed ? 0.975 : 1
+      animate scale: tween(160ms, "out")
+      padding: [4, 6]
+      gap: 4
+      fill: true
+      align: center
+
+      Box {
+        weight: 45
+        fill: height
+        align: center
+        Canvas {
+          width: 290
+          height: 290
+          let cx = width / 2
+          let cy = height / 2
+          let r = max(0, min(width, height) / 2 - 4)
+          let innerR = max(0, r - 10)
+          let orbitR = max(0, r - 14)
+          let pulse = (pulseStrength ?? targetPulse) * (0.5 + 0.5 * sin(2 * pi * phase / 2.4))
+
+          circle(cx, cy, r, stroke: alpha(coreColor, 0.43), width: 2)
+          circle(cx, cy, innerR, stroke: alpha(coreColor, 0.32), width: 1.6)
+          for i in range(3) {
+            arc(cx, cy, r, i * 120 + phase * 30, 18, stroke: alpha(coreColor, 0.31), width: 2, cap: round)
+            arc(cx, cy, innerR, i * 120 - phase * 45, 13, stroke: alpha(coreColor, 0.25), width: 1.6, cap: round)
+          }
+
+          for i in range(3) {
+            rotate(orbitTilts[i], cx, cy) {
+              scale(1, 0.42, cx, cy) {
+                circle(cx, cy, orbitR, stroke: alpha(coreColor, 0.28), width: 1.5)
+              }
+              let angle = 2 * pi * phase * orbitTurns[i] / 48 + i * 2.1
+              let x = cx + orbitR * cos(angle)
+              let y = cy + orbitR * 0.42 * sin(angle)
+              circle(x, y, 3, fill: alpha(coreColor, 0.23 + pulse * 0.20))
+              circle(x, y, 1.6, fill: alpha(coreColor, 0.87))
+            }
+          }
+
+          if chargeFlow > 0.02 {
+            for i in range(3) {
+              let travel = (phase / 3 + i / 3) % 1
+              let angle = 2 * pi * (i / 3 + travel * 0.24)
+              let distance = lerp(orbitR + 3, 7, travel)
+              let intensity = chargeFlow * sin(pi * travel)
+              let x = cx + distance * cos(angle)
+              let y = cy + distance * sin(angle)
+              let tailAngle = angle - 0.12
+              let tailDistance = distance + 2.5
+              line(cx + tailDistance * cos(tailAngle), cy + tailDistance * sin(tailAngle), x, y, stroke: alpha(coreColor, 0.42 * intensity), width: 1.1, cap: round)
+              circle(x, y, 1.4, fill: alpha(coreColor, 0.85 * intensity))
+            }
+          }
+
+          circle(cx, cy, 18 + pulse * 5, fill: alpha(coreColor, 0.07 + pulse * 0.13))
+          circle(cx, cy, 11 + pulse * 3, fill: alpha(coreColor, 0.12 + pulse * 0.20))
+          circle(cx, cy, 7 + pulse, fill: alpha(coreColor, 0.88 + pulse * 0.12))
+          circle(cx, cy, 3.5, fill: coreHighlight)
+        }
+      }
+
+      Column {
+        weight: 55
+        gap: 2
+        align: start
+        Text { text: level == null ? "—" : "${round(level)}%"; fontSize: 25.5; fontWeight: 700; color: cyan; maxLines: 1 }
+        Box {
+          Progress { value: level ?? 0; max: 100; color: cyan; track: alpha(foreground, 0.10) }
+          if chargeFlow > 0.02 && (level ?? 0) > 0 {
+            Canvas {
+              fill: width
+              height: 8
+              let filled = width * level / 100
+              let band = min(18, filled * 0.55)
+              let x = (filled + band) * ((phase / 4) % 1) - band
+              let shine = alpha(barHighlight, 0.42 * chargeFlow)
+              clip(0, 0, filled, height) {
+                rect(x, 0, band, height, fill: linear(x, 0, x + band, 0, [transparent, shine, transparent]))
+              }
+            }
+          }
+        }
+        Text { text: timeText; fontSize: 10; color: alpha(foreground, 0.78); maxLines: 1 }
+      }
+    }
+  }
+
+  component BatteryRow(label, content, ink = foreground) {
+    if content != null {
+      Row {
+        fill: width
+        gap: 8
+        align: top
+        Text { text: label; font: mono; fontSize: 11; width: (screenWidth ?? 350) < 280 ? 83 : 110; color: mix(muted, foreground, 0.35) }
+        Text { text: content; font: mono; fontSize: 12; color: ink; weight: 1 }
+      }
+    }
+  }
+
+  screen {
+    title: "Energy Core"
+    Column {
+      fill: true
+      scroll: true
+      gap: 8
+      opacity: viewOpacity
+      offset: [0, (1 - viewOpacity) * 7]
+      padding: [1, 2]
+
+      Column {
+        fill: width
+        gap: 7
+        padding: 12
+        radius: 14 * corners
+        background: alpha(surface, 0.73)
+        Row {
+          fill: width
+          align: center
+          gap: 10
+          Box {
+            size: 31
+            radius: 10 * corners
+            background: alpha(targetTone, 0.13)
+            align: center
+            Canvas {
+              size: 18
+              rect(2, 5, 13, 8, radius: 2, stroke: targetTone, width: 1.5)
+              line(17, 7.5, 17, 10.5, stroke: targetTone, width: 1.4, cap: round)
+              rect(4.5, 7, 5, 4, radius: 1, fill: targetTone)
+            }
+          }
+          Text { text: "Batterie Android"; font: mono; fontSize: 15; bold: true; weight: 1 }
+        }
+        Text { text: level == null ? "Indisponible" : "${level} %"; font: mono; fontSize: 30; color: targetTone; animate color: tween(240ms, "ease") }
+        if level != null {
+          Progress { value: level; color: targetTone; fill: width; height: 7; radius: 4 * corners; clip: true; track: alpha(background, 0.8); animate value: tween(240ms, "ease") }
+        }
+        Text { text: !full && seconds == null ? "Estimation indisponible" : timeText; font: mono; fontSize: 13; color: targetTone }
+      }
+
+      Column {
+        fill: width
+        gap: 6
+        padding: 12
+        radius: 14 * corners
+        background: alpha(surface, 0.73)
+        Text { text: "Mesures"; font: mono; fontSize: 14; bold: true }
+        BatteryRow { label: "État"; content: get(detailStatus, bat.status, "Indisponible") }
+        BatteryRow { label: "Température"; content: bat.temp != null ? "${fixed(bat.temp, 1)} °C" : "Indisponible" }
+        BatteryRow { label: "Tension"; content: bat.voltage != null ? "${fixed(bat.voltage, 2)} V" : "Indisponible" }
+        BatteryRow { label: "Santé"; content: bat.health == null ? "Indisponible" : get(healthLabels, bat.health, bat.health) }
+        BatteryRow { label: "Technologie"; content: bat.technology }
+        BatteryRow { label: "Cycles"; content: bat.cycles > 0 ? str(bat.cycles) : "Indisponible" }
+        BatteryRow { label: "Charge restante"; content: power.charge > 0 ? "${power.charge} mAh" : null }
+        BatteryRow { label: "Courant moyen"; content: power.currentAvg != null ? "${power.currentAvg} mA" : null }
+        BatteryRow { label: "Puissance"; content: power.watts != null ? "${fixed(power.watts, 1)} W" : null }
+      }
+
+      if bat.plugged != null || charging {
+        Column {
+          fill: width
+          gap: 6
+          padding: 12
+          radius: 14 * corners
+          background: alpha(surface, 0.73)
+          Text { text: "Alimentation"; font: mono; fontSize: 14; bold: true }
+          BatteryRow { label: "Source"; content: bat.plugged == null ? null : get(plugLabels, bat.plugged, bat.plugged) }
+          BatteryRow { label: "Courant maximal"; content: power.maxCurrent > 0 ? "${power.maxCurrent} mA" : null }
+          BatteryRow { label: "Tension maximale"; content: power.maxVoltage > 0 ? "${fixed(power.maxVoltage, 2)} V" : null }
+          BatteryRow { label: "Temps restant"; content: full ? "Charge complète" : (chargeSeconds != null && charging ? duration : "Indisponible") }
+        }
+      }
+
+      Row {
+        fill: width
+        justify: end
+        Box {
+          radius: 9 * corners
+          padding: [10, 7]
+          background: alpha(accent, 0.13)
+          onTap: { if finishAt == null { haptic("light"); finishAt = time } }
+          Text { text: "Fermer"; font: mono; fontSize: 12; color: accent }
+        }
+      }
+    }
+  }
+}

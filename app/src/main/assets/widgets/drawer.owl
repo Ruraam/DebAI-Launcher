@@ -2,7 +2,7 @@ panel "app drawer" {
   // The app drawer: swiping up on home opens it, above the prompt bar. It's a panel like any other, so it's yours to
   // change: ask your agent to edit it, or pick another panel in settings › gestures. .stock-drawer.owl next to it is
   // this file as the launcher ships it, kept up to date: compare the two to see what changed in a newer launcher.
-  meta { description: "The launcher's app drawer, written in owl: your apps by kind, search as you type in the prompt bar, and each app's long-press menu"; version: "1.5"; license: "MIT"; category: "system"; owl: 27 }
+  meta { description: "Le tiroir d'applis du lanceur, écrit en owl : vos applis par type, recherche en tapant dans la barre de saisie, et menu d'appui long pour chaque appli"; version: "1.4"; license: "MIT"; category: "system"; owl: 27 }
   // The launcher's gear, as its settings buttons draw it; currentColor takes the accent.
   asset gear = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTkuMTQsMTIuOTRjMC4wNCwtMC4zIDAuMDYsLTAuNjEgMC4wNiwtMC45NGMwLC0wLjMyIC0wLjAyLC0wLjY0IC0wLjA3LC0wLjk0bDIuMDMsLTEuNThjMC4xOCwtMC4xNCAwLjIzLC0wLjQxIDAuMTIsLTAuNjFsLTEuOTIsLTMuMzJjLTAuMTIsLTAuMjIgLTAuMzcsLTAuMjkgLTAuNTksLTAuMjJsLTIuMzksMC45NmMtMC41LC0wLjM4IC0xLjAzLC0wLjcgLTEuNjIsLTAuOTRMMTQuNCwyLjgxYy0wLjA0LC0wLjI0IC0wLjI0LC0wLjQxIC0wLjQ4LC0wLjQxaC0zLjg0Yy0wLjI0LDAgLTAuNDMsMC4xNyAtMC40NywwLjQxTDkuMjUsNS4zNUM4LjY2LDUuNTkgOC4xMiw1LjkyIDcuNjMsNi4yOUw1LjI0LDUuMzNjLTAuMjIsLTAuMDggLTAuNDcsMCAtMC41OSwwLjIyTDIuNzQsOC44N0MyLjYyLDkuMDggMi42Niw5LjM0IDIuODYsOS40OGwyLjAzLDEuNThDNC44NCwxMS4zNiA0LjgsMTEuNjkgNC44LDEyczAuMDIsMC42NCAwLjA3LDAuOTRsLTIuMDMsMS41OGMtMC4xOCwwLjE0IC0wLjIzLDAuNDEgLTAuMTIsMC42MWwxLjkyLDMuMzJjMC4xMiwwLjIyIDAuMzcsMC4yOSAwLjU5LDAuMjJsMi4zOSwtMC45NmMwLjUsMC4zOCAxLjAzLDAuNyAxLjYyLDAuOTRsMC4zNiwyLjU0YzAuMDUsMC4yNCAwLjI0LDAuNDEgMC40OCwwLjQxaDMuODRjMC4yNCwwIDAuNDQsLTAuMTcgMC40NywtMC40MWwwLjM2LC0yLjU0YzAuNTksLTAuMjQgMS4xMywtMC41NiAxLjYyLC0wLjk0bDIuMzksMC45NmMwLjIyLDAuMDggMC40NywwIDAuNTksLTAuMjJsMS45MiwtMy4zMmMwLjEyLC0wLjIyIDAuMDcsLTAuNDcgLTAuMTIsLTAuNjFMMTkuMTQsMTIuOTR6TTEyLDE1LjZjLTEuOTgsMCAtMy42LC0xLjYyIC0zLjYsLTMuNnMxLjYyLC0zLjYgMy42LC0zLjZzMy42LDEuNjIgMy42LDMuNlMxMy45OCwxNS42IDEyLDE1LjZ6Ii8+PC9zdmc+"
   // A shopping bag with a sparkle cut out of it, the app store tile's icon; currentColor takes the tint.
@@ -11,7 +11,7 @@ panel "app drawer" {
   // words (pin, info, ...) are appAction's, so a long-press menu names each with get(str, word).
   strings {
     en {
-      personal: "personal"; work: "work"; apps: "apps"; linux: "linux"; shortcuts: "shortcuts"; android: "android"
+      personal: "personal"; work: "work"; apps: "tools"; linux: "linux"; shortcuts: "shortcuts"; android: "android"; recent: "recent"
       workApps: "work apps"; workPaused: "work apps paused"; linuxApps: "linux apps"; appStore: "app store"
       pin: "add to home"; info: "app info"; uninstall: "uninstall"; remove: "remove"; edit: "edit"; voice: "edit by voice"; share: "share"
       settings: "settings"; turnOn: "turn on"; pause: "pause"; installing: "installing…"; installLinux: "install linux"
@@ -19,7 +19,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "ask ${bin}: ${text}"
     }
     id {
-      personal: "pribadi"; work: "kerja"; apps: "aplikasi"; linux: "linux"; shortcuts: "pintasan"; android: "android"
+      personal: "pribadi"; work: "kerja"; apps: "alat"; linux: "linux"; shortcuts: "pintasan"; android: "android"; recent: "terbaru"
       workApps: "aplikasi kerja"; workPaused: "aplikasi kerja dijeda"; linuxApps: "aplikasi linux"; appStore: "toko aplikasi"
       pin: "tambah ke layar utama"; info: "info aplikasi"; uninstall: "uninstal"; remove: "hapus"; edit: "edit"; voice: "edit dengan suara"; share: "bagikan"
       settings: "setelan"; turnOn: "aktifkan"; pause: "jeda"; installing: "menginstal…"; installLinux: "instal linux"
@@ -27,7 +27,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "tanya ${bin}: ${text}"
     }
     es {
-      personal: "personal"; work: "trabajo"; apps: "apps"; linux: "linux"; shortcuts: "accesos directos"; android: "android"
+      personal: "personal"; work: "trabajo"; apps: "herramientas"; linux: "linux"; shortcuts: "accesos directos"; android: "android"; recent: "recientes"
       workApps: "apps de trabajo"; workPaused: "apps de trabajo en pausa"; linuxApps: "apps de linux"; appStore: "tienda de apps"
       pin: "agregar a inicio"; info: "info de la app"; uninstall: "desinstalar"; remove: "quitar"; edit: "editar"; voice: "editar por voz"; share: "compartir"
       settings: "configuración"; turnOn: "activar"; pause: "pausar"; installing: "instalando…"; installLinux: "instalar linux"
@@ -35,7 +35,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "preguntar a ${bin}: ${text}"
     }
     pt {
-      personal: "pessoal"; work: "trabalho"; apps: "apps"; linux: "linux"; shortcuts: "atalhos"; android: "android"
+      personal: "pessoal"; work: "trabalho"; apps: "ferramentas"; linux: "linux"; shortcuts: "atalhos"; android: "android"; recent: "recentes"
       workApps: "apps de trabalho"; workPaused: "apps de trabalho pausados"; linuxApps: "apps linux"; appStore: "loja de apps"
       pin: "adicionar à tela inicial"; info: "informações do app"; uninstall: "desinstalar"; remove: "remover"; edit: "editar"; voice: "editar por voz"; share: "compartilhar"
       settings: "configurações"; turnOn: "ativar"; pause: "pausar"; installing: "instalando…"; installLinux: "instalar linux"
@@ -43,7 +43,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "perguntar ao ${bin}: ${text}"
     }
     de {
-      personal: "persönlich"; work: "arbeit"; apps: "apps"; linux: "linux"; shortcuts: "verknüpfungen"; android: "android"
+      personal: "persönlich"; work: "arbeit"; apps: "werkzeuge"; linux: "linux"; shortcuts: "verknüpfungen"; android: "android"; recent: "zuletzt"
       workApps: "arbeits-apps"; workPaused: "arbeits-apps pausiert"; linuxApps: "linux-apps"; appStore: "app-store"
       pin: "zum startbildschirm hinzufügen"; info: "app-info"; uninstall: "deinstallieren"; remove: "entfernen"; edit: "bearbeiten"; voice: "per sprache bearbeiten"; share: "teilen"
       settings: "einstellungen"; turnOn: "aktivieren"; pause: "pausieren"; installing: "wird installiert…"; installLinux: "linux installieren"
@@ -51,23 +51,15 @@ panel "app drawer" {
       askAgent: (bin, text) => "${bin} fragen: ${text}"
     }
     zh {
-      personal: "个人"; work: "工作"; apps: "应用"; linux: "linux"; shortcuts: "快捷方式"; android: "android"
+      personal: "个人"; work: "工作"; apps: "工具"; linux: "linux"; shortcuts: "快捷方式"; android: "android"; recent: "最近"
       workApps: "工作应用"; workPaused: "工作应用已暂停"; linuxApps: "linux 应用"; appStore: "应用商店"
       pin: "添加到主屏幕"; info: "应用信息"; uninstall: "卸载"; remove: "移除"; edit: "编辑"; voice: "语音编辑"; share: "分享"
       settings: "设置"; turnOn: "开启"; pause: "暂停"; installing: "正在安装…"; installLinux: "安装 linux"
       open: "打开"; ask: "提问"; askInstallLinux: "问智能体 · 安装 linux"; askInstallAgent: "问智能体 · 先装一个"
       askAgent: (bin, text) => "问 ${bin}：${text}"
     }
-    zht {
-      personal: "個人"; work: "工作"; apps: "應用程式"; linux: "linux"; shortcuts: "捷徑"; android: "android"
-      workApps: "工作應用程式"; workPaused: "工作應用程式已暫停"; linuxApps: "linux 應用程式"; appStore: "應用程式商店"
-      pin: "加到主畫面"; info: "應用程式資訊"; uninstall: "解除安裝"; remove: "移除"; edit: "編輯"; voice: "語音編輯"; share: "分享"
-      settings: "設定"; turnOn: "開啟"; pause: "暫停"; installing: "正在安裝…"; installLinux: "安裝 linux"
-      open: "開啟"; ask: "提問"; askInstallLinux: "問 AI 代理 · 安裝 linux"; askInstallAgent: "問 AI 代理 · 先裝一個"
-      askAgent: (bin, text) => "問 ${bin}：${text}"
-    }
     ru {
-      personal: "личные"; work: "рабочие"; apps: "приложения"; linux: "linux"; shortcuts: "ярлыки"; android: "android"
+      personal: "личные"; work: "рабочие"; apps: "инструменты"; linux: "linux"; shortcuts: "ярлыки"; android: "android"; recent: "недавние"
       workApps: "рабочие приложения"; workPaused: "рабочие приложения приостановлены"; linuxApps: "приложения linux"; appStore: "магазин приложений"
       pin: "добавить на главный экран"; info: "о приложении"; uninstall: "удалить"; remove: "убрать"; edit: "изменить"; voice: "изменить голосом"; share: "поделиться"
       settings: "настройки"; turnOn: "включить"; pause: "приостановить"; installing: "установка…"; installLinux: "установить linux"
@@ -75,7 +67,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "спросить ${bin}: ${text}"
     }
     ja {
-      personal: "個人用"; work: "仕事用"; apps: "アプリ"; linux: "linux"; shortcuts: "ショートカット"; android: "android"
+      personal: "個人用"; work: "仕事用"; apps: "ツール"; linux: "linux"; shortcuts: "ショートカット"; android: "android"; recent: "最近"
       workApps: "仕事用アプリ"; workPaused: "仕事用アプリは一時停止中"; linuxApps: "linux アプリ"; appStore: "アプリストア"
       pin: "ホームに追加"; info: "アプリ情報"; uninstall: "アンインストール"; remove: "削除"; edit: "編集"; voice: "音声で編集"; share: "共有"
       settings: "設定"; turnOn: "オンにする"; pause: "一時停止"; installing: "インストール中…"; installLinux: "linux をインストール"
@@ -83,7 +75,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "${bin} に聞く：${text}"
     }
     uk {
-      personal: "особисті"; work: "робочі"; apps: "додатки"; linux: "linux"; shortcuts: "ярлики"; android: "android"
+      personal: "особисті"; work: "робочі"; apps: "інструменти"; linux: "linux"; shortcuts: "ярлики"; android: "android"; recent: "недавні"
       workApps: "робочі додатки"; workPaused: "робочі додатки призупинено"; linuxApps: "додатки linux"; appStore: "магазин додатків"
       pin: "додати на головний екран"; info: "про додаток"; uninstall: "видалити"; remove: "прибрати"; edit: "змінити"; voice: "змінити голосом"; share: "поділитися"
       settings: "налаштування"; turnOn: "увімкнути"; pause: "призупинити"; installing: "встановлення…"; installLinux: "встановити linux"
@@ -91,7 +83,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "запитати ${bin}: ${text}"
     }
     fr {
-      personal: "perso"; work: "pro"; apps: "applis"; linux: "linux"; shortcuts: "raccourcis"; android: "android"
+      personal: "perso"; work: "pro"; apps: "outils"; linux: "linux"; shortcuts: "raccourcis"; android: "android"; recent: "récents"
       workApps: "applis pro"; workPaused: "applis pro en pause"; linuxApps: "applis linux"; appStore: "boutique d’applis"
       pin: "ajouter à l’accueil"; info: "infos sur l’appli"; uninstall: "désinstaller"; remove: "retirer"; edit: "modifier"; voice: "modifier à la voix"; share: "partager"
       settings: "paramètres"; turnOn: "activer"; pause: "mettre en pause"; installing: "installation…"; installLinux: "installer linux"
@@ -99,7 +91,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "demander à ${bin} : ${text}"
     }
     tr {
-      personal: "kişisel"; work: "iş"; apps: "uygulamalar"; linux: "linux"; shortcuts: "kısayollar"; android: "android"
+      personal: "kişisel"; work: "iş"; apps: "araçlar"; linux: "linux"; shortcuts: "kısayollar"; android: "android"; recent: "son"
       workApps: "iş uygulamaları"; workPaused: "iş uygulamaları duraklatıldı"; linuxApps: "linux uygulamaları"; appStore: "uygulama mağazası"
       pin: "ana ekrana ekle"; info: "uygulama bilgileri"; uninstall: "yüklemeyi kaldır"; remove: "kaldır"; edit: "düzenle"; voice: "sesle düzenle"; share: "paylaş"
       settings: "ayarlar"; turnOn: "etkinleştir"; pause: "duraklat"; installing: "yükleniyor…"; installLinux: "linux’u yükle"
@@ -108,7 +100,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "${bin} ile sor: ${text}"
     }
     it {
-      personal: "personali"; work: "lavoro"; apps: "app"; linux: "linux"; shortcuts: "scorciatoie"; android: "android"
+      personal: "personali"; work: "lavoro"; apps: "strumenti"; linux: "linux"; shortcuts: "scorciatoie"; android: "android"; recent: "recenti"
       workApps: "app di lavoro"; workPaused: "app di lavoro in pausa"; linuxApps: "app linux"; appStore: "store delle app"
       pin: "aggiungi alla schermata home"; info: "informazioni app"; uninstall: "disinstalla"; remove: "rimuovi"; edit: "modifica"; voice: "modifica con la voce"; share: "condividi"
       settings: "impostazioni"; turnOn: "attiva"; pause: "metti in pausa"; installing: "installazione…"; installLinux: "installa linux"
@@ -116,7 +108,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "chiedi a ${bin}: ${text}"
     }
     vi {
-      personal: "cá nhân"; work: "công việc"; apps: "ứng dụng"; linux: "linux"; shortcuts: "lối tắt"; android: "android"
+      personal: "cá nhân"; work: "công việc"; apps: "công cụ"; linux: "linux"; shortcuts: "lối tắt"; android: "android"; recent: "gần đây"
       workApps: "ứng dụng công việc"; workPaused: "ứng dụng công việc đã tạm dừng"; linuxApps: "ứng dụng linux"; appStore: "cửa hàng ứng dụng"
       pin: "thêm vào màn hình chính"; info: "thông tin ứng dụng"; uninstall: "gỡ cài đặt"; remove: "gỡ"; edit: "chỉnh sửa"; voice: "chỉnh sửa bằng giọng nói"; share: "chia sẻ"
       settings: "cài đặt"; turnOn: "bật"; pause: "tạm dừng"; installing: "đang cài đặt…"; installLinux: "cài đặt linux"
@@ -124,7 +116,7 @@ panel "app drawer" {
       askAgent: (bin, text) => "hỏi ${bin}: ${text}"
     }
     ar {
-      personal: "شخصي"; work: "العمل"; apps: "التطبيقات"; linux: "linux"; shortcuts: "الاختصارات"; android: "android"
+      personal: "شخصي"; work: "العمل"; apps: "أدوات"; linux: "linux"; shortcuts: "الاختصارات"; android: "android"; recent: "الأخيرة"
       workApps: "تطبيقات العمل"; workPaused: "تطبيقات العمل متوقفة مؤقتا"; linuxApps: "تطبيقات linux"; appStore: "متجر التطبيقات"
       pin: "إضافة إلى الشاشة الرئيسية"; info: "معلومات التطبيق"; uninstall: "إلغاء التثبيت"; remove: "إزالة"; edit: "تعديل"; voice: "تعديل بالصوت"; share: "مشاركة"
       settings: "الإعدادات"; turnOn: "تفعيل"; pause: "إيقاف مؤقت"; installing: "جارٍ التثبيت…"; installLinux: "تثبيت linux"
@@ -132,63 +124,144 @@ panel "app drawer" {
       askAgent: (bin, text) => "اسأل ${bin}: ${text}"
     }
     fa {
-      personal: "شخصی"; work: "کاری"; apps: "برنامه‌ها"; linux: "linux"; shortcuts: "میان‌برها"; android: "android"
+      personal: "شخصی"; work: "کاری"; apps: "ابزارها"; linux: "linux"; shortcuts: "میان‌برها"; android: "android"; recent: "اخیر"
       workApps: "برنامه‌های کاری"; workPaused: "برنامه‌های کاری در مکث"; linuxApps: "برنامه‌های linux"; appStore: "فروشگاه برنامه"
       pin: "افزودن به صفحه اصلی"; info: "اطلاعات برنامه"; uninstall: "حذف نصب"; remove: "برداشتن"; edit: "ویرایش"; voice: "ویرایش با صدا"; share: "هم‌رسانی"
       settings: "تنظیمات"; turnOn: "روشن کردن"; pause: "مکث"; installing: "در حال نصب…"; installLinux: "نصب linux"
       open: "باز کردن"; ask: "پرسیدن"; askInstallLinux: "از عامل بپرسید · نصب linux"; askInstallAgent: "از عامل بپرسید · نصب یک عامل"
       askAgent: (bin, text) => "از ${bin} بپرسید: ${text}"
     }
-    ko {
-      personal: "개인"; work: "업무"; apps: "앱"; linux: "linux"; shortcuts: "바로가기"; android: "android"
-      workApps: "업무용 앱"; workPaused: "업무용 앱 일시중지됨"; linuxApps: "linux 앱"; appStore: "앱 스토어"
-      pin: "홈 화면에 추가"; info: "앱 정보"; uninstall: "제거"; remove: "삭제"; edit: "수정"; voice: "음성으로 수정"; share: "공유"
-      settings: "설정"; turnOn: "사용"; pause: "일시중지"; installing: "설치 중…"; installLinux: "linux 설치"
-      open: "열기"; ask: "묻기"; askInstallLinux: "에이전트에게 묻기 · linux 설치"; askInstallAgent: "에이전트에게 묻기 · 에이전트 설치"
-      askAgent: (bin, text) => "${bin}에게 묻기: ${text}"
-    }
-    pl {
-      personal: "osobiste"; work: "służbowe"; apps: "aplikacje"; linux: "linux"; shortcuts: "skróty"; android: "android"
-      workApps: "aplikacje służbowe"; workPaused: "aplikacje służbowe wstrzymane"; linuxApps: "aplikacje linux"; appStore: "sklep z aplikacjami"
-      pin: "dodaj do ekranu głównego"; info: "informacje o aplikacji"; uninstall: "odinstaluj"; remove: "usuń"; edit: "edytuj"; voice: "edytuj głosem"; share: "udostępnij"
-      settings: "ustawienia"; turnOn: "włącz"; pause: "wstrzymaj"; installing: "instalowanie…"; installLinux: "zainstaluj linux"
-      open: "otwórz"; ask: "zapytaj"; askInstallLinux: "zapytaj agenta · zainstaluj linux"; askInstallAgent: "zapytaj agenta · zainstaluj go"
-      askAgent: (bin, text) => "zapytaj ${bin}: ${text}"
-    }
   }
   source d = android.drawer
   source ag = android.agents
+  source r = android.recent
+  // Real availability checks (no install, no system change).
+  source hasUraam = cmd("command -v uraam >/dev/null 2>&1 && echo yes || echo no") every 60s optional
+  source hasOmnish = cmd("command -v omnish >/dev/null 2>&1 && echo yes || echo no") every 60s optional
+  source hasDebup = cmd("command -v dbp >/dev/null 2>&1 && echo yes || echo no") every 60s optional
+  source hasGit = cmd("command -v git >/dev/null 2>&1 && echo yes || echo no") every 60s optional
+  source hasFastfetch = cmd("command -v fastfetch >/dev/null 2>&1 && echo yes || echo no") every 60s optional
+  source hasTm = cmd("test -x /root/.local/share/omalauncher-timemachine/tm && echo yes || echo no") every 120s optional
+  source hasOmarchyFiles = cmd("command -v omarchy-files >/dev/null 2>&1 && echo yes || echo no") every 120s optional
+  source hasOmarchyEdit = cmd("command -v omarchy-edit >/dev/null 2>&1 && echo yes || echo no") every 120s optional
   // The app whose long-press menu is open, by key, and the shortcuts it offers: null while they load, and the menu
   // waits for them, so it opens whole rather than growing.
   state menu = ""
   state menuShortcuts = null
-  state tab = "personal"
+  state tab = "android"
   // The result picked with the arrow or Tab keys, -1 for the ask row; null follows the ranking.
   state pick = null
+  state tabDragX = 0
+  // In-drawer graphical views (no raw JSON).
+  state toolView = ""
+  state tmStatusText = ""
+  state tmListText = ""
+  state updText = ""
+  state diagText = ""
+  // Tab transition animation (horizontal).
+  state tabOffset = 0
+  state tabDir = 0
 
   // As the launcher's drawer fits them: a column for every 76 dp.
   let cols = max(1, floor(((screenWidth ?? 400) - 24) / 76))
   let typed = trim(query)
   let searching = typed != ""
-  let mine = d.apps.filter(a => (tab == "work") == (a.profile == "work"))
+  // Apps hidden from the drawer (already on home or not wanted here).
+  let hiddenPkgs = [
+    "com.android.settings", "pl.solidexplorer2", "org.fossify.math", "com.fullsix.android.labanquepostale.accountaccess",
+    "com.facebook.lite", "org.telegram.messenger", "com.whatsapp", "com.twitter.android", "com.openai.chatgpt",
+    "com.sec.android.gallery3d", "app.morphe.android.apps.youtube.music", "app.morphe.android.youtube", "app.morphe.manager",
+    "com.aurora.store", "net.thunderbird.android", "com.google.android.apps.maps", "com.google.android.apps.docs",
+    "com.samsung.android.app.cameraassistant", "com.samsung.android.themedesigner", "com.samsung.android.goodlock",
+    "org.futo.inputmethod.latin", "com.google.android.googlequicksearchbox",
+    "com.samsung.android.app.contacts", "com.android.contacts", "com.google.android.contacts"
+  ]
+  let visible = d.apps.filter(a => !(a.kind == "android" && a.profile == null && (
+    contains(hiddenPkgs, a.package)
+    || contains(lower(a.package ?? ""), "dialer") || contains(lower(a.package ?? ""), "messaging")
+    || contains(lower(a.package ?? ""), "camera") || contains(lower(a.name ?? ""), "appareil photo") || contains(lower(a.name ?? ""), "caméra") || contains(lower(a.name ?? ""), "camera assistant")
+    || contains(lower(a.package ?? ""), "brave") || contains(lower(a.name ?? ""), "brave")
+    || contains(lower(a.package ?? ""), "dolby") || contains(lower(a.name ?? ""), "dolby")
+    || contains(lower(a.package ?? ""), "themepark") || contains(lower(a.name ?? ""), "theme park")
+    || contains(lower(a.package ?? ""), "goodlock") || contains(lower(a.name ?? ""), "good loc") || contains(lower(a.name ?? ""), "good lock")
+    || contains(lower(a.package ?? ""), "futo") || contains(lower(a.name ?? ""), "futo")
+    || contains(lower(a.package ?? ""), "cameraassistant")
+    || contains(lower(a.name ?? ""), "appuyez ici")
+    || contains(lower(a.package ?? ""), "facebook") || contains(lower(a.name ?? ""), "facebook")
+    || contains(lower(a.package ?? ""), "telegram") || contains(lower(a.name ?? ""), "telegram")
+    || contains(lower(a.package ?? ""), "twitter") || lower(a.name ?? "") == "x"
+    || contains(lower(a.package ?? ""), "calc") || contains(lower(a.name ?? ""), "calculatrice") || contains(lower(a.name ?? ""), "calculator")
+    || contains(lower(a.package ?? ""), "settings") || contains(lower(a.name ?? ""), "paramètre") || contains(lower(a.name ?? ""), "parametre") || contains(lower(a.name ?? ""), "réglage") || contains(lower(a.name ?? ""), "reglage") || lower(a.name ?? "") == "settings"
+    || contains(lower(a.package ?? ""), "thunderbird") || contains(lower(a.name ?? ""), "thunderbird")
+    || contains(lower(a.package ?? ""), "morphe") || contains(lower(a.name ?? ""), "morphe")
+    || contains(lower(a.package ?? ""), "labanquepostale") || contains(lower(a.name ?? ""), "banque postale")
+    || contains(lower(a.package ?? ""), "solidexplorer") || contains(lower(a.name ?? ""), "solid explorer")
+    || contains(lower(a.package ?? ""), "openai") || contains(lower(a.name ?? ""), "chatgpt")
+    || contains(lower(a.package ?? ""), "docs") || lower(a.name ?? "") == "drive" || contains(lower(a.name ?? ""), "drive")
+    || contains(lower(a.package ?? ""), "gallery") || contains(lower(a.package ?? ""), "galerie") || contains(lower(a.name ?? ""), "galerie") || contains(lower(a.name ?? ""), "gallery")
+    || contains(lower(a.package ?? ""), "contact") || contains(lower(a.name ?? ""), "contact")
+    || lower(a.package ?? "") == "com.google.android.googlequicksearchbox" || lower(a.name ?? "") == "google"
+    || lower(a.name ?? "") == "messages" || contains(lower(a.name ?? ""), "téléphone") || contains(lower(a.name ?? ""), "telephone")
+    || (contains(lower(a.package ?? ""), "phone") && !contains(lower(a.package ?? ""), "whatsapp"))
+  )))
+  let mine = visible.filter(a => a.profile != "work")
+  let workAppsList = visible.filter(a => a.profile == "work")
+  // Recent apps (native android.recent), limited to 4, deduped, only visible drawer apps.
+  // Android tab: Android apps only. Linux tab: Linux apps only (reliable kind filter). Hidden when empty.
+  let recentAndroidCandidates = (r ?? []).filter(x => x.kind == "android" && any(mine, a => a.kind == "android" && a.key == x.key))
+  let recentAndroidKeys = filter(recentAndroidCandidates, (x, i) => indexOf(map(recentAndroidCandidates, y => y.key), x.key) == i)
+  let recentApps = take(map(recentAndroidKeys, x => find(mine, a => a.key == x.key) ?? x), 4)
+  let recentLinuxCandidates = (r ?? []).filter(x => x.kind == "linux" && any(mine, a => a.kind == "linux" && a.key == x.key))
+  let recentLinuxKeys = filter(recentLinuxCandidates, (x, i) => indexOf(map(recentLinuxCandidates, y => y.key), x.key) == i)
+  let recentLinuxApps = take(map(recentLinuxKeys, x => find(mine, a => a.key == x.key) ?? x), 4)
+  // Linux tool shortcuts (functional only when command is actually available). No auto-install, no system changes.
+  let linuxTools = filter([
+    trim(hasUraam) == "yes" ? {tool: true, key: "tool:uraam", name: "Uraam", iconKind: "uraam", run: "uraam"} : null,
+    trim(hasOmnish) == "yes" ? {tool: true, key: "tool:omnish", name: "Omnish", iconKind: "omnish", run: "omnish"} : null,
+    trim(hasDebup) == "yes" ? {tool: true, key: "tool:dbp", name: "Debup", iconKind: "debup", run: "dbp --help; echo; echo '(aucune modification automatique)'; exec bash"} : null,
+    trim(hasGit) == "yes" ? {tool: true, key: "tool:git", name: "Git", iconKind: "git", run: "git --version; echo; git help -a | sed -n '1,40p'; exec bash"} : null,
+    trim(hasFastfetch) == "yes" ? {tool: true, key: "tool:fastfetch", name: "Fastfetch", iconKind: "fastfetch", run: "fastfetch; exec bash"} : null
+  ], x => x != null)
+  // Native functional entries for the "Outils" tab (no fake shortcuts). Only real entry points.
+  let tmOk = trim(hasTm) == "yes"
+  let filesOk = trim(hasOmarchyFiles) == "yes"
+  let editOk = trim(hasOmarchyEdit) == "yes"
+  let fastfetchOk = trim(hasFastfetch) == "yes"
+  let toolEntries = filter([
+    len(d.apps) > 0 ? {tool: true, key: "tool:store", name: capitalize(str.appStore), iconKind: "store", action: "store"} : null,
+    {tool: true, key: "tool:linuxcmds", name: "Commandes Linux", iconKind: "book", action: "linuxcmds"},
+    {tool: true, key: "tool:agents", name: "Agents IA", iconKind: "agent", action: "agents"},
+    {tool: true, key: "tool:themes", name: "Thèmes", iconKind: "theme", action: "themes"},
+    tmOk ? {tool: true, key: "tool:timemachine", name: "TimeMachine", iconKind: "timemachine", action: "timemachine"} : null,
+    {tool: true, key: "tool:updates", name: "Mises à jour", iconKind: "updates", action: "updates"},
+    (fastfetchOk || linux) ? {tool: true, key: "tool:diag", name: "Diagnostic", iconKind: "diag", action: "diag"} : null,
+    filesOk ? {tool: true, key: "tool:storage", name: "Stockage", iconKind: "storage", runCmd: "omarchy-files /sdcard"} : null,
+    editOk ? {tool: true, key: "tool:widgets", name: "Widgets", iconKind: "widgets", runCmd: "omarchy-edit /root/.config/omalauncher/home/layout.toml"} : null,
+    {tool: true, key: "tool:settings", name: capitalize(str.settings), iconKind: "settings", action: "settings"}
+  ], x => x != null)
   // Each section's id keys its rows; its title is the one shown.
-  let sections = tab == "work" ? [
-      {id: "shortcuts", title: str.shortcuts, apps: mine.filter(a => a.kind == "shortcut")},
-      {id: "work", title: d.work.paused ? str.workPaused : str.workApps, apps: mine.filter(a => a.kind == "android"), work: true}
-    ] : [
-      // The store first, then the apps from it, so there's always a way to get more; not while the list loads.
-      {id: "apps", title: str.apps, apps: flatten([len(d.apps) > 0 ? [{store: true}] : [], mine.filter(a => a.kind == "owl")])},
-      {id: "linux", title: str.linux, apps: mine.filter(a => a.kind == "linux"), linux: true},
-      {id: "shortcuts", title: str.shortcuts, apps: mine.filter(a => a.kind == "shortcut")},
-      {id: "android", title: str.android, apps: mine.filter(a => a.kind == "android")}
-    ]
-  // A title, then rows of cols apps. Without Linux, its section is an offer to install it.
+  let sections = tab == "linux" ? flatten([
+      !searching && len(recentLinuxApps) > 0 ? [{id: "recent-linux", title: str.recent, apps: recentLinuxApps, dividerAfter: true, tight: true}] : [],
+      len(linuxTools) > 0 ? [{id: "linux-tools", title: str.apps, apps: linuxTools, tight: true}] : [],
+      [{id: "linux", title: !linux ? str.linuxApps : (len(linuxTools) > 0 || len(recentLinuxApps) > 0 ? str.linuxApps : null), apps: mine.filter(a => a.kind == "linux"), linux: true, tight: true}]
+    ]) : tab == "apps" ? [
+      {id: "tools", title: null, apps: toolEntries}
+    ] : tab == "work" ? [
+      {id: "shortcuts", title: str.shortcuts, apps: workAppsList.filter(a => a.kind == "shortcut")},
+      {id: "work", title: d.work.paused ? str.workPaused : str.workApps, apps: workAppsList.filter(a => a.kind == "android"), work: true}
+    ] : flatten([
+      !searching && len(recentApps) > 0 ? [{id: "recent", title: str.recent, apps: recentApps, dividerAfter: true, tight: true}] : [],
+      [{id: "android", apps: mine.filter(a => a.kind == "android")}],
+      len(mine.filter(a => a.kind == "shortcut")) > 0 ? [{id: "shortcuts", title: str.shortcuts, apps: mine.filter(a => a.kind == "shortcut")}] : []
+    ])
+  // An optional title, then rows of cols apps. Without Linux, its section is an offer to install it.
   let rows = flatten(sections.filter(s => len(s.apps) > 0 || s.work || (s.linux && !linux)).map(s => flatten([
-      [{key: "h:" + s.id, title: s.linux && !linux ? str.linuxApps : s.title, work: s.work, offer: s.linux && !linux}],
-      chunk(s.apps, cols).map((cells, r) => {key: s.id + ":" + r, cells: cells})
+      s.title == null ? [] : [{key: "h:" + s.id, title: s.title, work: s.work, offer: s.linux && !linux, tight: s.tight == true}],
+      chunk(s.apps, cols).map((cells, r) => {key: s.id + ":" + r, cells: cells}),
+      s.dividerAfter == true ? [{key: "d:" + s.id, divider: true}] : []
     ])))
   // Every profile's apps match while typing, best first; the list runs up from the bar, so the best sits right above it.
-  let hits = searching ? rank(d.apps, typed) : []
+  let hits = searching ? rank(visible, typed) : []
   let hitRows = chunk(hits, cols).map((cells, r) => {key: "q:" + r, start: r * cols, cells: cells})
   // Enter opens the best match when it names an app well, as the bar does; anything else, a prompt of more lines among it, goes to the agent.
   let opens = len(hits) > 0 && strongMatch(hits[0], typed)
@@ -205,9 +278,13 @@ panel "app drawer" {
   // Typing starts the pick over, at the best match.
   on typed { pick = null }
 
+  // Slide new tab content in after a tap-committed tab change.
+  when tabDir != 0 { tabOffset = 0; tabDir = 0 }
+
   // How much the drawer covers home: near-opaque, as home's widgets showing through make the icons hard to read.
   opacity: 0.97
-  // keyboard: false (with owl: 15 in meta) leaves the keyboard down as the drawer opens, until the bar is tapped.
+  // Keep the keyboard down until the search bar is tapped.
+  keyboard: false
   enter: searching ? (chosen >= 0 ? "▸ " + str.open : "⏎ " + str.ask) : ""
   // An empty bar's Enter does nothing, as on home.
   onSubmit: {
@@ -224,6 +301,7 @@ panel "app drawer" {
 
   // An app's icon as the drawer draws it: its own, its silhouette on a badge with monochrome icons, or its initials.
   component AppIcon(a) {
+    let pictogram = get({"l:ulpm-handler": "package", "l:wine-hangover": "wine", "l:uxterm": "terminal", "l:xterm": "terminal"}, a.key)
     Box {
       size: 52
       align: topEnd
@@ -234,6 +312,24 @@ panel "app drawer" {
         background: a.hasIcon && !d.monochrome ? transparent : surface
         if a.hasIcon {
           Image { src: a.icon; size: d.monochrome ? 36 : 52; tint: d.monochrome ? accent : null; label: a.label }
+        } else if pictogram != null {
+          Canvas {
+            size: 36
+            if pictogram == "package" {
+              path([[18, 5], [30, 11.5], [30, 24.5], [18, 31], [6, 24.5], [6, 11.5]], closed: true, stroke: accent, width: 2.4)
+              path([[6, 11.5], [18, 18], [30, 11.5]], stroke: accent, width: 2.4)
+              line(18, 18, 18, 31, stroke: accent, width: 2.4)
+            } else if pictogram == "wine" {
+              path([[11, 5], [25, 5], [27, 13], [26.5, 16], [25, 18.5], [22, 20.5], [18, 21], [14, 20.5], [11, 18.5], [9.5, 16], [9, 13]], closed: true, stroke: accent, width: 2.4)
+              line(10, 13, 26, 13, stroke: accent, width: 2.4)
+              line(18, 21, 18, 31, stroke: accent, width: 2.4)
+              line(12, 31, 24, 31, stroke: accent, width: 2.4, cap: round)
+            } else {
+              rect(4, 7, 28, 22, radius: 3, stroke: accent, width: 2.4)
+              path([[10, 13], [15, 18], [10, 23]], stroke: accent, width: 2.4, cap: round)
+              line(19, 23, 25, 23, stroke: accent, width: 2.4, cap: round)
+            }
+          }
         } else {
           Text { text: a.initials; fontSize: 18; color: accent }
         }
@@ -241,6 +337,99 @@ panel "app drawer" {
       // The notification dot, on the edge of a round icon as stock launchers draw it.
       if a.dot {
         Box { size: 12; radius: 6; offset: [-2, 2]; background: accent; border: 2; borderColor: background }
+      }
+    }
+  }
+
+  // Monochrome cyan icon for functional tool entries (Linux tools / Outils tab).
+  component ToolIcon(kind) {
+    Box {
+      size: 52
+      radius: 26 * corners
+      background: surface
+      align: center
+      Canvas {
+        size: 36
+        if kind == "store" {
+          path([[12, 13], [24, 13], [24, 11], [18, 7], [12, 11]], closed: false, stroke: accent, width: 2.2)
+          path([[8, 13], [28, 13], [26, 29], [10, 29]], closed: true, stroke: accent, width: 2.2)
+          line(18, 18, 18, 24, stroke: accent, width: 2.0, cap: round)
+          line(15, 21, 21, 21, stroke: accent, width: 2.0, cap: round)
+        } else if kind == "book" {
+          rect(6, 7, 24, 22, radius: 3, stroke: accent, width: 2.2)
+          line(12, 7, 12, 29, stroke: accent, width: 2.0)
+          line(16, 13, 25, 13, stroke: accent, width: 1.8, cap: round)
+          line(16, 18, 25, 18, stroke: accent, width: 1.8, cap: round)
+          line(16, 23, 23, 23, stroke: accent, width: 1.8, cap: round)
+        } else if kind == "agent" {
+          circle(18, 14, 6, stroke: accent, width: 2.2)
+          path([[9, 30], [9, 25], [12, 22], [24, 22], [27, 25], [27, 30]], closed: false, stroke: accent, width: 2.2)
+          circle(15.5, 13.5, 1, fill: accent)
+          circle(20.5, 13.5, 1, fill: accent)
+        } else if kind == "theme" {
+          circle(18, 18, 10, stroke: accent, width: 2.2)
+          circle(14, 14, 1.5, fill: accent)
+          circle(22, 14, 1.5, fill: accent)
+          circle(13, 21, 1.5, fill: accent)
+          circle(20, 23, 1.5, fill: accent)
+        } else if kind == "settings" {
+          circle(18, 18, 3.2, stroke: accent, width: 2.2)
+          circle(18, 18, 7.5, stroke: accent, width: 2.0)
+          for i in range(8) {
+            let a = i * 45
+            line(18 + cos(a) * 9.2, 18 + sin(a) * 9.2, 18 + cos(a) * 12.2, 18 + sin(a) * 12.2, stroke: accent, width: 2.2, cap: round)
+          }
+        } else if kind == "uraam" {
+          path([[18, 6], [28, 10], [28, 18], [24, 26], [18, 30], [12, 26], [8, 18], [8, 10]], closed: true, stroke: accent, width: 2.2)
+          path([[14, 18], [17, 21], [22, 14]], closed: false, stroke: accent, width: 2.0, cap: round)
+        } else if kind == "omnish" {
+          path([[8, 12], [8, 26], [28, 26], [28, 14], [20, 14], [18, 11], [8, 11]], closed: false, stroke: accent, width: 2.2)
+          line(8, 11, 8, 12, stroke: accent, width: 2.2)
+          line(12, 19, 24, 19, stroke: accent, width: 1.8, cap: round)
+        } else if kind == "debup" {
+          path([[26, 11], [18, 18], [26, 25]], closed: false, stroke: accent, width: 2.2)
+          path([[26, 11], [18, 7], [10, 10], [7, 18], [10, 26], [18, 29], [26, 25]], closed: false, stroke: accent, width: 2.2)
+          circle(18, 12, 1.2, fill: accent)
+        } else if kind == "git" {
+          circle(12, 12, 2.2, stroke: accent, width: 2.0)
+          circle(18, 24, 2.2, stroke: accent, width: 2.0)
+          circle(24, 14, 2.2, stroke: accent, width: 2.0)
+          line(13.6, 13.6, 16.6, 22.2, stroke: accent, width: 2.0)
+          line(13.8, 12.3, 21.8, 13.7, stroke: accent, width: 2.0)
+        } else if kind == "fastfetch" {
+          rect(7, 8, 22, 14, radius: 2, stroke: accent, width: 2.2)
+          line(12, 26, 24, 26, stroke: accent, width: 2.0, cap: round)
+          line(14, 22, 14, 26, stroke: accent, width: 2.0)
+          line(22, 22, 22, 26, stroke: accent, width: 2.0)
+          line(11, 12, 14, 15, stroke: accent, width: 1.8, cap: round)
+          line(16, 15, 20, 12, stroke: accent, width: 1.8, cap: round)
+          line(22, 15, 25, 18, stroke: accent, width: 1.8, cap: round)
+        } else if kind == "timemachine" {
+          circle(18, 18, 10, stroke: accent, width: 2.2)
+          line(18, 18, 18, 12, stroke: accent, width: 2.0, cap: round)
+          line(18, 18, 23, 20, stroke: accent, width: 2.0, cap: round)
+          path([[8, 10], [8, 6], [12, 6]], closed: false, stroke: accent, width: 1.8, cap: round)
+          path([[28, 26], [28, 30], [24, 30]], closed: false, stroke: accent, width: 1.8, cap: round)
+        } else if kind == "updates" {
+          circle(18, 18, 9, stroke: accent, width: 2.2)
+          line(18, 23, 18, 13, stroke: accent, width: 2.0, cap: round)
+          path([[14, 16], [18, 12], [22, 16]], closed: false, stroke: accent, width: 2.0, cap: round)
+        } else if kind == "diag" {
+          path([[10, 26], [10, 10], [26, 10], [26, 26]], closed: false, stroke: accent, width: 2.0)
+          line(8, 26, 28, 26, stroke: accent, width: 2.0, cap: round)
+          path([[13, 22], [17, 17], [20, 20], [24, 14]], closed: false, stroke: accent, width: 2.0, cap: round)
+        } else if kind == "storage" {
+          path([[8, 12], [8, 26], [28, 26], [28, 14], [20, 14], [18, 11], [8, 11]], closed: false, stroke: accent, width: 2.2)
+          line(8, 11, 8, 12, stroke: accent, width: 2.2)
+          line(12, 20, 24, 20, stroke: accent, width: 1.8, cap: round)
+        } else if kind == "widgets" {
+          rect(7, 7, 9, 9, radius: 2, stroke: accent, width: 2.0)
+          rect(20, 7, 9, 9, radius: 2, stroke: accent, width: 2.0)
+          rect(7, 20, 9, 9, radius: 2, stroke: accent, width: 2.0)
+          rect(20, 20, 9, 9, radius: 2, stroke: accent, width: 2.0)
+        } else {
+          rect(8, 8, 20, 20, radius: 4, stroke: accent, width: 2.2)
+        }
       }
     }
   }
@@ -256,7 +445,7 @@ panel "app drawer" {
       borderColor: accent
       // Paused work apps show dimmed; opening one turns work apps back on.
       opacity: a.paused ? 0.4 : 1
-      onTap: open(a.key)
+      onTap: { haptic(); open(a.key) }
       onLongPress: {
         haptic()
         menuShortcuts = null
@@ -265,7 +454,15 @@ panel "app drawer" {
       }
       AppIcon { a: a }
       // Always two lines tall, so a row keeps its height whichever apps fill it.
-      Text { text: a.name; fontSize: 12; align: center; maxLines: 2; minLines: 2; fill: width }
+      Text {
+        text: a.key == "l:ulpm-handler" ? "ULPM" : a.name
+        fontSize: 12
+        letterSpacing: a.name == "Back2OldGames" ? -1 : null
+        align: center
+        maxLines: 2
+        minLines: 2
+        fill: width
+      }
       Popup {
         visible: menu == a.key && menuShortcuts != null
         position: above
@@ -302,7 +499,7 @@ panel "app drawer" {
       gap: 6
       padding: [4, 10]
       radius: 16 * corners
-      onTap: launcher("store:apps")
+      onTap: { haptic(); launcher("store:apps") }
       Box {
         size: 52
         radius: 12
@@ -314,18 +511,83 @@ panel "app drawer" {
     }
   }
 
-  Column {
-    gap: 0
-    padding: [12, 0]
-    Row {
+  // Functional shortcut cell (Linux tool or Outils entry). No fake entries: only rendered when available/native.
+  component ToolCell(a) {
+    Column {
+      weight: 1
       align: center
-      padding: [0, 12, 0, 8]
-      gap: 0
-      // Typing searches every profile, so the tabs step aside.
-      for t in d.work != null && !searching ? ["personal", "work"] : [] {
-        Text { text: get(str, t); color: tab == t ? accent : muted; background: tab == t ? surface : transparent; radius: 18 * corners; padding: [14, 10]; onTap: tab = t }
+      gap: 6
+      padding: [4, 10]
+      radius: 16 * corners
+      onTap: {
+        haptic()
+        if a.run != null {
+          terminal(a.run)
+        } else if a.runCmd != null {
+          run(a.runCmd)
+        } else if a.action == "store" {
+          launcher("store:apps")
+        } else if a.action == "linuxcmds" {
+          open("owl:market-app-simonschubert-linux-commands.owl")
+        } else if a.action == "agents" {
+          launcher("agents")
+        } else if a.action == "themes" {
+          launcher("style")
+        } else if a.action == "settings" {
+          launcher("settings")
+        } else if a.action == "timemachine" {
+          toolView = "timemachine"
+          tmStatusText = run("bash -lc 'S=$(bash ~/.local/share/omalauncher-timemachine/tm status 2>/dev/null); if [ -z \"$S\" ]; then echo \"Statut indisponible.\"; else echo \"$S\" | jq -r \"\\\"Modifications : \\\" + (if .changed then \\\"oui\\\" else \\\"non\\\" end), \\\"Snapshots : \\\" + ((.snapshots // \\\"?\\\") | tostring), \\\"Dernier : \\\" + (.last // \\\"-\\\"), \\\"Date : \\\" + (.last_date // \\\"-\\\")\" 2>/dev/null || echo \"Statut indisponible.\"; fi'")
+          tmListText = run("bash -lc 'L=$(bash ~/.local/share/omalauncher-timemachine/tm list 12 2>/dev/null); if [ -z \"$L\" ]; then echo \"Aucun snapshot / lecture impossible.\"; else echo \"$L\" | jq -r \"if length == 0 then \\\"Aucun snapshot.\\\" else .[] | [(.id // \\\"?\\\"), (.date // \\\"?\\\"), (.name // .msg // \\\"\\\")] | join(\\\"|\\\") end\" 2>/dev/null || echo \"Lecture impossible.\"; fi'")
+        } else if a.action == "updates" {
+          toolView = "updates"
+          updText = run("bash -lc 'if ! command -v apt-get >/dev/null 2>&1; then echo \"__ERR__|Vérification impossible : apt indisponible.\"; else apt-get update >/dev/null 2>&1; Q=$(apt list --upgradable 2>/dev/null | tail -n +2 | head -20); if [ -z \"$Q\" ]; then echo \"__NONE__|Aucune mise à jour Linux.\"; else echo \"__OK__|Mises à jour Linux disponibles :\"; echo \"$Q\"; fi; fi; echo \"---\"; omalauncher version 2>/dev/null || echo \"Version launcher indisponible.\"'")
+        } else if a.action == "diag" {
+          toolView = "diag"
+          diagText = run("bash -lc 'if command -v fastfetch >/dev/null 2>&1; then fastfetch --pipe 2>/dev/null | sed -n \"1,14p\" || fastfetch 2>/dev/null | sed -n \"1,14p\" || echo \"fastfetch : erreur.\"; else echo \"fastfetch indisponible.\"; fi; echo \"---\"; omalauncher version 2>/dev/null || echo \"Version indisponible.\"; echo \"---\"; df -h / 2>/dev/null | sed -n \"1,2p\" || echo \"Stockage indisponible.\"; echo \"---\"; free -h 2>/dev/null | sed -n \"1,2p\" || echo \"Mémoire indisponible.\"'")
+        }
       }
-      Spacer { weight: 1 }
+      ToolIcon { kind: a.iconKind }
+      Text { text: a.name; fontSize: 12; align: center; maxLines: 2; minLines: 2; fill: width }
+    }
+  }
+
+  let tabs = d.work != null ? ["android", "linux", "apps", "work"] : ["android", "linux", "apps"]
+  Box {
+    fill: true
+    Column {
+      gap: 0
+      padding: [12, 0]
+      Row {
+        align: center
+        padding: [0, 12, 0, 8]
+        gap: 0
+        // Typing searches every profile, so the tabs step aside.
+        for t in searching ? [] : tabs {
+          let label = get(str, t)
+          Text {
+            text: lang() == "fr" && t != "work" ? capitalize(label) : label
+            color: tab == t ? accent : muted
+            background: tab == t ? surface : transparent
+            radius: 18 * corners
+            padding: [14, 10]
+            animate color: tween(220ms, "out")
+            animate background: tween(220ms, "out")
+            onTap: {
+              if t != tab {
+                let i = max(0, indexOf(tabs, tab))
+                let j = max(0, indexOf(tabs, t))
+                let dir = j > i ? 1 : -1
+                tab = t
+                toolView = ""
+                tabDragX = 0
+                tabOffset = dir * 90
+                tabDir = dir
+              }
+            }
+          }
+        }
+        Spacer { weight: 1 }
       Box {
         size: 44
         radius: 22 * corners
@@ -337,23 +599,152 @@ panel "app drawer" {
         Box { visible: d.updates > 0; align: topEnd; size: 44; padding: 8; Box { size: 8; radius: 4; background: red } }
       }
     }
-    Column {
-      visible: !searching
-      lazy: true
+    // Graphical tool view (no raw JSON). Replaces list area when active.
+    Box {
+      visible: !searching && toolView != ""
       weight: 1
       fill: width
-      gap: 0
-      for row in rows key row.key {
+      clip: true
+      offset: [tabOffset, 0]
+      animate offset: tween(220ms, "out")
+      drag: horizontal
+      onDrag: { if !searching { tabOffset = tabOffset + dx; tabDragX = tabDragX + dx } }
+      onDragEnd: {
+        // Un glissement franc ou un geste rapide change d'onglet ; sinon le contenu revient en place.
+        if !searching && (abs(tabDragX) > 60 || (vx != null && abs(vx) > 800 && sign(vx) == sign(tabDragX))) {
+          let i = max(0, indexOf(tabs, tab))
+          let dir = tabDragX < 0 ? 1 : -1
+          let ni = clamp(i + dir, 0, len(tabs) - 1)
+          if ni != i {
+            // tabs[ni] (l'identifiant de l'onglet), et non ni (son index) : c'est la cause du bug.
+            tab = tabs[ni]
+            toolView = ""
+          }
+        }
+        tabOffset = 0
+        tabDragX = 0
+      }
+      Column {
+        fill: true
+        gap: 8
+        padding: [8, 12]
+        Row {
+          fill: width
+          align: center
+          gap: 8
+          Text { text: toolView == "timemachine" ? "TimeMachine" : (toolView == "updates" ? "Mises à jour" : "Diagnostic"); style: small; bold: true; color: accent; weight: 1; maxLines: 1 }
+          Text { text: "[fermer]"; color: muted; onTap: { toolView = ""; tmStatusText = ""; tmListText = ""; updText = ""; diagText = "" } }
+        }
+        Box {
+          fill: width
+          radius: 14 * corners
+          background: alpha(surface, 0.75)
+          padding: [10, 12]
+          Column {
+            fill: width
+            gap: 6
+            if toolView == "timemachine" {
+              Text { text: "État"; style: muted; color: accent; maxLines: 1 }
+              Text { text: tmStatusText == "" ? "Chargement..." : tmStatusText; style: small; font: mono; maxLines: 6 }
+              Spacer { height: 1; fill: width; background: alpha(foreground, 0.10) }
+              Text { text: "Snapshots récents"; style: muted; color: accent; maxLines: 1 }
+              for line, i in filter(split(tmListText == "" ? "Chargement..." : tmListText, "\n"), x => trim(x) != "") {
+                let parts = split(line, "|")
+                if len(parts) >= 3 {
+                  Row {
+                    fill: width
+                    gap: 8
+                    align: center
+                    Text { text: parts[0]; style: muted; font: mono; color: accent; maxLines: 1 }
+                    Column {
+                      weight: 1
+                      gap: 0
+                      Text { text: parts[2]; style: small; maxLines: 1 }
+                      Text { text: parts[1]; style: muted; font: mono; maxLines: 1 }
+                    }
+                  }
+                } else {
+                  Text { text: line; style: small; font: mono; maxLines: 2 }
+                }
+              }
+              Text { text: "Actions avancées : terminal (tm snapshot/restore/export)"; style: muted; maxLines: 2 }
+            } else if toolView == "updates" {
+              let updLines = filter(split(updText == "" ? "Chargement..." : updText, "\n"), x => trim(x) != "")
+              let updHead = len(updLines) > 0 ? updLines[0] : ""
+              let updParts = split(updHead, "|")
+              let updKind = len(updParts) > 1 ? updParts[0] : ""
+              let updMsg = len(updParts) > 1 ? updParts[1] : updHead
+              let updRest = len(updLines) > 1 ? drop(updLines, 1) : []
+              Text { text: "Linux (Debian/apt)"; style: muted; color: accent; maxLines: 1 }
+              Text { text: updMsg; style: small; maxLines: 3; color: updKind == "__ERR__" ? orange : (updKind == "__NONE__" ? foreground : accent) }
+              for line in updRest {
+                if line == "---" {
+                  Spacer { height: 1; fill: width; background: alpha(foreground, 0.10) }
+                } else {
+                  Text { text: line; style: muted; font: mono; maxLines: 2 }
+                }
+              }
+              Spacer { height: 1; fill: width; background: alpha(foreground, 0.10) }
+              Text { text: "Android : vérification dans Paramètres > Mise à jour système (non automatisée)."; style: muted; maxLines: 3 }
+              Text { text: "Aucune mise à jour automatique déclenchée."; style: muted; color: alpha(foreground, 0.65); maxLines: 2 }
+            } else if toolView == "diag" {
+              let dparts = split(diagText == "" ? "Chargement..." : diagText, "\n---\n")
+              Text { text: "Système"; style: muted; color: accent; maxLines: 1 }
+              Text { text: len(dparts) > 0 ? trim(dparts[0]) : "Chargement..."; style: small; font: mono; maxLines: 10 }
+              Spacer { height: 1; fill: width; background: alpha(foreground, 0.10) }
+              Text { text: "OmaLauncher / Stockage / Mémoire"; style: muted; color: accent; maxLines: 1 }
+              Text { text: len(dparts) > 1 ? trim(join(drop(dparts, 1), "\n")) : ""; style: small; font: mono; maxLines: 8 }
+            }
+          }
+        }
+      }
+    }
+
+    Box {
+      visible: !searching && toolView == ""
+      weight: 1
+      fill: width
+      clip: true
+      offset: [tabOffset, 0]
+      animate offset: tween(220ms, "out")
+      drag: horizontal
+      onDrag: { if !searching { tabOffset = tabOffset + dx; tabDragX = tabDragX + dx } }
+      onDragEnd: {
+        // Un glissement franc ou un geste rapide change d'onglet ; sinon le contenu revient en place.
+        if !searching && (abs(tabDragX) > 60 || (vx != null && abs(vx) > 800 && sign(vx) == sign(tabDragX))) {
+          let i = max(0, indexOf(tabs, tab))
+          let dir = tabDragX < 0 ? 1 : -1
+          let ni = clamp(i + dir, 0, len(tabs) - 1)
+          if ni != i {
+            // tabs[ni] (l'identifiant de l'onglet), et non ni (son index) : c'est la cause du bug.
+            tab = tabs[ni]
+            toolView = ""
+          }
+        }
+        tabOffset = 0
+        tabDragX = 0
+      }
+      Column {
+        lazy: true
+        fill: true
+        gap: 0
+        for row in rows key row.key {
         if row.title != null {
           // A section's title, with the work switch or the offer to install Linux at its end.
           Row {
             fill: width
             gap: 0
             align: center
-            padding: [8, 12, 0, 4]
+            padding: [row.tight == true ? 0 : 4, 12, 0, 2]
             Text { text: row.title; color: muted; weight: 1 }
             Text { text: "[" + (d.work.paused ? str.turnOn : str.pause) + "]"; visible: row.work == true; color: accent; onTap: workApps("toggle") }
             Text { text: "[" + (d.linux == "installing" ? str.installing : str.installLinux) + "]"; visible: row.offer == true; color: accent; onTap: launcher("linux") }
+          }
+        } else if row.divider == true {
+          Box {
+            fill: width
+            padding: [2, 12, 2, 12]
+            Spacer { height: 1; fill: width; background: alpha(foreground, 0.10) }
           }
         } else {
           Row {
@@ -362,6 +753,8 @@ panel "app drawer" {
             for a in row.cells {
               if a.store == true {
                 StoreCell { }
+              } else if a.tool == true {
+                ToolCell { a: a }
               } else {
                 Cell { a: a; picked: false }
               }
@@ -371,6 +764,7 @@ panel "app drawer" {
           }
         }
       }
+    }
     }
     Column {
       visible: searching
@@ -414,5 +808,6 @@ panel "app drawer" {
         weight: 1
       }
     }
+  }
   }
 }
