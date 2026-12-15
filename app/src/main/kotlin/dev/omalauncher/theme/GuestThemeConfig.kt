@@ -237,7 +237,7 @@ private const val INSTALLED_BIRTH = "\$(stat -c %W /var/log)"
 /** The time of dpkg's first log line instead, which setup writes: `2026-11-28 13:00:47 startup archives unpack`. */
 private const val INSTALLED_DPKG = "\$(date -d \\\"\$(head -n1 /var/log/dpkg.log | cut -c1-19)\\\" +%s)"
 
-private val ABOUT_LOGO_SOURCE = Regex("""(?m)^[ \t]*"source": "~/.config/omarchy/branding/about\.txt",\n""")
+private val ABOUT_LOGO_SOURCE = Regex("""(?m)^[ \t]*"source": "~/.config/omarchy/branding/about\.txt",?\n""")
 
 private val COLOR_CURSOR = Regex("""cursor\s*=\s*(\S+)(?:\s+(\S+))?""")
 
@@ -264,6 +264,7 @@ internal fun footIniDebian(text: String): String {
         }
         out += line
     }
+    while (out.isNotEmpty() && out.last().isEmpty()) out.removeAt(out.lastIndex)
     cursor?.let { (bg, fg) ->
         out += ""
         out += "[cursor]"
