@@ -467,14 +467,17 @@ class Apt(
             query: String,
         ): List<Package> {
             val lower = query.lowercase()
-            return results.sortedWith(
-                compareBy<Package>(
-                    { it.name.lowercase() != lower },
-                    { !it.name.lowercase().startsWith(lower) },
-                    { lower !in it.name.lowercase() },
-                    { it.name },
-                ),
-            )
+            fun group(pkg: Package): Int {
+                val name = pkg.name.lowercase()
+                return when {
+                    name == lower -> 0
+                    name.startsWith(lower) -> 1
+                    lower in name -> 2
+                    lower in pkg.description.lowercase() -> 3
+                    else -> 4
+                }
+            }
+            return results.sortedWith(compareBy<Package>({ group(it) }, { it.name }))
         }
 
         internal fun parsePolicy(out: String): Map<String, String> {

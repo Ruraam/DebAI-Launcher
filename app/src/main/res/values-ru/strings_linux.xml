@@ -168,6 +168,11 @@
     <string name="packages_intro">Пакеты Debian 13 через APT и релизы GitHub через Debup. Установка также обновляет систему, поэтому может занять время. Пакеты Debup берутся из релизов GitHub их проектов: сначала проверь проект.</string>
     <string name="packages_loading">загрузка…</string>
     <string name="packages_searching">поиск…</string>
+    <string name="packages_tab_all">Все</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed">установленные (%1$d)</string>
     <string name="packages_none">подходящих пакетов нет</string>
     <plurals name="packages_results">

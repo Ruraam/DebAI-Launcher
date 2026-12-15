@@ -207,6 +207,11 @@
     <string name="packages_intro">Debian 13 packages via APT, and GitHub releases via Debup. Installing also updates the system, so it can take a while. Debup packages come from their project\'s GitHub releases: check the project first.</string>
     <string name="packages_loading">loading…</string>
     <string name="packages_searching">searching…</string>
+    <string name="packages_tab_all">All</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <!-- %1$d: how many packages are installed. -->
     <string name="packages_installed">installed (%1$d)</string>
     <string name="packages_none">no packages match</string>

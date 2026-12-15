@@ -69,6 +69,17 @@ class AptTest {
         assertEquals("Mozilla Firefox web browser - Extended Support Release (ESR)", ranked[1].description)
     }
 
+    @Test fun searchRanksDescriptionMatchesBeforeUnrelatedNames() {
+        val out =
+            """
+            zzz-unrelated - nothing relevant here
+            mid-tool - a wonderful firefox helper
+            firefox-esr - browser
+            """.trimIndent()
+        val ranked = Apt.rankSearch(Apt.parseSearch(out, emptySet()), "firefox")
+        assertEquals(listOf("firefox-esr", "mid-tool", "zzz-unrelated"), ranked.map { it.name })
+    }
+
     @Test fun protectedCoversEssentialProtectedCriticalAndCoreExceptOptional() {
         val status =
             """
