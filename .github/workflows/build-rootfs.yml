@@ -35,7 +35,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y mmdebstrap dpkg-dev file
+          sudo apt-get install -y mmdebstrap debian-archive-keyring dpkg-dev file ca-certificates
 
       - name: Build rootfs
         id: build
