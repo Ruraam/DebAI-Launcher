@@ -21,6 +21,7 @@ data class Package(
     val repo: String?,
     val installed: Boolean,
     val debupRepo: String? = null,
+    val updateAvailable: Boolean = false,
 )
 
 data class LinuxUpdate(
@@ -67,10 +68,11 @@ class Apt(
     suspend fun search(query: String): List<Package> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        val installed =
+        val installedVersions =
             withContext(Dispatchers.IO) {
-                runCatching { installedNames(statusFile.readText()) }.getOrDefault(emptySet())
+                runCatching { parseDpkgStatus(statusFile.readText()).associate { it.name to it.version } }.getOrDefault(emptyMap())
             }
+        val installed = installedVersions.keys
         val out = output("apt-cache search -- ${shellQuote(q)}")
         val found = rankSearch(parseSearch(out, installed), q).take(MAX_RESULTS)
         val withVersions =
@@ -88,12 +90,29 @@ class Apt(
                 if (debupSearchCache.size > 64) debupSearchCache.clear()
                 parseDebupSearch(output("dbp -s ${shellQuote(q)}", timeoutSeconds = 90))
             }
+        val candidates = curated.distinctBy { it.debupRepo }
+        val sourceSwitch =
+            candidates.filter { c ->
+                c.debupRepo?.let { byRepo[it] } !in installedVersions && c.name in installedVersions
+            }
+        val newer =
+            if (sourceSwitch.isEmpty()) {
+                emptySet()
+            } else {
+                val script =
+                    sourceSwitch.joinToString("; ") { c ->
+                        "(dpkg --compare-versions ${shellQuote(c.version)} gt ${shellQuote(installedVersions.getValue(c.name))} && echo ${shellQuote(c.name)})"
+                    }
+                runCatching { output(script).lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
+            }
         val extra =
-            curated
-                .distinctBy { it.debupRepo }
-                .map { c ->
-                    c.copy(installed = c.name in installed || c.debupRepo?.let { byRepo[it] } in installed)
-                }
+            candidates.map { c ->
+                val fromThisSource = c.debupRepo?.let { byRepo[it] } in installedVersions
+                c.copy(
+                    installed = fromThisSource,
+                    updateAvailable = !fromThisSource && c.name in newer,
+                )
+            }
         return withVersions + extra
     }
 
@@ -349,16 +368,20 @@ class Apt(
             var repo: String? = null
             var name: String? = null
             var version: String? = null
+            var description = ""
+            var wantDescription = false
             fun flush() {
                 val r = repo
                 val n = name
                 val v = version
                 if (r != null && n != null && v != null) {
-                    results.add(Package(n, v, "", "Debup", installed = false, debupRepo = r))
+                    results.add(Package(n, v, description, r, installed = false, debupRepo = r))
                 }
                 repo = null
                 name = null
                 version = null
+                description = ""
+                wantDescription = false
             }
             val head = Regex("""^\[\d+\]\s+(\S+)\s+\(curated\)$""")
             val starred = Regex("""^\[\d+\]\s+(\S+/\S+)\s+★.*$""")
@@ -383,10 +406,18 @@ class Apt(
                     flush()
                     repo = s.groupValues[1]
                     name = repo?.substringAfter('/')?.lowercase()
+                    wantDescription = true
                     continue
                 }
                 pkgLine.find(line)?.let { name = it.groupValues[1] }
-                relLine.find(line)?.let { version = it.groupValues[1].removePrefix("v") }
+                relLine.find(line)?.let {
+                    version = it.groupValues[1].removePrefix("v")
+                    wantDescription = false
+                }
+                if (wantDescription && !line.startsWith("Release ")) {
+                    description = line
+                    wantDescription = false
+                }
             }
             flush()
             return results.filter { it.debupRepo != null }
