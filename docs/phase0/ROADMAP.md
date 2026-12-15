@@ -111,3 +111,21 @@ non traduits).
 | R6 | Dépôt APT Debup non publié (D-08) | Phase 3 | Voie release épinglée autonome par défaut |
 | R7 | Taille/temps d'installation Debian | Phases 1,7 | Mesures §ROOTFS §6 (~608 Mio installés estimés) ; compression/opti en phase 7 seulement |
 
+
+---
+
+## Addendum Phase 1 (2026-12-15) — chantier indépendant Xclipse
+
+Ajouté sur demande, **indépendant des phases 1 à 7 et non bloquant** :
+portage de [Ruraam-Xclipse](https://github.com/Ruraam/Ruraam-Xclipse)
+(`f8d3f4a6…`) vers Debian 13. Détail complet :
+[`../XCLIPSE-DEBIAN-PORT.md`](../XCLIPSE-DEBIAN-PORT.md).
+
+- Reconstruction RADV-Xclipse (pin `cc87fdf`) + Zink (pin Mesa
+  `f390577d`) contre glibc ≤ 2.41 : le bundle Arch validé exige
+  GLIBC_2.43 et ne peut pas tourner sous Debian 13.
+- Patches WSI `wl_shm` et Zink conservés ; modes OFF / DIRECT / GLVND
+  par processus ; staging isolé et réversible ; Mali/Adreno inchangés.
+- Validation Vulkan/OpenGL/GLES/EGL sur S24+ SM-S926B réel, puis
+  compatibilité avec les compositeurs imbriqués du Mode Desktop.
+- Démarrage du chantier : après les gates GPU de la Phase 4.
