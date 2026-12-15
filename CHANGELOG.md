@@ -4,6 +4,15 @@ The most important changes in each release. The Play Store notes for a release
 are in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Dates are when the build was uploaded to Play.
 
+## 1.21.2 (versionCode 60) – 2026-12-15
+
+- Every package surface now shares one APT + Debup backend: the settings system-updates section and the
+  drawer's Outils shortcut show APT and Debup/GitHub counts separately and never claim "up to date" when a
+  source could not be checked; package search also finds Debup's curated GitHub packages, installs and
+  removals of tracked packages go through Debup, and the installed list includes them.
+- Idle widgets no longer re-evaluate thirty times a second (folders, system monitor, Fetch and météo
+  keep their animations exactly when they play).
+
 ## 1.21.1 (versionCode 59) – 2026-12-15
 
 - Linux updates in Settings › Packages: one check covers Debian (trixie) updates and every
