@@ -12,7 +12,7 @@ deb_raw=$(dbp -d -u 2>&1)
 deb_code=$?
 deb_clean=$(printf '%s\n' "$deb_raw" | sed 's/\x1b\[[0-9;]*m//g; s/^=//')
 deb_lines=$(printf '%s\n' "$deb_clean" | awk '
-/^[A-Za-z0-9._+-]+ =[^=]+ = =\([^)]+\)=$/ {
+/^[A-Za-z0-9._+-]+ =[^=]+= =\([^)]+\)=$/ {
     flush()
     name = $1
     inst = $2; sub(/^=/, "", inst); sub(/=$/, "", inst)
