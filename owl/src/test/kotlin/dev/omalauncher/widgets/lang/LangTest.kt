@@ -133,6 +133,7 @@ class LangTest {
                   "sunset": ["2026-11-28T15:58", "2026-11-29T15:57", "2026-11-30T15:56"],
                   "precipitation_probability_max": [0, 40, 10], "precipitation_sum": [0.0, 2.54, 0.1], "moon_phase": [0.649, 0.686, 0.722]}}""",
             )
+        h.slots[slot("feed")] = Str("wttr")
         assertEquals("https://wttr.in/52.52,13.38?format=j1", url("wx"))
         assertEquals("null", url("meteo"))
         assertEquals("false", read("ready"))
