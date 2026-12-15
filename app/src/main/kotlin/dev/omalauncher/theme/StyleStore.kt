@@ -34,8 +34,21 @@ class StyleStore(
     init {
         val text = synced.open()
         if (text == null) {
-            style = importPrefs(context)
-            table = StyleFile.encode(table, style)
+            val imported = importPrefs(context)
+            val seededText =
+                if (imported == Style()) {
+                    runCatching { context.assets.open("style/style.toml").bufferedReader().use { it.readText() } }.getOrNull()
+                } else {
+                    null
+                }
+            val seeded = initialStyle(imported, seededText)
+            style = seeded
+            table =
+                if (seeded != imported && seededText != null) {
+                    runCatching { Toml.parse(seededText) }.getOrDefault(emptyMap())
+                } else {
+                    StyleFile.encode(table, style)
+                }
             synced.create()
         } else {
             read(text)
@@ -95,6 +108,20 @@ class StyleStore(
         const val ERRORS = "errors.txt"
 
         const val GUEST_DIR = ".config/omalauncher/style"
+
+        fun initialStyle(
+            imported: Style,
+            seededText: String?,
+        ): Style {
+            if (imported != Style() || seededText == null) return imported
+            val parsed =
+                runCatching {
+                    val table = Toml.parse(seededText)
+                    StyleFile.migrate(table)
+                    StyleFile.decode(table, Style()).style
+                }.getOrNull()
+            return parsed ?: imported
+        }
 
         /**
          * Launchers before style.toml kept these in SharedPreferences, under the

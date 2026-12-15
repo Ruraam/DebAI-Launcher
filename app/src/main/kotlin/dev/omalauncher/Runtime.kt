@@ -62,6 +62,8 @@ import dev.omalauncher.ui.bitmapMask
 import dev.omalauncher.ui.Palette
 import dev.omalauncher.ui.decodeImageIcon
 import dev.omalauncher.ui.decodeSvgIcon
+import dev.omalauncher.upgrade.Managed
+import dev.omalauncher.upgrade.Policy
 import dev.omalauncher.upgrade.Provisioner
 import dev.omalauncher.wayland.AndroidClipboard
 import dev.omalauncher.wayland.GuestImages
@@ -157,7 +159,26 @@ class Runtime(
 
     private val dns = LinuxDns(context, proot.rootfs)
 
-    private val launcherFiles = Provisioner(proot.filesDir, LauncherData.LAUNCHER_MANIFEST, listOf(widgets::managed, style::managed))
+    private val launcherFiles =
+        Provisioner(
+            proot.filesDir,
+            LauncherData.LAUNCHER_MANIFEST,
+            listOf(
+                widgets::managed,
+                style::managed,
+                themes::launcherManaged,
+                {
+                    listOf(
+                        Managed.asset(
+                            context,
+                            "home/layout.toml",
+                            File(LauncherData.homeDir(context), "layout.toml"),
+                            Policy.Seeded,
+                        ),
+                    )
+                },
+            ),
+        )
 
     private val provisioner: Provisioner =
         Provisioner(

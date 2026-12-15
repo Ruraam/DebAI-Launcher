@@ -22,6 +22,8 @@ import dev.omalauncher.linux.Proot
 import dev.omalauncher.system.assetText
 import dev.omalauncher.ui.Palette
 import dev.omalauncher.ui.decodeForScreen
+import dev.omalauncher.upgrade.Managed
+import dev.omalauncher.upgrade.Policy
 import dev.omalauncher.upgrade.appStamp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -458,6 +460,22 @@ class ThemeStore(
      */
     fun managed() = guest.managed(current ?: savedTheme())
 
+    fun launcherManaged() =
+        listOf(
+            Managed.asset(
+                context,
+                "user-themes/android-time/colors.toml",
+                File(LauncherData.userThemesDir(context), "android-time/colors.toml"),
+                Policy.Seeded,
+            ),
+            Managed.asset(
+                context,
+                "backgrounds/android-time/time.jpg",
+                File(LauncherData.userBackgroundsDir(context), "android-time/time.jpg"),
+                Policy.Seeded,
+            ),
+        )
+
     private fun savedTheme(): OmarchyTheme? = runCatching { dirs.load(picked) }.getOrNull()
 
     companion object {
@@ -473,7 +491,7 @@ class ThemeStore(
         const val RELEASE = "$OMARCHY_REF $BACKGROUNDS_REF"
 
         private const val RENDERED_BY = "rendered_by"
-        private const val DEFAULT_THEME = "tokyo-night"
+        private const val DEFAULT_THEME = "android-time"
 
         val changeListeners = CopyOnWriteArraySet<() -> Unit>()
 

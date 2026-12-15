@@ -1079,6 +1079,13 @@ class WidgetEngine(
                     File(proot.home, ".local/share/omalauncher/debian-swirl.svg"),
                     Policy.Owned,
                 ),
+                Managed.asset(
+                    context,
+                    "timemachine",
+                    File(proot.home, ".local/share/omalauncher-timemachine/tm"),
+                    Policy.Seeded,
+                    executable = true,
+                ),
             )
 
     companion object {
