@@ -84,11 +84,11 @@ class SharedValuesTest {
 
     @Test
     fun changedPackagesGetANewStepId() {
-        val id = Regex(""""(packages-\d+)"""").find(text("app/src/main/kotlin/dev/omalauncher/linux/Bootstrap.kt"))!!.groupValues[1]
+        val id = Regex(""""(deb-packages-\d+)"""").find(text("app/src/main/kotlin/dev/omalauncher/linux/Bootstrap.kt"))!!.groupValues[1]
         val hash = MessageDigest.getInstance("SHA-256").digest(CORE_PACKAGES.joinToString("\n").toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
         assertEquals(
             "Bootstrap's PACKAGES changed. Existing installs only get them through a new step id: rename the packages " +
-                "step (\"packages-N\" in Bootstrap.steps) to the next number, then put the new id and this hash here.",
+                "step (\"deb-packages-N\" in Bootstrap.steps) to the next number, then put the new id and this hash here.",
             PACKAGES_STEP,
             id to hash,
         )
@@ -114,6 +114,6 @@ class SharedValuesTest {
     }
 
     private companion object {
-        val PACKAGES_STEP = "packages-2" to "32d4464d9d77b779"
+        val PACKAGES_STEP = "deb-packages-1" to "6253a13b93c2bb9a"
     }
 }
