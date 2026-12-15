@@ -143,7 +143,8 @@ internal val SINCE =
         listOf("android.sms", "sms").associateWith { 29 } +
         mapOf("launcher(\"lock\")" to 30) +
         listOf("screenRadius", RADIUS_SCREEN).associateWith { 31 } +
-        listOf("pickImage", PICK_INTO_STATE).associateWith { 31 }
+        listOf("pickImage", PICK_INTO_STATE).associateWith { 31 } +
+        mapOf(REQUIRES_APT to 33)
 
 internal const val RTL_LEVEL = 27
 
@@ -222,7 +223,9 @@ internal const val HANDLER_IF = "if in a handler"
 internal const val HANDLER_LET = "let in a handler"
 
 /** Names end up in a shell command, so the pattern is strict. */
-internal val MANAGERS = mapOf("pacman" to Regex("[a-z0-9@_+][a-z0-9@._+-]*"))
+internal const val REQUIRES_APT = "requires { apt: [...] }"
+
+internal val MANAGERS = mapOf("pacman" to Regex("[a-z0-9@_+][a-z0-9@._+-]*"), "apt" to Regex("[a-z0-9@_+][a-z0-9@._+-]*"))
 
 internal val HANDLER_PARAMS =
     mapOf(

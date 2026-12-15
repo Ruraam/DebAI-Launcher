@@ -21,9 +21,9 @@ Part of the widget docs: README.md, one folder up, comes first, and paths here a
 | `component Name(a, b = 1) { ... }` | a reusable node; use it as `Name { a: 1 }` |
 | `asset logo = base64"iVBOR..."` | an embedded image (under 2 MB) for `Image { src: logo }`, or a font for `font: logo` (owl 10, see Fonts in docs/nodes.md), so the widget is one self-contained file |
 | `strings { en { title: "today" } id { title: "hari ini" } }` | the text a person reads, in more than one language: `str.title` is the phone's language's, or en's where it has none. See Text in more languages (owl 16) |
-| `requires { pacman: ["jq", "curl"] }` | packages the widget's commands need; see Dependencies |
+| `requires { apt: ["jq", "curl"] }` | packages the widget's commands need; see Dependencies (owl 33) |
 | `meta { description: "..."; version: "1.0"; license: "MIT"; category: "news" }` | needed to publish to the widget store (see docs/sharing.md) |
-| `meta { owl: 12 }` | the language version the file needs (this launcher has 32; the default is 1). Older launchers say "update the launcher" instead of failing on what they don't know. Using what a later level added without declaring it is an error; docs/versions.md lists what came when |
+| `meta { owl: 12 }` | the language version the file needs (this launcher has 33; the default is 1). Older launchers say "update the launcher" instead of failing on what they don't know. Using what a later level added without declaring it is an error; docs/versions.md lists what came when |
 | `onTap: ...` | runs when the tile (not a button inside it) is tapped |
 | `screen { ... }` | a full-screen view of the widget, opened with `screen()`; see docs/screens.md (owl 5) |
 | `every 10s { ... }`, `at t { ... }`, `when c { ... }`, `on x { ... }` | statements that run without a tap; see Triggers |
@@ -129,25 +129,27 @@ Declare every package your commands need, by package manager:
 
 ```owl
 widget "grok" {
-  requires { pacman: ["jq", "curl"] }
+  meta { owl: 33 }
+  requires { apt: ["jq", "curl"] }
   source info = cmd('jq -c . ~/.cache/usage.json') every 5m json
   Text { text: "${info.use}%" }
 }
 ```
 
 - When a declared package is missing, the tile says `needs jq` with an **install** button
-  instead of running the widget. That runs `pacman -Syu --needed`, the same way the system was
-  set up. If it fails, the tile offers **fix with agent**.
+  instead of running the widget. That runs `apt-get install -y`, the same way the system was
+  set up. If it fails, the tile offers **fix with agent**. `pacman:` is the old name for the
+  same declaration and installs the same Debian packages.
 - Names are package names, not program names (`dig` comes from `bind`). Find the owner of a
-  program with `pacman -F dig` or `pacman -Qo $(command -v dig)`.
+  program with `dpkg -S $(command -v dig)`.
 - Base tools (coreutils, grep, sed, bash) are always there; declaring them is optional.
 - The launcher also reads the programs your fixed commands run. If one isn't installed and
   isn't covered by `requires`, `.errors/<file>.txt` gets a warning.
-- While writing a widget, install what you declare with `pacman -S --needed <packages>`.
+- While writing a widget, install what you declare with `apt-get install -y <packages>`.
 
 ## Without Linux
 
-Linux (this Arch system) is an optional download in the launcher. A widget that runs commands,
+Linux (this Debian system) is an optional download in the launcher. A widget that runs commands,
 declares packages or has a `Terminal` needs it: without Linux its tile offers to install Linux
 instead of running. Widgets with only `http`, `clock` and `android.*` sources work on any phone.
 Tapping `terminal(...)` or `app(...)` without Linux opens the install sheet, so those don't
@@ -160,7 +162,7 @@ until Linux is installed and running, and `linux` says whether it is:
 widget "kernel" {
   meta { owl: 5 }
   source sys = android.system every 1m
-  source pkgs = cmd("pacman -Qq | wc -l") every 10m optional
+  source pkgs = cmd("dpkg -l 2>/dev/null | grep -c '^ii'") every 10m optional
   Column {
     Text { text: "kernel ${sys.kernel}" }
     if linux {
@@ -173,7 +175,7 @@ widget "kernel" {
 ```
 
 `optional` works on `cmd`, `stream` and `file`. Keep such a widget's commands to base tools
-(coreutils, grep, sed, awk, bash, pacman): `requires` makes a widget need Linux again.
+(coreutils, grep, sed, awk, bash, dpkg): `requires` makes a widget need Linux again.
 
 ## Text in more languages
 

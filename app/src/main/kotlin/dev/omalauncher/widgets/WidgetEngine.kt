@@ -1024,7 +1024,7 @@ class WidgetEngine(
             val undeclared = if (need.isEmpty()) p.programs.filter { it in missingBins } else emptyList()
             for (bin in undeclared) {
                 if (warned.add("${spec.file.name}:${spec.stamp}:$bin")) {
-                    writeError(spec.file, "warning: runs `$bin`, which isn't installed; add its package to requires { pacman: [...] }", append = true)
+                    writeError(spec.file, "warning: runs `$bin`, which isn't installed; add its package to requires { apt: [...] }", append = true)
                 }
             }
         }

@@ -876,9 +876,13 @@ class LangTest {
     @Test fun requiresDeclaresPackagesPerManager() {
         val p = Compiler.compile("widget {\n  requires { pacman: [\"jq\", \"curl\"] }\n  requires { pacman: \"jq\" }\n  Text { text: \"x\" }\n}")
         assertEquals(mapOf("pacman" to listOf("jq", "curl")), p.requires)
-        assertTrue(compileError("widget { requires { brew: [\"jq\"] }\n Text { text: \"x\" } }").contains("unknown package manager 'brew' (pacman)"))
+        assertTrue(compileError("widget { requires { brew: [\"jq\"] }\n Text { text: \"x\" } }").contains("unknown package manager 'brew' (pacman, apt)"))
         assertTrue(compileError("widget { requires { pacman: [\"jq; rm -rf /\"] }\n Text { text: \"x\" } }").contains("isn't a valid pacman package name"))
         assertTrue(compileError("widget { requires { pacman: [1] }\n Text { text: \"x\" } }").contains("package names are strings"))
+        val apt = Compiler.compile("widget {\n  meta { owl: 33 }\n  requires { apt: [\"jq\", \"curl\"] }\n  Text { text: \"x\" }\n}")
+        assertEquals(mapOf("apt" to listOf("jq", "curl")), apt.requires)
+        assertTrue(compileError("widget {\n meta { owl: 32 }\n requires { apt: [\"jq\"] }\n Text { text: \"x\" } }").contains("needs owl 33"))
+        assertTrue(compileError("widget { requires { apt: [\"jq; rm -rf /\"] }\n Text { text: \"x\" } }").contains("isn't a valid apt package name"))
     }
 
     @Test fun programsComeFromCommands() {

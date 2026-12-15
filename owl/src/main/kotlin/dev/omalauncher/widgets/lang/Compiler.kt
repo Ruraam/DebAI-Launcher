@@ -13,7 +13,7 @@ class Compiler private constructor(
 
         const val MAX_SCREEN_NODES = 1000
 
-        const val LEVEL = 32
+        const val LEVEL = 33
         private const val MAX_ASSET_BYTES = 2 shl 20
 
         private const val MAX_PAGE = 1000
@@ -849,6 +849,7 @@ class Compiler private constructor(
         val out = LinkedHashMap<String, MutableList<String>>()
         for (f in fields) {
             val valid = MANAGERS[f.name] ?: fail("unknown package manager '${f.name}' (${MANAGERS.keys.joinToString()})", f.pos)
+            if (f.name == "apt") since(REQUIRES_APT, f.pos)
             val names =
                 when (val v = constant(f.value, "requires")) {
                     is Str -> listOf(v.v)

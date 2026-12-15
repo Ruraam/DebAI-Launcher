@@ -7,7 +7,7 @@ import dev.omalauncher.theme.StyleStore
 import dev.omalauncher.widgets.lang.OwlKind
 
 private const val DEPENDENCIES =
-    "Declare every package the file's commands need in requires { pacman: [...] } and install them with pacman -S --needed."
+    "Declare every package the file's commands need in requires { apt: [...] } and install them with apt-get install -y."
 
 private const val CHECK =
     "After saving, run owl-check <file>: it prints the errors and the path of a PNG with live data (a widget's tile and its screen, if it has one; an app's view); look at it to check the layout."
@@ -105,7 +105,7 @@ fun publishWidgetCommand(
         }
     val prompt =
         "Publish my $what $file to the store at https://github.com/${Market.REPO}. " +
-            "Use the GitHub CLI: install github-cli with pacman and run gh auth login if needed. Read the repo's README for the rules, " +
+            "Use the GitHub CLI: install gh with apt-get install -y and run gh auth login if needed. Read the repo's README for the rules, " +
             "then fork it and add $place. Its meta needs a description, a version and a license (ask me which license; " +
             "suggest MIT), and it should declare its packages in requires. If the text people read is in one language only, ask me whether to put it in " +
             "strings { } with an English set and that language's, as docs/declarations.md says under Text in more languages. Leave out anything personal: tokens, paths to my files, my " +
@@ -159,7 +159,7 @@ fun fixDependenciesCommand(
     agentBin,
     spec,
     "installing its requirements (${spec.program?.requires.orEmpty().entries.joinToString { (m, p) -> "$m: ${p.joinToString(" ")}" }}) failed. " +
-        "The last lines from pacman were:\n$log\n",
+        "The last lines from apt-get were:\n$log\n",
 )
 
 fun agentWidget(agent: Agent) =
