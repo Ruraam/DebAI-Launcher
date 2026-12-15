@@ -329,3 +329,58 @@ Diagnostic matériel complet, aucune désactivation du sandbox livrée
   APK debug foss avec proot, téléchargé dans `Download`, SHA-256,
   installé en mise à jour par l'utilisateur (rootfs conservé),
   re-validation visuelle foot/fetch/Paquets sur l'appareil.
+
+## 11. Signature des APK debug : diagnostic et clé persistante
+
+L'APK `debai-launcher-foss-debug-a9d0d485.apk` (CI verte `a9d0d485`)
+refuse de s'installer par-dessus l'app actuelle (« Application non
+installée »). Diagnostic sur le S24+, aucun APK altéré (SHA-256 des
+copies conformes aux logs CI) :
+
+| Origine | Certificat SHA-256 (v2) |
+|---|---|
+| Run CI 49450554457 (1er APK) | `1c8540d2…` |
+| Run CI 49453380630 (APK installé) | `72cfc655…` |
+| Run CI 49466139096 (`a9d0d485`) | `2d591b37…` |
+| Secret `DEBUG_KEYSTORE_B64` (prouvé par apksigner en CI) | `1e6263c7…` |
+
+- `applicationId` (`dev.debailauncher`), `versionCode` (56) et
+  `versionName` (1.20.0) sont identiques des deux côtés : ce n'est ni
+  un downgrade ni un changement d'identité.
+- Chaque run GitHub/hosted génère un `~/.android/debug.keystore`
+  éphémère (VM jetable) : trois runs, trois certificats →
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE` à chaque mise à jour. La clé
+  privée de l'APK installé (`72cfc655…`) est perdue avec son runner ;
+  elle est introuvable et non extractible de l'APK (seul le
+  certificat public y figure). ADB depuis le guest ne voit aucun
+  appareil (`adb devices` vide, pas de mDNS) : pas de code d'erreur
+  logcat récupérable sans débogage sans fil apparié.
+- Correction (`30cdec03`, côté utilisateur en parallèle) : les
+  workflows restaurent le keystore persistant depuis le secret
+  `DEBUG_KEYSTORE_B64` et vérifient le certificat épinglé
+  (`vars.DEBUG_CERT_SHA256`), l'`applicationId` et le `versionCode`
+  après assemblage. La variable pointait initialement sur la mauvaise
+  empreinte (`3a5ebf4c…`) alors que le secret signe en `1e6263c7…`
+  (prouvé par le run 49525111877 en échec) ; corrigée le 15/12.
+- **Ce que la clé persistante ne change pas** : elle diffère toujours
+  de `72cfc655…`. L'installation par-dessus l'app actuelle restera
+  refusée. La transition se fait donc en une fois, sans perdre de
+  données : sauvegarde complète du guest déjà réalisée et vérifiée
+  (`Download/debai-backup-20261215/rootfs.tar.zst`, SHA-256
+  `28ebff83…`, `zstd -t` OK, contient rootfs + binds
+  widgets/thèmes/style + config gh/ssh/mise), désinstallation de
+  l'ancienne app, installation du nouvel APK (signé `1e6263c7…`),
+  setup Linux frais, restauration par
+  `Download/debai-backup-20261215/restore-rootfs.sh` dans le nouveau
+  terminal, redémarrage de l'app. À partir de là, toutes les
+  futures mises à jour (CI ou locales) s'installent sur place.
+- **Build local sur le téléphone** (préparé le 15/12) : JDK 25+17
+  (mise), SDK 37.1/build-tools 37.0.0 dans `/root/android-sdk`,
+  aapt2 x86_64 sous qemu-user-static (multiarch amd64), zipalign
+  arm64 Debian, sherpa-onnx 2.0.3 officiel en `app/libs`, jniLibs
+  précompilées extraites de l'APK de secours (aucun diff C/patches
+  depuis `286b28a2`), build natif désactivé localement (à revert).
+  `:app:processFossDebugResources` passe sur l'appareil.
+  `Download/debai-signing/build-local.sh` assemble et vérifie
+  l'empreinte ; il attend le fichier `debug.keystore` correspondant
+  au secret, à déposer dans `Download/debai-signing/`.
