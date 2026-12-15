@@ -177,23 +177,25 @@ class GuestThemeConfig(
         /**
          * btop's full layout needs 80 columns, more than a terminal on a phone in
          * portrait has at a readable size, and btop then draws nothing: it opens
-         * with less instead. Its first preset, cpu and processes, needs 60; under
-         * that only the process list fits (44), from a copy of the config.
-         * /usr/local/bin precedes /usr/bin.
+         * with less instead. Its first preset needs 60; under that only the process
+         * list fits (44), from a copy of the config. Debian btop 1.3 has no -c.
          */
         val BTOP =
             """
             #!/bin/sh
             # omalauncher: btop with fewer boxes in a narrow terminal (see GuestThemeConfig.kt)
-            [ ${'$'}# -eq 0 ] || exec /usr/bin/btop "${'$'}@"
+            bin=${'$'}{OMALAUNCHER_BTOP_BIN:-/usr/bin/btop}
+            [ ${'$'}# -eq 0 ] || exec "${'$'}bin" "${'$'}@"
             cols=${'$'}(stty size 2>/dev/null | cut -d' ' -f2)
             cols=${'$'}{cols:-80}
-            [ "${'$'}cols" -ge 80 ] && exec /usr/bin/btop
-            [ "${'$'}cols" -ge 60 ] && exec /usr/bin/btop -p 1
+            [ "${'$'}cols" -ge 80 ] && exec "${'$'}bin"
+            [ "${'$'}cols" -ge 60 ] && exec "${'$'}bin" -p 1
             conf=${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}/btop/btop.conf
-            narrow=/tmp/omalauncher-btop-narrow.conf
-            { grep -v -e '^shown_boxes' -e '^presets' "${'$'}conf" 2>/dev/null; echo 'shown_boxes = "proc"'; echo 'presets = "proc:0:default"'; } > "${'$'}narrow"
-            exec /usr/bin/btop -c "${'$'}narrow"
+            narrowdir=/tmp/omalauncher-btop-narrow
+            mkdir -p "${'$'}narrowdir/btop/themes"
+            { grep -v -e '^shown_boxes' -e '^presets' "${'$'}conf" 2>/dev/null; echo 'shown_boxes = "proc"'; echo 'presets = "proc:0:default"'; } > "${'$'}narrowdir/btop/btop.conf"
+            for t in "${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}"/btop/themes/*; do [ -e "${'$'}t" ] && ln -sf "${'$'}t" "${'$'}narrowdir/btop/themes/" 2>/dev/null; done
+            exec env XDG_CONFIG_HOME="${'$'}narrowdir" "${'$'}bin"
             """.trimIndent() + "\n"
 
         /** OpenCode's updates come through mise with the other agents, as on Omarchy. */
