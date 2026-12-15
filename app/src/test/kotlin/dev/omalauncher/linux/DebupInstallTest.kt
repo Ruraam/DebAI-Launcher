@@ -39,6 +39,6 @@ class DebupInstallTest {
         assertTrue("done steps are skipped", "if (step.done()) continue" in setup)
         assertTrue("a step is marked only after it ran", setup.indexOf("step.attempt()") in 0 until setup.indexOf("journal.mark(step.id)"))
         assertTrue("the Debian steps have their own journal", "\"rootfs-steps-debian.json\"" in bootstrap)
-        assertTrue("the debup step keeps its id", "Step(\"deb-debup-1\"" in bootstrap)
+        assertTrue("the debup step has its current id", "Step(\"deb-debup-2\"" in bootstrap)
     }
 }

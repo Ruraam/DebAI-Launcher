@@ -70,9 +70,9 @@ private const val CLIAMP_VERSION = "v2.3.0"
 private const val CLIAMP_URL = "https://github.com/bjarneo/cliamp/releases/download/$CLIAMP_VERSION/cliamp-linux-arm64"
 private const val CLIAMP_SHA256 = "827b4aa879feecab33ea621dc1460c60ffa765c210b5046d679ce5a4073d2b32"
 
-private const val DEBUP_VERSION = "4.2.1"
+private const val DEBUP_VERSION = "4.2.2"
 private const val DEBUP_URL = "https://github.com/Ruraam/debup/releases/download/v$DEBUP_VERSION/debup_${DEBUP_VERSION}_all.deb"
-private const val DEBUP_SHA256 = "da991341476eb7cea9cb40db50a49f6389e24dcab462d5a47b221d716c22378a"
+private const val DEBUP_SHA256 = "4b2d4824a3b674fe96b4f7f7d43e93795d15244c3d3d6ab000fb38f2eb8c4c13"
 private const val DEBUP_DEB = "debup_${DEBUP_VERSION}_all.deb"
 
 private const val DEBIAN_SOURCES =
@@ -176,7 +176,7 @@ class Bootstrap(
             Step("deb-packages-1", Stage.Packages, R.string.linux_step_packages, network = true) {
                 guest(aptInstall(PACKAGES, refresh = true))
             },
-            Step("deb-debup-1", Stage.Packages, R.string.linux_step_packages, network = true) { installDebup() },
+            Step("deb-debup-2", Stage.Packages, R.string.linux_step_packages, network = true) { installDebup() },
             Step("opencode-npm-options-1", Stage.Configure, R.string.linux_step_configure, network = false) { dropOpenCodeNpmOptions() },
             Step("keymap-1", Stage.Packages, R.string.linux_step_keymap, network = false, isDone = { proot.keymap.exists() }) { compileKeymap() },
             Step("cliamp-$CLIAMP_VERSION", Stage.Packages, R.string.linux_step_cliamp, network = true) { installCliamp() },
