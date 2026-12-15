@@ -27,12 +27,15 @@ class GuestThemeConfig(
         // the link, that theme would be lost.
         LauncherData.deleteTree(themeDir)
         themeDir.mkdirs()
-        theme.guestFiles().forEach { (name, file) -> file.copyTo(File(themeDir, name)) }
+        theme.guestFiles().forEach { (name, file) ->
+            val out = File(themeDir, name)
+            if (name == "foot.ini") out.writeText(footIniDebian(file.readText())) else file.copyTo(out)
+        }
         File(currentDir, "theme.name").writeText(theme.name + "\n")
         templatesDir.listFiles { f -> f.extension == "tpl" }.orEmpty().forEach { tpl ->
             val out = File(themeDir, tpl.nameWithoutExtension)
             val colors = if (tpl.name == "foot.ini.tpl") footColors(theme.colors) else theme.colors
-            if (!out.exists()) out.writeText(Templates.render(tpl.readText(), colors))
+            if (!out.exists()) out.writeText(if (tpl.name == "foot.ini.tpl") footIniDebian(Templates.render(tpl.readText(), colors)) else Templates.render(tpl.readText(), colors))
         }
         symlink("${Proot.GUEST_HOME}/.local/state/omarchy/current/theme/btop.theme", File(home, ".config/btop/themes/current.theme"))
         // Like omarchy-theme-set-claude and -pi; both agents reload the file, so running sessions recolor too.
@@ -231,8 +234,43 @@ private val CPU_COMMAND = Regex(""""type": "command",(\s*"key": "[^"]*",\s*"keyC
 /** /var/log's birth time, which proot reports as 0: OS Age said 20785 days. */
 private const val INSTALLED_BIRTH = "\$(stat -c %W /var/log)"
 
-/** The time of pacman's first log line instead, which setup writes: `[2026-11-28T13:00:47+0100] [PACMAN] ...`. */
-private const val INSTALLED_PACMAN = "\$(date -d \\\"\$(head -n1 /var/log/pacman.log | cut -c2-25)\\\" +%s)"
+/** The time of dpkg's first log line instead, which setup writes: `2026-11-28 13:00:47 startup archives unpack`. */
+private const val INSTALLED_DPKG = "\$(date -d \\\"\$(head -n1 /var/log/dpkg.log | cut -c1-19)\\\" +%s)"
+
+private val ABOUT_LOGO_SOURCE = Regex("""(?m)^[ \t]*"source": "~/.config/omarchy/branding/about\.txt",\n""")
+
+private val COLOR_CURSOR = Regex("""cursor\s*=\s*(\S+)(?:\s+(\S+))?""")
+
+internal fun footIniDebian(text: String): String {
+    val out = ArrayList<String>()
+    var section = ""
+    var cursor: Pair<String, String>? = null
+    for (line in text.lines()) {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("[")) {
+            section = trimmed
+            out += if (trimmed == "[colors-dark]" || trimmed == "[colors-light]") "[colors]" else line
+            continue
+        }
+        if (section == "[colors-dark]" || section == "[colors-light]" || section == "[colors]") {
+            if (trimmed.startsWith("blur=")) continue
+            val m = COLOR_CURSOR.matchEntire(trimmed)
+            if (m != null) {
+                val bg = m.groupValues[1]
+                val fg = m.groupValues.getOrNull(2).orEmpty()
+                if (fg.isNotEmpty()) cursor = bg to fg
+                continue
+            }
+        }
+        out += line
+    }
+    cursor?.let { (bg, fg) ->
+        out += ""
+        out += "[cursor]"
+        out += "color=$fg $bg"
+    }
+    return out.joinToString("\n") + "\n"
+}
 
 /**
  * Omarchy's fastfetch config for the guest. In portrait the side-by-side logo
@@ -241,11 +279,12 @@ private const val INSTALLED_PACMAN = "\$(date -d \\\"\$(head -n1 /var/log/pacman
  */
 internal fun guestFastfetch(config: String): String =
     config
-        .replaceFirst("\"type\": \"file\",", "\"type\": \"file\",\n    \"position\": \"top\",")
+        .replaceFirst("\"type\": \"file\",", "\"type\": \"builtin\",\n    \"position\": \"top\",\n    \"source\": \"debian\",")
+        .replace(ABOUT_LOGO_SOURCE, "")
         .replace(OS_AGE_I18N, "echo \\\"\$days days\\\"")
         .replace(UPTIME_COMMAND, "\"type\": \"uptime\",$1")
         .replace(OS_COMMAND, "\"type\": \"os\",$1")
         .replace(OMARCHY_LINES, "")
         .replace(CPU_COMMAND, "\"type\": \"cpu\",$1")
         .replace("\$(omarchy-theme-current)", "\$(cat ~/.local/state/omarchy/current/theme.name)")
-        .replace(INSTALLED_BIRTH, INSTALLED_PACMAN)
+        .replace(INSTALLED_BIRTH, INSTALLED_DPKG)

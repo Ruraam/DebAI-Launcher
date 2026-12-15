@@ -227,7 +227,7 @@ class TerminalTiles(
         val font = term.fontSize?.let { " -o " + shellQuote("main.font=${runtime.terminalFont.family}:size=${TerminalFont.format(it)}") }.orEmpty()
         val command = term.command?.let { " -e bash -c " + shellQuote(it) }.orEmpty()
         // foot's alpha applies to its default background, not to cells an app colors.
-        runtime.launch("foot --app-id=${term.appId} -o colors-dark.alpha=0$font$command", onExit)
+        runtime.launch("foot --app-id=${term.appId} -o colors.alpha=0$font$command", onExit)
     }
 
     internal fun close(window: XdgToplevel) = wm.close(window)

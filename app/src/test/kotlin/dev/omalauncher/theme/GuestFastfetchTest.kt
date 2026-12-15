@@ -37,7 +37,8 @@ class GuestFastfetchTest {
         assertFalse(out, "/proc/uptime" in out)
         assertTrue(out, "/ 86400 )); echo \\\"${'$'}days days\\\"\"" in out)
         assertTrue(out, "\"type\": \"uptime\",\n      \"key\": \"󱫐 Uptime\",\n      \"keyColor\": \"magenta\"\n    }" in out)
-        assertTrue(out, "\"type\": \"file\",\n    \"position\": \"top\"," in out)
+        assertTrue(out, "\"type\": \"builtin\",\n    \"position\": \"top\",\n    \"source\": \"debian\"," in out)
+        assertFalse(out, "about.txt" in out)
     }
 
     // The lines of Omarchy 4.5's config that run Omarchy's own commands, and the ones around them.
@@ -137,10 +138,10 @@ class GuestFastfetchTest {
         org.json.JSONObject(out)
     }
 
-    @Test fun countsTheDaysSincePacmansFirstLogLine() {
+    @Test fun countsTheDaysSinceDpkgsFirstLogLine() {
         val out = guestFastfetch(software)
         assertFalse(out, "%W" in out)
-        assertTrue(out, "- $(date -d \\\"$(head -n1 /var/log/pacman.log | cut -c2-25)\\\" +%s)) / 86400 ))" in out)
+        assertTrue(out, "- $(date -d \\\"$(head -n1 /var/log/dpkg.log | cut -c1-19)\\\" +%s)) / 86400 ))" in out)
     }
 
     @Test fun leavesTheOlderConfigAsItWas() {
