@@ -130,7 +130,7 @@
     <string name="style_keyboard_button">przycisk klawiatury</string>
     <string name="style_keyboard_button_hint">⌨ w rogu terminali i aplikacji Linux · bez niego dotknij wiersza z kursorem, aby otworzyć klawiaturę</string>
     <string name="style_terminal_opens_in">otwieraj w</string>
-    <string name="style_terminal_built_in_hint">omaterminal: własny terminal Omalaunchera, z klawiaturą telefonu jak w każdej aplikacji · dla terminali otwieranych od teraz</string>
+    <string name="style_terminal_built_in_hint">omaterminal: własny terminal DebAI-Launchera, z klawiaturą telefonu jak w każdej aplikacji · dla terminali otwieranych od teraz</string>
     <!-- %1$s is the terminal's font size in points, like "10.5"; %2$d how many characters fit across the phone in portrait. -->
     <plurals name="style_terminal_size">
         <item quantity="one">%1$s pt · %2$d kolumna w pionie</item>
@@ -183,7 +183,7 @@
     <string name="gestures_lock_settings">ustawienia</string>
     <string name="gestures_lock_on">blokada ekranu jest włączona</string>
     <string name="gestures_lock_off">blokada ekranu jest wyłączona</string>
-    <string name="gestures_lock_why">android pozwala launcherowi blokować ekran tylko przez usługę ułatwień dostępu. usługa omalaunchera nie odbiera żadnych zdarzeń i nic nie czyta z ekranu: tylko blokuje. włącz ją na liście, która się otworzy</string>
+    <string name="gestures_lock_why">android pozwala launcherowi blokować ekran tylko przez usługę ułatwień dostępu. usługa DebAI-Launchera nie odbiera żadnych zdarzeń i nic nie czyta z ekranu: tylko blokuje. włącz ją na liście, która się otworzy</string>
     <string name="gestures_lock_restricted">jeśli android mówi, że to ustawienie z ograniczeniami: informacje o aplikacji › ⋮ › zezwól na ustawienia z ograniczeniami, a potem ją włącz</string>
     <string name="gestures_hint">panele to pliki owl, w tym szuflada: edytuj je jak widżety albo utwórz nowy z agentem z menu ekranu głównego. gdy przesunięcie w górę nic nie robi, dotknięcie paska i tak otwiera szufladę</string>
     <!-- Home's error banner, for a panel that doesn't compile. -->

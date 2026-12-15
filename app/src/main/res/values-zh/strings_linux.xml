@@ -34,6 +34,13 @@
     <string name="linux_error_cant_run">Linux 无法在这里运行命令（退出码 %1$d）</string>
     <string name="linux_error_kernel">这台手机的内核不允许 Linux 程序启动其他程序，所以安装无法继续。使用 4.14 内核的第三方 ROM 需要维护者加入内核提交 05b289263772；参见 github issue #105</string>
     <string name="linux_error_command">`%1$s` 失败（退出码 %2$d）</string>
+    <string name="linux_updates_title">Linux 更新</string>
+    <string name="linux_updates_check">检查</string>
+    <string name="linux_updates_none">已全部最新</string>
+    <string name="linux_updates_all">全部更新</string>
+    <string name="linux_updates_blocked">某个必要软件包会被删除，因此未作更改</string>
+    <string name="linux_updates_apt">APT</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d 个更新可用</item><item quantity="other">%1$d 个更新可用</item></plurals>
     <string name="linux_error_cant_replace">无法替换 %1$s</string>
 
     <string name="linux_job_installing">正在安装</string>
@@ -165,7 +172,7 @@
     <string name="packages_install">安装</string>
 
     <string name="licenses_title">开源许可</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\n它包含以下开源软件。</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\n它包含以下开源软件。</string>
     <string name="licenses_website">网站</string>
     <string name="licenses_source">源代码</string>
     <string name="licenses_use_proot">运行可选的 Linux 系统</string>

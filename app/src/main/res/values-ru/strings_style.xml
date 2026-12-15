@@ -109,7 +109,7 @@
     <string name="style_keyboard_button">кнопка клавиатуры</string>
     <string name="style_keyboard_button_hint">⌨ в углу терминалов и приложений Linux · без неё клавиатуру открывает касание строки с курсором</string>
     <string name="style_terminal_opens_in">открывать в</string>
-    <string name="style_terminal_built_in_hint">omaterminal: собственный терминал Omalauncher, с клавиатурой телефона, как в любом приложении · для терминалов, открытых после этого</string>
+    <string name="style_terminal_built_in_hint">omaterminal: собственный терминал DebAI-Launcher, с клавиатурой телефона, как в любом приложении · для терминалов, открытых после этого</string>
     <plurals name="style_terminal_size">
         <item quantity="one">%1$s пт · %2$d столбец в книжной ориентации</item>
         <item quantity="few">%1$s пт · %2$d столбца в книжной ориентации</item>
@@ -151,7 +151,7 @@
     <string name="gestures_lock_settings">настройки</string>
     <string name="gestures_lock_on">блокировка экрана включена</string>
     <string name="gestures_lock_off">блокировка экрана выключена</string>
-    <string name="gestures_lock_why">android разрешает лаунчеру блокировать экран только через службу специальных возможностей. служба omalauncher не получает событий и ничего не читает с экрана: она только блокирует. включите её в открывшемся списке</string>
+    <string name="gestures_lock_why">android разрешает лаунчеру блокировать экран только через службу специальных возможностей. служба DebAI-Launcher не получает событий и ничего не читает с экрана: она только блокирует. включите её в открывшемся списке</string>
     <string name="gestures_lock_restricted">если android пишет, что это ограниченная настройка: о приложении › ⋮ › разрешить ограниченные настройки, затем включите</string>
     <string name="gestures_hint">панели — это owl-файлы, и список приложений тоже: меняйте их как виджеты или создайте новую через агента в меню главного экрана. если на свайп вверх ничего не назначено, нажатие на строку ввода всё равно открывает список приложений</string>
     <string name="gestures_stock_drawer">стандартный список приложений</string>

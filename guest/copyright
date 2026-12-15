@@ -1,0 +1,14 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: debai-guest
+Source: https://github.com/Ruraam/DebAI-Launcher/tree/main/guest
+
+Files: *
+Copyright: DebAI-Launcher contributors
+License: MIT
+
+Files: debian-swirl.svg
+Copyright: 1999 Software in the Public Interest, Inc. (swirl by Raul Silva)
+License: LGPL-3.0-or-later or CC-BY-SA-3.0
+Comment: Official Debian open-use logo without the label, from
+ https://www.debian.org/logos/openlogo-nd.svg; see
+ app/src/main/assets/licenses/debian-openlogo-nd.svg in the source repo.

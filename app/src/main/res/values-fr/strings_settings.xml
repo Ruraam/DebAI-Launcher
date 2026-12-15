@@ -29,7 +29,7 @@
     <string name="settings_packages">paquets</string>
     <string name="settings_packages_subtitle">installer des applis et outils Linux avec APT et Debup</string>
     <string name="settings_home_app">appli d’accueil par défaut</string>
-    <string name="settings_home_app_subtitle">fais d’Omalauncher ton écran d’accueil</string>
+    <string name="settings_home_app_subtitle">fais d’DebAI-Launcher ton écran d’accueil</string>
     <string name="settings_local_network">réseau local</string>
     <string name="settings_local_network_subtitle">permet aux widgets et à linux d’accéder à ton imprimante, home assistant, …</string>
     <string name="settings_permissions">autorisations</string>
@@ -58,7 +58,7 @@
     <string name="permissions_sms_uses">tes SMS, et envoyer ceux que tu écris · apps et widgets de messages</string>
     <string name="permissions_screen_lock">verrouillage de l\'écran</string>
     <string name="permissions_screen_lock_uses">un service d\'accessibilité qui ne fait que verrouiller l\'écran · double appui sur l\'accueil et widgets</string>
-    <string name="screen_lock_description">Permet à Omalauncher de verrouiller l\'écran quand tu appuies deux fois sur l\'accueil ou qu\'un widget le demande. Il ne reçoit aucun événement et ne lit rien à l\'écran.</string>
+    <string name="screen_lock_description">Permet à DebAI-Launcher de verrouiller l\'écran quand tu appuies deux fois sur l\'accueil ou qu\'un widget le demande. Il ne reçoit aucun événement et ne lit rien à l\'écran.</string>
     <string name="permissions_restricted_settings">touche ⋮ › autoriser les paramètres restreints, puis réessaie</string>
     <string name="permissions_contacts">contacts</string>
     <string name="permissions_contacts_uses">noms et numéros, en lecture seule · apps téléphone</string>
@@ -76,7 +76,7 @@
     <string name="settings_android">paramètres android</string>
     <string name="settings_android_subtitle">les paramètres système du téléphone</string>
     <string name="settings_licenses">licences</string>
-    <string name="settings_licenses_subtitle">logiciels open source dans Omalauncher</string>
+    <string name="settings_licenses_subtitle">logiciels open source dans DebAI-Launcher</string>
     <string name="settings_hall_of_fame">panthéon</string>
     <string name="hall_of_fame_empty">aucune publication pour l’instant</string>
     <string name="hall_of_fame_offline">impossible de charger les publications depuis X</string>
@@ -88,9 +88,9 @@
     <string name="settings_system_updates">mises à jour système</string>
     <string name="settings_widget_updates">widgets</string>
     <string name="settings_launcher_updates">launcher</string>
-    <string name="settings_launcher_update_available">un nouvel Omalauncher est sur Google Play</string>
-    <string name="settings_launcher_update_failed">Google Play n’a pas pu mettre à jour Omalauncher</string>
-    <string name="settings_launcher_update_github">Omalauncher %1$s → %2$s sur GitHub</string>
+    <string name="settings_launcher_update_available">un nouvel DebAI-Launcher est sur Google Play</string>
+    <string name="settings_launcher_update_failed">Google Play n’a pas pu mettre à jour DebAI-Launcher</string>
+    <string name="settings_launcher_update_github">DebAI-Launcher %1$s → %2$s sur GitHub</string>
     <string name="settings_update_all">tout mettre à jour</string>
     <string name="settings_check">vérifier</string>
     <string name="settings_update">mettre à jour</string>

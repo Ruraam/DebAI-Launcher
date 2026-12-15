@@ -26,7 +26,7 @@
     <string name="settings_packages">แพ็กเกจ</string>
     <string name="settings_packages_subtitle">ติดตั้งแอปและเครื่องมือ Linux ด้วย pacman และ AUR</string>
     <string name="settings_home_app">แอปหน้าแรกเริ่มต้น</string>
-    <string name="settings_home_app_subtitle">ตั้ง Omalauncher เป็นหน้าจอหลักของคุณ</string>
+    <string name="settings_home_app_subtitle">ตั้ง DebAI-Launcher เป็นหน้าจอหลักของคุณ</string>
     <string name="settings_local_network">เครือข่ายภายใน</string>
     <string name="settings_local_network_subtitle">ให้วิดเจ็ตและ linux เข้าถึงเครื่องพิมพ์ home assistant และอื่นๆ</string>
     <string name="settings_permissions">สิทธิ์</string>
@@ -54,7 +54,7 @@
     <string name="permissions_sms_uses">ข้อความของคุณ และการส่งข้อความที่คุณเขียน · แอปและวิดเจ็ตรับส่งข้อความ</string>
     <string name="permissions_screen_lock">ล็อกหน้าจอ</string>
     <string name="permissions_screen_lock_uses">บริการการช่วยเหลือพิเศษที่ทำแค่ล็อกหน้าจอ · แตะสองครั้งบนหน้าจอหลักและวิดเจ็ต</string>
-    <string name="screen_lock_description">ให้ Omalauncher ล็อกหน้าจอเมื่อคุณแตะหน้าจอหลักสองครั้งหรือเมื่อวิดเจ็ตขอ บริการนี้ไม่เห็นเหตุการณ์ใดๆ และไม่อ่านสิ่งที่อยู่บนหน้าจอ</string>
+    <string name="screen_lock_description">ให้ DebAI-Launcher ล็อกหน้าจอเมื่อคุณแตะหน้าจอหลักสองครั้งหรือเมื่อวิดเจ็ตขอ บริการนี้ไม่เห็นเหตุการณ์ใดๆ และไม่อ่านสิ่งที่อยู่บนหน้าจอ</string>
     <string name="permissions_restricted_settings">แตะ ⋮ › อนุญาตการตั้งค่าที่จำกัด แล้วลองอีกครั้ง</string>
     <string name="permissions_contacts">รายชื่อติดต่อ</string>
     <string name="permissions_contacts_uses">ชื่อและหมายเลข อ่านอย่างเดียว · แอปโทรศัพท์</string>
@@ -71,7 +71,7 @@
     <string name="settings_android">การตั้งค่า android</string>
     <string name="settings_android_subtitle">การตั้งค่าระบบของโทรศัพท์</string>
     <string name="settings_licenses">ใบอนุญาต</string>
-    <string name="settings_licenses_subtitle">ซอฟต์แวร์โอเพนซอร์สใน Omalauncher</string>
+    <string name="settings_licenses_subtitle">ซอฟต์แวร์โอเพนซอร์สใน DebAI-Launcher</string>
     <string name="settings_hall_of_fame">หอเกียรติยศ</string>
     <string name="hall_of_fame_empty">ยังไม่มีโพสต์</string>
     <string name="hall_of_fame_offline">โหลดโพสต์จาก X ไม่ได้</string>
@@ -82,9 +82,9 @@
     <string name="settings_system_updates">การอัปเดตระบบ</string>
     <string name="settings_widget_updates">วิดเจ็ต</string>
     <string name="settings_launcher_updates">ลอนเชอร์</string>
-    <string name="settings_launcher_update_available">มี Omalauncher เวอร์ชันใหม่ใน Google Play</string>
-    <string name="settings_launcher_update_failed">Google Play อัปเดต Omalauncher ไม่ได้</string>
-    <string name="settings_launcher_update_github">Omalauncher %1$s → %2$s บน GitHub</string>
+    <string name="settings_launcher_update_available">มี DebAI-Launcher เวอร์ชันใหม่ใน Google Play</string>
+    <string name="settings_launcher_update_failed">Google Play อัปเดต DebAI-Launcher ไม่ได้</string>
+    <string name="settings_launcher_update_github">DebAI-Launcher %1$s → %2$s บน GitHub</string>
     <string name="settings_update_all">อัปเดตทั้งหมด</string>
     <string name="settings_check">ตรวจสอบ</string>
     <string name="settings_update">อัปเดต</string>

@@ -103,7 +103,7 @@
     <string name="style_keyboard_button">ปุ่มแป้นพิมพ์</string>
     <string name="style_keyboard_button_hint">ปุ่ม ⌨ ที่มุมของเทอร์มินัลและแอป Linux · หากไม่มี ให้แตะบรรทัดของเคอร์เซอร์เพื่อเปิดแป้นพิมพ์</string>
     <string name="style_terminal_opens_in">เปิดใน</string>
-    <string name="style_terminal_built_in_hint">omaterminal: เทอร์มินัลของ Omalauncher เอง ใช้แป้นพิมพ์ของโทรศัพท์ได้เหมือนแอปอื่นๆ · มีผลกับเทอร์มินัลที่เปิดตั้งแต่นี้ไป</string>
+    <string name="style_terminal_built_in_hint">omaterminal: เทอร์มินัลของ DebAI-Launcher เอง ใช้แป้นพิมพ์ของโทรศัพท์ได้เหมือนแอปอื่นๆ · มีผลกับเทอร์มินัลที่เปิดตั้งแต่นี้ไป</string>
     <plurals name="style_terminal_size">
         <item quantity="other">%1$s pt · %2$d คอลัมน์ในแนวตั้ง</item>
     </plurals>
@@ -137,7 +137,7 @@
     <string name="gestures_lock_settings">การตั้งค่า</string>
     <string name="gestures_lock_on">เปิดการล็อกหน้าจออยู่</string>
     <string name="gestures_lock_off">ปิดการล็อกหน้าจออยู่</string>
-    <string name="gestures_lock_why">android ให้ลอนเชอร์ล็อกหน้าจอได้ผ่านบริการการช่วยเหลือพิเศษเท่านั้น บริการของ omalauncher ไม่เห็นเหตุการณ์ใดๆ และไม่อ่านสิ่งที่อยู่บนหน้าจอ ทำแค่ล็อกหน้าจอ เปิดใช้ในรายการที่เปิดขึ้นมา</string>
+    <string name="gestures_lock_why">android ให้ลอนเชอร์ล็อกหน้าจอได้ผ่านบริการการช่วยเหลือพิเศษเท่านั้น บริการของ DebAI-Launcher ไม่เห็นเหตุการณ์ใดๆ และไม่อ่านสิ่งที่อยู่บนหน้าจอ ทำแค่ล็อกหน้าจอ เปิดใช้ในรายการที่เปิดขึ้นมา</string>
     <string name="gestures_lock_restricted">หาก android แจ้งว่าเป็นการตั้งค่าที่จำกัด: ข้อมูลแอป › ⋮ › อนุญาตการตั้งค่าที่จำกัด แล้วเปิดใช้</string>
     <string name="gestures_hint">แผงคือไฟล์ owl รวมถึงลิ้นชักแอปด้วย: แก้ไขได้เหมือนวิดเจ็ต หรือสร้างใหม่ด้วยเอเจนต์จากเมนูของหน้าจอหลัก แม้ไม่ได้ตั้งอะไรไว้ที่การปัดขึ้น การแตะแถบก็ยังเปิดลิ้นชักได้</string>
     <string name="gestures_stock_drawer">ลิ้นชักแบบเดิม</string>

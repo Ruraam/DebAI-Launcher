@@ -4,6 +4,17 @@ The most important changes in each release. The Play Store notes for a release
 are in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Dates are when the build was uploaded to Play.
 
+## 1.21.1 (versionCode 59) – 2026-12-15
+
+- Linux updates in Settings › Packages: one check covers Debian (trixie) updates and every
+  Debup-tracked GitHub package, with the simulated-removal guard refusing anything that would
+  take an Essential or Protected package with it. APK updates stay separate.
+- The app is named DebAI-Launcher everywhere it shows its name, with a new adaptive icon and
+  splash in the Android Time colors; the official Debian swirl stays in Fetch, identifying the
+  distribution, not the app.
+- The guest glue (phone bridges, widget tools, btop wrapper, TimeMachine) also builds as the
+  versioned `debai-guest` package (guest/), built by CI on changes.
+
 ## 1.21.0 (versionCode 58) – 2026-12-15
 
 - Selective sync with upstream 1.21.0 for DebAI: animated wallpapers (opt-in; Android Time's image stays

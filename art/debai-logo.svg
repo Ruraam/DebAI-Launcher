@@ -1,0 +1,12 @@
+<!-- DebAI-Launcher mark: a D whose counter holds a terminal chevron.
+     Master of res/drawable/ic_launcher_*.xml and debai_logo_splash.xml. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="108" y2="108">
+      <stop offset="0" stop-color="#2a1f20"/><stop offset="1" stop-color="#1e1516"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#bg)"/>
+  <path fill="#8fc4d6" fill-rule="evenodd" d="M28,26H44C64,26 80,38 80,54C80,70 64,82 44,82H28zM40,38H44C56,38 68,45 68,54C68,63 56,70 44,70H40z"/>
+  <path d="M46,46L56,54L46,62" fill="none" stroke="#f0e2d4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -575,7 +575,7 @@ class Speech(
         /** Google's recognizers take at most 5 minutes, and ignore more, segments and all. */
         private const val SESSION_MS = 5 * 60 * 1000
 
-        private val BIASING = arrayListOf("omalauncher", "Omarchy", "owl")
+        private val BIASING = arrayListOf("omalauncher", "DebAI", "Omarchy", "owl")
 
         /** Google's own extra, in both its recognizers, for no start and end beeps. */
         private const val MUTE_BEEPS = "com.google.recognition.extra.MUTE_AUDIO_BEEPS"

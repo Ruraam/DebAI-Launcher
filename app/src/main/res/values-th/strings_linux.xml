@@ -31,6 +31,13 @@
     <string name="linux_error_cant_run">Linux เรียกใช้คำสั่งบนเครื่องนี้ไม่ได้ (exit %1$d)</string>
     <string name="linux_error_kernel">เคอร์เนลของโทรศัพท์เครื่องนี้ไม่ให้โปรแกรม Linux เริ่มโปรแกรมอื่น จึงตั้งค่าต่อไม่ได้ รอมดัดแปลงที่ใช้เคอร์เนล 4.14 ต้องให้ผู้ดูแลรอมใส่ kernel commit 05b289263772 ดู github issue #105</string>
     <string name="linux_error_command">`%1$s` ไม่สำเร็จ (exit %2$d)</string>
+    <string name="linux_updates_title">การอัปเดต linux</string>
+    <string name="linux_updates_check">ตรวจสอบ</string>
+    <string name="linux_updates_none">ทุกอย่างเป็นเวอร์ชันล่าสุด</string>
+    <string name="linux_updates_all">อัปเดตทั้งหมด</string>
+    <string name="linux_updates_blocked">แพ็กเกจจำเป็นจะถูกนำออก จึงไม่มีการเปลี่ยนแปลงใดๆ</string>
+    <string name="linux_updates_apt">APT</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d รายการอัปเดตพร้อมใช้งาน</item><item quantity="other">%1$d รายการอัปเดตพร้อมใช้งาน</item></plurals>
     <string name="linux_error_rootfs_mismatch">การดาวน์โหลด Debian ไม่ตรงกับเช็คซัมที่คาดไว้ ไม่ได้ติดตั้งอะไรเลย ลองอีกครั้ง</string>
     <string name="linux_error_cant_replace">ไม่สามารถแทนที่ %1$s</string>
     <string name="linux_job_installing">กำลังติดตั้ง</string>
@@ -151,7 +158,7 @@
     <string name="packages_remove">นำออก</string>
     <string name="packages_install">ติดตั้ง</string>
     <string name="licenses_title">ใบอนุญาต</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nมีซอฟต์แวร์โอเพนซอร์สด้านล่างนี้รวมอยู่ด้วย</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nมีซอฟต์แวร์โอเพนซอร์สด้านล่างนี้รวมอยู่ด้วย</string>
     <string name="licenses_website">เว็บไซต์</string>
     <string name="licenses_source">ซอร์สโค้ด</string>
     <string name="licenses_use_proot">เรียกใช้ระบบ Linux ซึ่งเป็นส่วนเสริม</string>

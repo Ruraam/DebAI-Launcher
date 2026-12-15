@@ -27,7 +27,7 @@
     <string name="settings_packages">csomagok</string>
     <string name="settings_packages_subtitle">linuxos alkalmazások és eszközök telepítése a pacmannel és az AUR-ból</string>
     <string name="settings_home_app">alapértelmezett kezdőalkalmazás</string>
-    <string name="settings_home_app_subtitle">legyen az Omalauncher a kezdőképernyő</string>
+    <string name="settings_home_app_subtitle">legyen az DebAI-Launcher a kezdőképernyő</string>
     <string name="settings_local_network">helyi hálózat</string>
     <string name="settings_local_network_subtitle">a widgetek és a linux elérhetik a nyomtatót, a home assistantot, …</string>
     <string name="settings_permissions">engedélyek</string>
@@ -55,7 +55,7 @@
     <string name="permissions_sms_uses">az sms-ei, és az Ön által írtak elküldése · üzenetküldő alkalmazások és widgetek</string>
     <string name="permissions_screen_lock">képernyő lezárása</string>
     <string name="permissions_screen_lock_uses">kisegítő szolgáltatás, amely csak lezárja a képernyőt · dupla koppintás a kezdőképernyőn és a widgetekben</string>
-    <string name="screen_lock_description">Lehetővé teszi, hogy az Omalauncher lezárja a képernyőt, ha Ön duplán koppint a kezdőképernyőre, vagy ha egy widget kéri. Nem lát eseményeket, és semmit sem olvas a képernyőről.</string>
+    <string name="screen_lock_description">Lehetővé teszi, hogy az DebAI-Launcher lezárja a képernyőt, ha Ön duplán koppint a kezdőképernyőre, vagy ha egy widget kéri. Nem lát eseményeket, és semmit sem olvas a képernyőről.</string>
     <string name="permissions_restricted_settings">koppintson ide: ⋮ › korlátozott beállítások engedélyezése, majd próbálja újra</string>
     <string name="permissions_contacts">névjegyek</string>
     <string name="permissions_contacts_uses">nevek és telefonszámok, csak olvasásra · telefonalkalmazások</string>
@@ -72,7 +72,7 @@
     <string name="settings_android">android-beállítások</string>
     <string name="settings_android_subtitle">a telefon rendszerbeállításai</string>
     <string name="settings_licenses">licencek</string>
-    <string name="settings_licenses_subtitle">nyílt forráskódú szoftverek az Omalauncherben</string>
+    <string name="settings_licenses_subtitle">nyílt forráskódú szoftverek az DebAI-Launcherben</string>
     <string name="settings_hall_of_fame">dicsőségfal</string>
     <string name="hall_of_fame_empty">még nincsenek bejegyzések</string>
     <string name="hall_of_fame_offline">nem sikerült betölteni a bejegyzéseket az X-ről</string>
@@ -83,9 +83,9 @@
     <string name="settings_system_updates">rendszerfrissítések</string>
     <string name="settings_widget_updates">widgetek</string>
     <string name="settings_launcher_updates">launcher</string>
-    <string name="settings_launcher_update_available">új Omalauncher érhető el a Google Playen</string>
-    <string name="settings_launcher_update_failed">a Google Play nem tudta frissíteni az Omalaunchert</string>
-    <string name="settings_launcher_update_github">Omalauncher %1$s → %2$s a GitHubon</string>
+    <string name="settings_launcher_update_available">új DebAI-Launcher érhető el a Google Playen</string>
+    <string name="settings_launcher_update_failed">a Google Play nem tudta frissíteni az DebAI-Launchert</string>
+    <string name="settings_launcher_update_github">DebAI-Launcher %1$s → %2$s a GitHubon</string>
     <string name="settings_update_all">összes frissítése</string>
     <string name="settings_check">ellenőrzés</string>
     <string name="settings_update">frissítés</string>

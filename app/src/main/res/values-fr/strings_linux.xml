@@ -36,6 +36,13 @@
     <string name="linux_error_cant_run">Linux ne peut pas lancer de commandes ici (exit %1$d)</string>
     <string name="linux_error_kernel">le noyau de ce téléphone empêche les programmes Linux d’en lancer d’autres, l’installation ne peut donc pas continuer. les ROM custom avec un noyau 4.14 ont besoin du commit 05b289263772 de la part de leur mainteneur ; voir l’issue github #105</string>
     <string name="linux_error_command">`%1$s` a échoué (exit %2$d)</string>
+    <string name="linux_updates_title">mises à jour linux</string>
+    <string name="linux_updates_check">vérifier</string>
+    <string name="linux_updates_none">tout est à jour</string>
+    <string name="linux_updates_all">tout mettre à jour</string>
+    <string name="linux_updates_blocked">un paquet essentiel serait supprimé, rien n\'a été modifié</string>
+    <string name="linux_updates_apt">APT</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d mise à jour disponible</item><item quantity="other">%1$d mises à jour disponibles</item></plurals>
     <string name="linux_error_cant_replace">impossible de remplacer %1$s</string>
 
     <string name="linux_job_installing">installation</string>
@@ -170,7 +177,7 @@
     <string name="packages_install">installer</string>
 
     <string name="licenses_title">licences</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nIl inclut les logiciels open source ci-dessous.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nIl inclut les logiciels open source ci-dessous.</string>
     <string name="licenses_website">site web</string>
     <string name="licenses_source">code source</string>
     <string name="licenses_use_proot">fait tourner le système Linux optionnel</string>

@@ -32,6 +32,13 @@
     <string name="linux_error_cant_run">a Linux itt nem tud parancsokat futtatni (kilépési kód: %1$d)</string>
     <string name="linux_error_kernel">ennek a telefonnak a kernele nem engedi, hogy a linuxos programok más programokat indítsanak, ezért a telepítés nem folytatható. a 4.14-es kernelt használó egyedi ROM-oknak a 05b289263772 kernelcommitra van szükségük a karbantartójuktól; lásd a github 105. számú hibajegyét (#105)</string>
     <string name="linux_error_command">`%1$s`: nem sikerült (kilépési kód: %2$d)</string>
+    <string name="linux_updates_title">linux-frissítések</string>
+    <string name="linux_updates_check">ellenőrzés</string>
+    <string name="linux_updates_none">minden naprakész</string>
+    <string name="linux_updates_all">összes frissítése</string>
+    <string name="linux_updates_blocked">egy alapvető csomag eltávolításra kerülne, ezért semmi sem változott</string>
+    <string name="linux_updates_apt">APT</string>
+    <plurals name="linux_updates_count"><item quantity="one">%1$d frissítés érhető el</item><item quantity="other">%1$d frissítés érhető el</item></plurals>
     <string name="linux_error_rootfs_mismatch">a Debian-letöltés ellenőrzőösszege nem egyezik a várttal; semmi sem települt, próbálja újra</string>
     <string name="linux_error_cant_replace">%1$s cseréje nem lehetséges</string>
     <string name="linux_job_installing">telepítés</string>
@@ -154,7 +161,7 @@
     <string name="packages_remove">eltávolítás</string>
     <string name="packages_install">telepítés</string>
     <string name="licenses_title">licencek</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nAz alábbi nyílt forráskódú szoftvereket tartalmazza.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nAz alábbi nyílt forráskódú szoftvereket tartalmazza.</string>
     <string name="licenses_website">webhely</string>
     <string name="licenses_source">forráskód</string>
     <string name="licenses_use_proot">az opcionális Linux-rendszert futtatja</string>

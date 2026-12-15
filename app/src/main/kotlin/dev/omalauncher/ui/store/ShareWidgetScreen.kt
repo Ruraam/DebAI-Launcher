@@ -270,7 +270,7 @@ private fun StoreIssue(
 }
 
 /** [Paste]'s host asks clients to name themselves. */
-internal fun userAgent() = "Omalauncher/${BuildConfig.VERSION_NAME} (Android; +https://play.google.com/store/apps/details?id=dev.omalauncher)"
+internal fun userAgent() = "DebAI-Launcher/${BuildConfig.VERSION_NAME} (Android; +https://github.com/Ruraam/DebAI-Launcher)"
 
 private fun qrImage(
     context: Context,

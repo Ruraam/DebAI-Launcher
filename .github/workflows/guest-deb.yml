@@ -1,0 +1,40 @@
+name: guest deb
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "guest/**"
+      - "scripts/build-debai-guest-deb.sh"
+      - "app/src/main/assets/*.sh"
+      - "app/src/main/assets/timemachine"
+      - "app/src/main/assets/debian-swirl.svg"
+      - "app/src/main/kotlin/dev/omalauncher/theme/GuestThemeConfig.kt"
+      - ".github/workflows/guest-deb.yml"
+  pull_request:
+    paths:
+      - "guest/**"
+      - "scripts/build-debai-guest-deb.sh"
+      - "app/src/main/assets/*.sh"
+      - "app/src/main/assets/timemachine"
+      - "app/src/main/assets/debian-swirl.svg"
+      - "app/src/main/kotlin/dev/omalauncher/theme/GuestThemeConfig.kt"
+      - ".github/workflows/guest-deb.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build debai-guest
+        run: bash scripts/build-debai-guest-deb.sh 1.21.0-1 debai-guest.deb
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: debai-guest-deb
+          path: debai-guest.deb
+          if-no-files-found: error

@@ -28,7 +28,7 @@
     <string name="settings_packages">paketler</string>
     <string name="settings_packages_subtitle">Linux uygulamalarını ve araçlarını APT ve Debup ile kur</string>
     <string name="settings_home_app">varsayılan ana ekran uygulaması</string>
-    <string name="settings_home_app_subtitle">Omalauncher’ı ana ekranın yap</string>
+    <string name="settings_home_app_subtitle">DebAI-Launcher’ı ana ekranın yap</string>
     <string name="settings_local_network">yerel ağ</string>
     <string name="settings_local_network_subtitle">widget’lar ve linux yazıcına, home assistant’a, … erişebilsin</string>
     <string name="settings_permissions">izinler</string>
@@ -57,7 +57,7 @@
     <string name="permissions_sms_uses">SMS\'lerin ve yazdıklarını göndermek · mesaj uygulamaları ve widget\'ları</string>
     <string name="permissions_screen_lock">ekran kilidi</string>
     <string name="permissions_screen_lock_uses">yalnızca ekranı kilitleyen bir erişilebilirlik hizmeti · ana ekranda çift dokunma ve widget\'lar</string>
-    <string name="screen_lock_description">Ana ekrana çift dokunduğunda veya bir widget istediğinde Omalauncher\'ın ekranı kilitlemesini sağlar. Hiçbir olay almaz ve ekranda hiçbir şey okumaz.</string>
+    <string name="screen_lock_description">Ana ekrana çift dokunduğunda veya bir widget istediğinde DebAI-Launcher\'ın ekranı kilitlemesini sağlar. Hiçbir olay almaz ve ekranda hiçbir şey okumaz.</string>
     <string name="permissions_restricted_settings">⋮ › kısıtlanmış ayarlara izin ver\'e dokunup tekrar deneyin</string>
     <string name="permissions_contacts">kişiler</string>
     <string name="permissions_contacts_uses">adlar ve numaralar, salt okunur · telefon uygulamaları</string>
@@ -75,7 +75,7 @@
     <string name="settings_android">android ayarları</string>
     <string name="settings_android_subtitle">telefonun sistem ayarları</string>
     <string name="settings_licenses">lisanslar</string>
-    <string name="settings_licenses_subtitle">Omalauncher’daki açık kaynak yazılımlar</string>
+    <string name="settings_licenses_subtitle">DebAI-Launcher’daki açık kaynak yazılımlar</string>
     <string name="settings_hall_of_fame">şöhretler salonu</string>
     <string name="hall_of_fame_empty">henüz gönderi yok</string>
     <string name="hall_of_fame_offline">gönderiler X\'ten yüklenemedi</string>
@@ -87,9 +87,9 @@
     <string name="settings_system_updates">sistem güncellemeleri</string>
     <string name="settings_widget_updates">widget’lar</string>
     <string name="settings_launcher_updates">başlatıcı</string>
-    <string name="settings_launcher_update_available">Google Play’de yeni bir Omalauncher var</string>
-    <string name="settings_launcher_update_failed">Google Play, Omalauncher’ı güncelleyemedi</string>
-    <string name="settings_launcher_update_github">GitHub’da Omalauncher %1$s → %2$s</string>
+    <string name="settings_launcher_update_available">Google Play’de yeni bir DebAI-Launcher var</string>
+    <string name="settings_launcher_update_failed">Google Play, DebAI-Launcher’ı güncelleyemedi</string>
+    <string name="settings_launcher_update_github">GitHub’da DebAI-Launcher %1$s → %2$s</string>
     <string name="settings_update_all">tümünü güncelle</string>
     <string name="settings_check">kontrol et</string>
     <string name="settings_update">güncelle</string>
