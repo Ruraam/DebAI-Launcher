@@ -86,18 +86,23 @@ Build hôte local de la Phase 0 : **BLOCKED** (QEMU trop lente, voir
 3. Workflow `Publish validated rootfs release` (manuel, `run_id` du run
    vert) → release GitHub `rootfs-v1.0.0` avec exactement les octets
    validés. Aucune release stable n'est publiée automatiquement.
+   **Fait** (run 49450362036, après le correctif `GH_REPO` du workflow,
+   commit `8074774b` : sans checkout, `gh` ne connaissait pas le dépôt).
+   L'asset de la release a été re-téléchargé depuis son URL publique sur
+   le S24+ : SHA-256 identique à la valeur épinglée, 237 548 786 octets.
 
-Tant que l'étape 2 n'est pas faite, l'app refuse tout rootfs
-(`sha256Matches` exige 64 hex actuelles) : comportement voulu, fail-closed.
+L'étape 2 étant faite, l'app accepte exactement cet artefact
+(`sha256Matches` exige les 64 hex épinglées) : tout autre tarball est
+refusé, comportement fail-closed inchangé.
 
 ## 5. Tests T-01 → T-10 : état réel
 
 | Test | État | Preuve / reste à faire |
 |---|---|---|
 | T-01 premier boot PRoot Debian sur appareil | **PLANNED** | Aucun appareil ici. Commandes §7 |
-| T-02 download+SHA+extract, tarball altéré refusé | **PARTIAL** | Code en place (`sha256Matches` + NoRetry) ; preuve appareil/CI-proxy à faire. CI vérifie le SHA de l'artefact, pas le chemin Android |
+| T-02 download+SHA+extract, tarball altéré refusé | **PARTIAL** | Code en place (`sha256Matches` + NoRetry). SHA-256 re-vérifié **sur le S24+** après re-téléchargement de l'asset de la release (§4) ; le chemin Android `Bootstrap.kt` reste à prouver sur appareil (T-01) |
 | T-03 extraction hostile | **PARTIAL** | Garde canonique+`..` dans `extract()` ; test unitaire à ajouter (Phase 2+) et tarball hostile à essayer sur appareil |
-| T-04 `apt-get update/install` sous PRoot | **PARTIAL** | Prouvé en chroot CI arm64 natif ; sous PRoot = appareil (sandbox `_apt` désactivé par `99-debai-pr`, à confirmer en vrai) |
+| T-04 `apt-get update/install` sous PRoot | **PARTIAL** | Prouvé en chroot CI arm64 natif ; sous PRoot = appareil (sandbox `_apt` désactivé par `99-debai-pr`, à confirmer en vrai). PRoot imbriqué depuis le guest Omalauncher (proot Debian 5.4.0) échoue au loader (exit 182) : pas un proxy fidèle, seule la preuve DebAI sur appareil comptera |
 | T-05 reprise dpkg après kill | **PLANNED** | Mécanisme : verrous supprimés au `prepare()`, étapes idempotentes ; le kill-mid-install reste à provoquer sur appareil |
 | T-06 `dbp help/stats/search` | **PARTIAL** | CI chroot : install v4.2.1 vérifiée + `dbp help/stats/search terminal` ; PRoot/appareil : restant (critère T-06 d'origine) |
 | T-07 `foot` en fenêtre Wayland | **PLANNED** | Appareil |
@@ -110,10 +115,16 @@ voir §6.
 
 ## 6. APK debug
 
-État : **BLOCKED dans cette session tant que le NDK est absent**
-(`~/Android/Sdk` n'a pas de `ndk/` ; JDK 17 et platforms android-37.1
-sont présents). Commandes pour produire l'APK
-(`app/build/outputs/apk/foss/debug/app-foss-debug.apk` attendu) :
+État : **BLOCKED en local sur le S24+** — le NDK épinglé
+(`30.0.16248370`) n'existe qu'en hôte `linux-x86_64` (le dépôt SDK ne
+liste que `linux`/`macosx`/`windows`, vérifié dans `repository2-3.xml`
+le 2026-12-15) : `clang`/`adb` x86_64 sont inexécutables sous PRoot
+ARM64. Voie retenue : le workflow manuel `Build validation APK`
+(`.github/workflows/build-apk.yml`, ajouté en Phase 1) construit
+l'APK **avec** proot/sherpa/libghostty-vt en CI et l'uploade en
+artefact, à installer sur l'appareil (`dev.debailauncher`, côte à
+côte avec l'Omalauncher d'origine). Sur un PC x86_64, les commandes
+classiques restent celles ci-dessous.
 
 ```sh
 # installer le NDK épinglé (30.0.16248370) via cmdline-tools/sdkmanager, puis :
