@@ -41,9 +41,10 @@ jobs:
         id: build
         env:
           ROOTFS_VERSION: ${{ inputs.version || '1.0.0' }}
-          MMDEBSTRAP_MODE: sudo
+          MMDEBSTRAP_MODE: root
         run: |
-          ./scripts/build-debian-rootfs.sh
+          sudo env ROOTFS_VERSION="$ROOTFS_VERSION" MMDEBSTRAP_MODE="$MMDEBSTRAP_MODE" ./scripts/build-debian-rootfs.sh
+          sudo chown -R "$(id -un)" dist
           tarball="$(ls dist/debian-trixie-arm64.tar.gz)"
           echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
           echo "sha256=$(cut -d' ' -f1 dist/debian-trixie-arm64.tar.gz.sha256)" >> "$GITHUB_OUTPUT"
