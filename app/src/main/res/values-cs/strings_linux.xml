@@ -176,6 +176,7 @@
     <string name="licenses_use_kotlin">běhové prostředí jazyka</string>
     <string name="licenses_use_commons_compress">rozbaluje stažené soubory</string>
     <string name="licenses_use_androidsvg">kreslí ikony SVG</string>
+    <string name="licenses_use_debian_logo">logo distribuce zobrazené ve widgetu Fetch</string>
     <string name="licenses_use_zxing">kreslí QR kódy pro sdílení widgetů</string>
     <string name="licenses_use_json">čte a zapisuje JSON</string>
     <string name="licenses_use_ghostty">jádro omaterminalu</string>

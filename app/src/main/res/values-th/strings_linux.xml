@@ -167,6 +167,7 @@
     <string name="licenses_use_kotlin">รันไทม์ของภาษา</string>
     <string name="licenses_use_commons_compress">แตกไฟล์ที่ดาวน์โหลด</string>
     <string name="licenses_use_androidsvg">วาดไอคอน SVG</string>
+    <string name="licenses_use_debian_logo">โลโก้การแจกจ่ายที่แสดงในวิดเจ็ต Fetch</string>
     <string name="licenses_use_zxing">วาดคิวอาร์โค้ดที่ใช้แชร์วิดเจ็ต</string>
     <string name="licenses_use_json">อ่านและเขียน JSON</string>
     <string name="licenses_use_ghostty">เอนจินของ omaterminal</string>

@@ -170,6 +170,7 @@
     <string name="licenses_use_kotlin">a nyelv futtatókörnyezete</string>
     <string name="licenses_use_commons_compress">a letöltések kicsomagolása</string>
     <string name="licenses_use_androidsvg">SVG-ikonok rajzolása</string>
+    <string name="licenses_use_debian_logo">a Fetch-widgetben megjelenő disztribúciólogó</string>
     <string name="licenses_use_zxing">a widgetek megosztására szolgáló QR-kódok rajzolása</string>
     <string name="licenses_use_json">JSON olvasása és írása</string>
     <string name="licenses_use_ghostty">az omaterminal motorja</string>
