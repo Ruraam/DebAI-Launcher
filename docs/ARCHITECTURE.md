@@ -244,6 +244,16 @@ reach existing installs without breaking them. There are four mechanisms:
   failing. Bump the level with every addition a widget could depend on. The
   store's `index.json` format number only changes for incompatible changes.
 
+DebAI specifics on top of upstream: Android Time is the seeded default
+experience (`docs/ANDROID-TIME.md`), upstream changes land through the
+selective sync audited in `docs/UPSTREAM-1.21.0-AUDIT.md`, Linux
+dependencies follow the matrix in `docs/DEPENDENCY-MATRIX.md` (Debian
+packages first, then Debup-tracked GitHub `.deb`s), and
+`docs/COMPATIBILITY-MATRIX.md` pins the launcher↔guest contracts a
+package update must not break. Essential/Protected Debian packages
+cannot be removed from the drawer or the packages screen
+(`linux/Apt.kt`, `docs/SECURITY.md`).
+
 **System updates** (`linux/SystemUpdates.kt`) are the user's own: apt
 packages and the tools mise installed (the coding agents). The launcher
 checks at most every 6 hours while it's on screen: `apt-get update` in place
