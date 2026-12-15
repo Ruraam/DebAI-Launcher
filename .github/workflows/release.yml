@@ -83,11 +83,11 @@ jobs:
         run: ./gradlew :owl:test :app:testFossDebugUnitTest :app:assembleFossRelease :app:bundlePlayRelease
 
       # Checksum and provenance, so a sideloaded APK can be checked against what CI built:
-      # sha256sum -c SHA256SUMS, or gh attestation verify <apk> -R SimonSchubert/omalauncher.
+      # sha256sum -c SHA256SUMS, or gh attestation verify <apk> -R Ruraam/DebAI-Launcher.
       - name: Checksum
         id: apk
         run: |
-          apk="omalauncher-${{ steps.version.outputs.name }}.apk"
+          apk="debai-launcher-${{ steps.version.outputs.name }}.apk"
           cp app/build/outputs/apk/foss/release/app-foss-release.apk "$apk"
           sha256sum "$apk" > SHA256SUMS
           echo "file=$apk" >> "$GITHUB_OUTPUT"
