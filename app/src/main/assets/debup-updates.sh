@@ -10,12 +10,12 @@ apt_lines=$(printf '%s\n' "$apt_list" | awk '/\[upgradable from: /{ n=split($0, 
 apt_count=$(printf '%s\n' "$apt_lines" | grep -c '^APT' || true)
 deb_raw=$(dbp -d -u 2>&1)
 deb_code=$?
-deb_clean=$(printf '%s\n' "$deb_raw" | sed 's/\x1b\[[0-9;]*m//g; s/^=//')
+deb_clean=$(printf '%s\n' "$deb_raw" | sed 's/\x1b\[[0-9;]*m//g; s/^=//; s/ =/ /g; s/= / /g; s/=$//')
 deb_lines=$(printf '%s\n' "$deb_clean" | awk '
-/^[A-Za-z0-9._+-]+ =[^=]+= =\([^)]+\)=$/ {
+/^[A-Za-z0-9._+-]+ [^ ]+ \([^)]+\)$/ {
     flush()
     name = $1
-    inst = $2; sub(/^=/, "", inst); sub(/=$/, "", inst)
+    inst = $2
     repo = $3; sub(/^[=(]+/, "", repo); sub(/[)=]+$/, "", repo)
     latest = ""
     next
@@ -27,7 +27,7 @@ END { flush() }
 ')
 deb_count=$(printf '%s\n' "$deb_lines" | grep -c '^DEBUP' || true)
 blocks=$(printf '%s\n' "$deb_clean" | grep -c '^Latest version:' || true)
-tracked=$(dbp -l 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -c '=active=' || true)
+tracked=$(dbp -l 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g; s/^=//; s/ =/ /g; s/= / /g; s/=$//' | grep -cw 'active' || true)
 if [ "$deb_code" -ne 0 ]; then
     deb_err="dbp dry-run failed"
 elif [ "$blocks" -lt "$tracked" ]; then

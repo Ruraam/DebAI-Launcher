@@ -35,11 +35,32 @@ class SystemUpdatesTest {
             #!/bin/sh
             case "${'$'}*" in
               -l)
-                printf '=debup = =Ruraam/debup = =active=\n'
-                printf '=termscp = =veeso/termscp = =active=\n'
+                if [ -e "$dir/debup-clean" ]; then
+                  printf 'debup                    Ruraam/debup                        active\n'
+                  printf 'termscp                  veeso/termscp                       active\n'
+                else
+                  printf '=debup = =Ruraam/debup = =active=\n'
+                  printf '=termscp = =veeso/termscp = =active=\n'
+                fi
                 ;;
               "-d -u")
                 esc=$(printf '\033')
+                if [ -e "$dir/debup-clean" ]; then
+                  printf 'Package information\n'
+                  printf 'debup \033[0;36m4.2.2\033[0m (\033[0;90mRuraam/debup\033[0m)\n'
+                  printf 'Latest version: 4.2.2\n'
+                  printf 'Already up to date.\n'
+                  printf 'Package information\n'
+                  printf 'termscp \033[0;36m1.2.3-1\033[0m (\033[0;90mveeso/termscp\033[0m)\n'
+                  if [ -e "$dir/debup-update" ]; then
+                    printf 'Latest version: 1.2.4\n'
+                  elif [ -e "$dir/debup-incomplete" ]; then
+                    printf 'curl: (22) The requested URL returned error: 404\n'
+                  else
+                    printf 'Latest version: 1.2.3\n'
+                    printf 'Already up to date.\n'
+                  fi
+                else
                 printf '=\033[0;34m::=\033[0m =\033[1mUpgrading APT packages...\033[0m\n'
                 printf '=\033[1;33m[Dry-run] Would run: apt dist-upgrade=\033[0m\n'
                 printf '=\033[1;33mPackage information=\033[0m\n'
@@ -57,6 +78,7 @@ class SystemUpdatesTest {
                   printf '=termscp =\033[0;36m1.2.3-1\033[0m= =\033[0;90m(veeso/termscp)\033[0m=\n'
                   printf '=\033[0;32mLatest version: 1.2.3=\033[0m\n'
                   printf '=\033[0;32mAlready up to date.=\033[0m\n'
+                fi
                 fi
                 ;;
             esac
@@ -109,6 +131,25 @@ class SystemUpdatesTest {
             assertEquals(0, drawerCode)
             assertTrue(drawer, drawer.startsWith("__OK__|Mises à jour disponibles (APT : 1 · Debup/GitHub : 1) :"))
             assertTrue(drawer, "termscp 1.2.3-1 → 1.2.4 (veeso/termscp)" in drawer)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun scriptReadsCleanDebupOutput() {
+        val dir = createTempDirectory("updates").toFile()
+        try {
+            val bin = fakeBin(dir)
+            File(dir, "debup-clean").writeText("")
+            File(dir, "apt-update").writeText("")
+            File(dir, "debup-update").writeText("")
+            val (code, out) = runScript(dir, bin, null)
+            assertEquals(0, code)
+            assertTrue(out, "APT\tbash\t5.2.37-2+b9\t5.2.37-2+b10" in out)
+            assertTrue(out, "DEBUP\ttermscp\t1.2.3-1\t1.2.4\tveeso/termscp" in out)
+            val (drawerCode, drawer) = runScript(dir, bin, "--drawer")
+            assertEquals(0, drawerCode)
+            assertTrue(drawer, drawer.startsWith("__OK__|Mises à jour disponibles (APT : 1 · Debup/GitHub : 1) :"))
         } finally {
             dir.deleteRecursively()
         }
