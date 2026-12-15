@@ -19,18 +19,18 @@
     <string name="settings_linux">linux</string>
     <string name="settings_linux_installed">installiert · entfernen</string>
     <string name="settings_linux_stopped">installiert · gestoppt</string>
-    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <!-- %2$s is the setup stage, like "download debian 13". -->
     <string name="settings_linux_installing_percent">wird installiert %1$d%% · %2$s</string>
     <string name="settings_linux_installing">wird installiert · %1$s</string>
     <string name="settings_linux_failed">einrichtung gestoppt · nochmal versuchen</string>
     <string name="settings_linux_removing">wird entfernt…</string>
-    <string name="settings_linux_not_installed">nicht installiert · hol dir Arch Linux für terminal-apps und agenten</string>
+    <string name="settings_linux_not_installed">nicht installiert · hol dir debian 13 für terminal-apps und agenten</string>
     <string name="settings_agents">coding-agenten</string>
     <string name="settings_agents_default">standard: %1$s</string>
     <string name="settings_agents_install">Claude Code, OpenCode, … installieren</string>
     <string name="settings_needs_linux">braucht linux</string>
     <string name="settings_packages">pakete</string>
-    <string name="settings_packages_subtitle">Linux-apps und -tools mit pacman und dem AUR installieren</string>
+    <string name="settings_packages_subtitle">Linux-apps und -tools mit APT und Debup installieren</string>
     <string name="settings_home_app">standard-start-app</string>
     <string name="settings_home_app_subtitle">mach Omalauncher zu deinem startbildschirm</string>
     <string name="settings_local_network">lokales netzwerk</string>

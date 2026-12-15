@@ -63,7 +63,7 @@
     <string name="home_fix_with_agent">إصلاح عبر الوكيل</string>
     <!-- A widget tile that runs Linux commands, before Linux is installed. -->
     <string name="home_widget_needs_linux">بحاجة إلى Linux</string>
-    <string name="home_widget_needs_linux_text">تشغّل أوامر في Arch Linux الاختياري</string>
+    <string name="home_widget_needs_linux_text">يشغّل أوامر في Debian 13 الاختياري</string>
     <string name="home_widget_linux_stopped">نظام Linux متوقف</string>
     <string name="home_start_linux">تشغيل</string>
 

@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">arch linux’u indir</string>
+    <string name="linux_stage_download">debian 13 indiriliyor</string>
     <string name="linux_stage_extract">sistemi ayıkla</string>
-    <string name="linux_stage_configure">pacman’i yapılandır</string>
-    <string name="linux_stage_packages">omarchy uygulamalarını yükle</string>
+    <string name="linux_stage_configure">debian yapılandırılıyor</string>
+    <string name="linux_stage_packages">paketler kuruluyor</string>
     <string name="linux_stage_agents">kodlama ajanlarını yükle</string>
     <string name="linux_stage_agents_named">yükle: %1$s</string>
 
-    <string name="linux_step_download">Arch Linux ARM indiriliyor</string>
+    <string name="linux_step_download">Debian 13 ARM64 indiriliyor</string>
     <string name="linux_step_configure">Sistem yapılandırılıyor</string>
     <string name="linux_step_forks">Programların başlatılabildiği kontrol ediliyor</string>
-    <string name="linux_step_keyring">pacman anahtarlığı hazırlanıyor</string>
-    <string name="linux_step_no_kernel">Kernel paketleri kaldırılıyor</string>
     <string name="linux_step_packages">Paketler yükleniyor</string>
     <string name="linux_step_keymap">Tuş haritası derleniyor</string>
     <string name="linux_step_cliamp">cliamp yükleniyor</string>
@@ -72,14 +70,14 @@
     <string name="linux_agent_commandcode">commandcode.ai’dan kodlama ajanı</string>
 
     <string name="linux_welcome_title">ana ekranında omarchy</string>
-    <string name="linux_welcome_body">Omarchy’nin temaları ve duvar kâğıtları, Android uygulamaların ve ana ekran widget’ları. Arch Linux terminal uygulamaları ve kodlama ajanları ekler; şimdi ya da daha sonra ayarlardan.</string>
+    <string name="linux_welcome_body">Omarchy’nin temaları ve duvar kağıtları, Android uygulamaların ve ana ekran widget’ların. Debian 13, terminal uygulamaları ve kodlama ajanlarını şimdi ya da sonra ayarlardan ekler.</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">Arch Linux’u da kur</string>
-    <string name="linux_welcome_choice_detail">terminal uygulamaları, ajanlar, pacman · ~1 GB indirme, 3 GB alan</string>
+    <string name="linux_welcome_choice">Debian 13’ü de kur</string>
+    <string name="linux_welcome_choice_detail">terminal uygulamaları, ajanlar, apt ve debup · ~400 MB indirme, 2 GB alan</string>
     <string name="linux_welcome_start">başla</string>
     <string name="linux_welcome_start_linux">başla ve linux’u kur</string>
     <string name="linux_welcome_start_hint">Temanın duvar kâğıdını şimdi, Omarchy’nin diğer temalarını (yaklaşık 70 MB) arka planda indirir.</string>
-    <string name="linux_welcome_start_linux_hint">Linux yaklaşık 1 GB indirir (en iyisi Wi-Fi) ve 3 GB yer kaplar. Arka planda 10–20 dakikada yüklenir; ana ekran hemen hazır olur.</string>
+    <string name="linux_welcome_start_linux_hint">Linux yaklaşık 400 MB indirir, bu yüzden Wi-Fi en iyisidir ve 2 GB alan kaplar. Birkaç dakika içinde arka planda kurulur; ana ekran hemen hazırdır.</string>
     <string name="linux_welcome_getting">%1$s indiriliyor</string>
     <string name="linux_welcome_theme_failed">tema indirilemedi</string>
     <string name="linux_welcome_wallpaper">duvar kâğıdını indir</string>
@@ -102,14 +100,14 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">linux kaldırılıyor…</string>
-    <string name="linux_offer_title">arch linux, isteğe bağlı</string>
-    <string name="linux_offer_body">Linux uygulamaları, terminal widget’ları, kodlama ajanları, pacman ve Dosyalar. Yaklaşık 1 GB indirme ve 3 GB alan; arka planda yüklenir.</string>
+    <string name="linux_offer_title">debian 13, isteğe bağlı</string>
+    <string name="linux_offer_body">Linux uygulamaları, terminal widget’ları, kodlama ajanları, apt ve Dosyalar. İndirilecek yaklaşık 400 MB ve 2 GB alan; arka planda kurulur.</string>
     <string name="linux_install">linux’u yükle</string>
     <plurals name="linux_install_with_agents">
         <item quantity="one">linux’u ve %d ajanı yükle</item>
         <item quantity="other">linux’u ve %d ajanı yükle</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">yüklü · %1$s</string>
     <string name="linux_measuring">ölçülüyor…</string>
     <string name="linux_remove">linux’u kaldır</string>
@@ -154,7 +152,7 @@
 
     <string name="packages_title">paketler</string>
     <string name="packages_search">paket ara</string>
-    <string name="packages_intro">Arch Linux ARM paketleri pacman ile, AUR yay ile. Yükleme sistemi de günceller, bu yüzden biraz sürebilir. AUR paketlerini kullanıcılar gönderir ve cihazda derlenir: önce aur.archlinux.org’daki PKGBUILD’lerine bak.</string>
+    <string name="packages_intro">Debian 13 paketleri APT ile, GitHub sürümleri Debup ile. Kurulum sistemi de günceller, bu yüzden biraz sürebilir. Debup paketleri projelerinin GitHub sürümlerinden gelir: önce projeyi kontrol et.</string>
     <string name="packages_loading">liste alınıyor…</string>
     <string name="packages_searching">aranıyor…</string>
     <string name="packages_installed">yüklü (%1$d)</string>

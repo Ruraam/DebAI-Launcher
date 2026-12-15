@@ -19,13 +19,13 @@
     <string name="settings_linux_installing">インストール中 · %1$s</string>
     <string name="settings_linux_failed">セットアップが停止 · 再試行</string>
     <string name="settings_linux_removing">削除中…</string>
-    <string name="settings_linux_not_installed">未インストール · Arch Linux を入れるとターミナルアプリとエージェントが使えます</string>
+    <string name="settings_linux_not_installed">未インストール · ターミナルアプリとエージェントには Debian 13 をインストール</string>
     <string name="settings_agents">コーディングエージェント</string>
     <string name="settings_agents_default">デフォルト：%1$s</string>
     <string name="settings_agents_install">Claude Code、OpenCode などをインストール</string>
     <string name="settings_needs_linux">linux が必要</string>
     <string name="settings_packages">パッケージ</string>
-    <string name="settings_packages_subtitle">pacman と AUR で Linux のアプリやツールを追加</string>
+    <string name="settings_packages_subtitle">APT と Debup で Linux アプリとツールをインストール</string>
     <string name="settings_home_app">デフォルトのホームアプリ</string>
     <string name="settings_home_app_subtitle">Omalauncher をホーム画面にする</string>
     <string name="settings_local_network">ローカルネットワーク</string>

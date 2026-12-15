@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">unduh arch linux</string>
+    <string name="linux_stage_download">unduh debian 13</string>
     <string name="linux_stage_extract">ekstrak sistem</string>
-    <string name="linux_stage_configure">konfigurasi pacman</string>
-    <string name="linux_stage_packages">instal aplikasi omarchy</string>
+    <string name="linux_stage_configure">konfigurasi debian</string>
+    <string name="linux_stage_packages">instal paket</string>
     <string name="linux_stage_agents">instal agen coding</string>
     <string name="linux_stage_agents_named">instal %1$s</string>
 
-    <string name="linux_step_download">Mengunduh Arch Linux ARM</string>
+    <string name="linux_step_download">Mengunduh Debian 13 ARM64</string>
     <string name="linux_step_configure">Mengonfigurasi sistem</string>
     <string name="linux_step_forks">Memeriksa apakah program bisa berjalan</string>
-    <string name="linux_step_keyring">Menginisialisasi keyring pacman</string>
-    <string name="linux_step_no_kernel">Menghapus paket kernel</string>
     <string name="linux_step_packages">Menginstal paket</string>
     <string name="linux_step_keymap">Mengompilasi keymap</string>
     <string name="linux_step_cliamp">Menginstal cliamp</string>
@@ -71,14 +69,14 @@
     <string name="linux_agent_commandcode">Agen coding dari commandcode.ai</string>
 
     <string name="linux_welcome_title">omarchy di layar utamamu</string>
-    <string name="linux_welcome_body">Tema dan wallpaper Omarchy, aplikasi Android-mu, dan widget layar utama. Arch Linux menambahkan aplikasi terminal dan agen coding, sekarang atau nanti di setelan.</string>
+    <string name="linux_welcome_body">Tema dan wallpaper Omarchy, aplikasi Android kamu, dan widget layar utama. Debian 13 menambahkan aplikasi terminal dan agen pemrograman, sekarang atau nanti di pengaturan.</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">siapkan Arch Linux juga</string>
-    <string name="linux_welcome_choice_detail">aplikasi terminal, agen, pacman · unduhan ~1 GB, ruang 3 GB</string>
+    <string name="linux_welcome_choice">siapkan juga Debian 13</string>
+    <string name="linux_welcome_choice_detail">aplikasi terminal, agen, apt dan debup · unduhan ~400 MB, ruang 2 GB</string>
     <string name="linux_welcome_start">mulai</string>
     <string name="linux_welcome_start_linux">mulai dan siapkan linux</string>
     <string name="linux_welcome_start_hint">Mengunduh wallpaper tema sekarang, dan tema Omarchy lainnya (sekitar 70 MB) di latar belakang.</string>
-    <string name="linux_welcome_start_linux_hint">Linux mengunduh sekitar 1 GB, jadi sebaiknya pakai Wi-Fi, dan memakai ruang 3 GB. Penginstalan berjalan di latar belakang selama 10 sampai 20 menit; layar utama langsung siap.</string>
+    <string name="linux_welcome_start_linux_hint">Linux mengunduh sekitar 400 MB, jadi Wi-Fi lebih baik, dan memakan ruang 2 GB. Terinstal di latar belakang dalam beberapa menit; layar utama langsung siap.</string>
     <string name="linux_welcome_getting">mengunduh %1$s</string>
     <string name="linux_welcome_theme_failed">tema gagal diunduh</string>
     <string name="linux_welcome_wallpaper">unduh wallpaper-nya</string>
@@ -101,13 +99,13 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">menghapus linux…</string>
-    <string name="linux_offer_title">arch linux, opsional</string>
-    <string name="linux_offer_body">Aplikasi Linux, widget terminal, agen coding, pacman, dan File. Unduhan sekitar 1 GB dan ruang 3 GB; diinstal di latar belakang.</string>
+    <string name="linux_offer_title">debian 13, opsional</string>
+    <string name="linux_offer_body">Aplikasi Linux, widget terminal, agen pemrograman, apt dan Berkas. Sekitar 400 MB untuk diunduh dan ruang 2 GB; terinstal di latar belakang.</string>
     <string name="linux_install">instal linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="other">instal linux dan %d agen</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">terinstal · %1$s</string>
     <string name="linux_measuring">mengukur…</string>
     <string name="linux_remove">hapus linux</string>
@@ -153,7 +151,7 @@
 
     <string name="packages_title">paket</string>
     <string name="packages_search">cari paket</string>
-    <string name="packages_intro">Paket Arch Linux ARM lewat pacman, dan AUR lewat yay. Menginstal juga memperbarui sistem, jadi bisa butuh waktu. Paket AUR dikirim pengguna dan dikompilasi di perangkat: periksa dulu PKGBUILD-nya di aur.archlinux.org.</string>
+    <string name="packages_intro">Paket Debian 13 lewat APT, dan rilis GitHub lewat Debup. Pemasangan juga memperbarui sistem, jadi bisa memakan waktu. Paket Debup berasal dari rilis GitHub proyeknya: periksa proyeknya dulu.</string>
     <string name="packages_loading">memuat…</string>
     <string name="packages_searching">mencari…</string>
     <string name="packages_installed">terinstal (%1$d)</string>

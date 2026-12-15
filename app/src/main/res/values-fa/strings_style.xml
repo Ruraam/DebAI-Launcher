@@ -126,7 +126,7 @@
     <string name="style_wallpaper_use">استفاده به‌عنوان پس‌زمینه android + رنگ‌های سیستم</string>
     <string name="style_remove_background_title">پس‌زمینه حذف شود؟</string>
 
-    <string name="style_terminal_hint">برای ترمینال‌هایی که از این پس باز می‌شوند · فونت‌های بیشتر با pacman، مثل ttf-cascadia-code</string>
+    <string name="style_terminal_hint">ترمینال‌هایی که از حالا باز می‌شوند · فونت‌های بیشتر با apt، مثل fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">پیشنهادهای صفحه‌کلید</string>
     <string name="style_keyboard_suggestions_hint">پیشنهادها، تایپ لغزشی و تایپ صوتی؛ متن واژه‌به‌واژه به ترمینال می‌رسد · از دفعه بعد که صفحه‌کلید باز شود</string>
     <string name="style_keyboard_button">دکمه صفحه‌کلید</string>

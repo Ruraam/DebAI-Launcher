@@ -126,7 +126,7 @@
     <string name="style_wallpaper_use">dùng làm hình nền android + màu hệ thống</string>
     <string name="style_remove_background_title">gỡ hình nền?</string>
 
-    <string name="style_terminal_hint">áp dụng cho terminal mở từ giờ · thêm phông bằng pacman, như ttf-cascadia-code</string>
+    <string name="style_terminal_hint">terminal mở từ nay · thêm phông chữ bằng apt, ví dụ fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">gợi ý bàn phím</string>
     <string name="style_keyboard_suggestions_hint">gợi ý, nhập bằng cách vuốt và đọc chính tả; chữ đến terminal từng từ một · từ lần mở bàn phím tiếp theo</string>
     <string name="style_keyboard_button">nút bàn phím</string>

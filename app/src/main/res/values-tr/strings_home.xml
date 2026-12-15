@@ -40,7 +40,7 @@
     <string name="home_retry">tekrar dene</string>
     <string name="home_fix_with_agent">ajanla düzelt</string>
     <string name="home_widget_needs_linux">Linux gerekiyor</string>
-    <string name="home_widget_needs_linux_text">isteğe bağlı Arch Linux’ta komut çalıştırır</string>
+    <string name="home_widget_needs_linux_text">komutları isteğe bağlı Debian 13’te çalıştırır</string>
     <string name="home_widget_linux_stopped">Linux durduruldu</string>
     <string name="home_start_linux">başlat</string>
 

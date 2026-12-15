@@ -126,7 +126,7 @@
     <string name="style_wallpaper_use">use as android wallpaper + system colors</string>
     <string name="style_remove_background_title">remove background?</string>
 
-    <string name="style_terminal_hint">terminals opened from now on · more with pacman, like ttf-cascadia-code</string>
+    <string name="style_terminal_hint">terminals opened from now on · more fonts with apt, like fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">keyboard suggestions</string>
     <string name="style_keyboard_suggestions_hint">suggestions, glide typing and dictation; text reaches the terminal a word at a time · from the next time the keyboard opens</string>
     <string name="style_keyboard_button">keyboard button</string>

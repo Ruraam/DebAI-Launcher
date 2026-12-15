@@ -105,7 +105,7 @@
     <string name="style_wallpaper_use">用作 android 桌布 + 系統顏色</string>
     <string name="style_remove_background_title">移除背景？</string>
 
-    <string name="style_terminal_hint">對之後開啟的終端機生效 · 用 pacman 安裝更多字型，比如 ttf-cascadia-code</string>
+    <string name="style_terminal_hint">之後開啟的終端機 · 用 apt 安裝更多字型，如 fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">鍵盤建議</string>
     <string name="style_keyboard_suggestions_hint">支援建議、滑動輸入和語音輸入；文字按詞送到終端機 · 下次開啟鍵盤時生效</string>
     <string name="style_keyboard_button">鍵盤按鈕</string>

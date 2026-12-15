@@ -41,7 +41,7 @@
     <string name="home_retry">nochmal versuchen</string>
     <string name="home_fix_with_agent">mit agent beheben</string>
     <string name="home_widget_needs_linux">braucht Linux</string>
-    <string name="home_widget_needs_linux_text">führt befehle im optionalen Arch Linux aus</string>
+    <string name="home_widget_needs_linux_text">führt befehle im optionalen debian 13 aus</string>
     <string name="home_widget_linux_stopped">Linux ist gestoppt</string>
     <string name="home_start_linux">starten</string>
 

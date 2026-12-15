@@ -117,7 +117,7 @@
     <string name="store_needs_linux_app">braucht Linux: führt befehle in Arch aus und taucht deshalb erst in der app-übersicht auf, wenn du Linux in den einstellungen installierst</string>
     <string name="store_needs_linux_widget">braucht Linux: führt befehle in Arch aus und wartet deshalb als platzhalter, bis du Linux in den einstellungen installierst</string>
 
-    <!-- %1$s lists them by package manager, like "pacman: jq, curl; aur: yay". -->
+    <!-- %1$s lists them by package manager, like "apt: jq, curl; debup: dbp". -->
     <string name="store_installs_packages">installiert pakete: %1$s</string>
     <string name="store_packages_none">keine</string>
     <string name="store_runs_no_commands">führt keine befehle aus</string>

@@ -105,7 +105,7 @@
     <string name="style_wallpaper_use">usa come sfondo android + colori di sistema</string>
     <string name="style_remove_background_title">rimuovere lo sfondo?</string>
 
-    <string name="style_terminal_hint">terminali aperti da adesso in poi · altri caratteri con pacman, come ttf-cascadia-code</string>
+    <string name="style_terminal_hint">terminali aperti da ora in poi · altri caratteri con apt, come fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">parole suggerite</string>
     <string name="style_keyboard_suggestions_hint">suggerimenti, digitazione gestuale e dettatura; il testo arriva al terminale una parola alla volta · dalla prossima apertura della tastiera</string>
     <string name="style_keyboard_button">pulsante tastiera</string>

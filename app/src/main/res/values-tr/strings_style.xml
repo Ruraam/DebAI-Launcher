@@ -105,7 +105,7 @@
     <string name="style_wallpaper_use">android duvar kâğıdı + sistem renkleri olarak kullan</string>
     <string name="style_remove_background_title">duvar kâğıdı kaldırılsın mı?</string>
 
-    <string name="style_terminal_hint">bundan sonra açılan terminaller · pacman ile daha fazlası, örneğin ttf-cascadia-code</string>
+    <string name="style_terminal_hint">bundan sonra açılan terminaller · apt ile daha fazla yazı tipi, örneğin fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">klavye önerileri</string>
     <string name="style_keyboard_suggestions_hint">öneriler, kaydırarak yazma ve dikte; metin terminale kelime kelime ulaşır · klavyenin bir sonraki açılışından itibaren</string>
     <string name="style_keyboard_button">klavye düğmesi</string>

@@ -3,21 +3,19 @@
      screen (packages_), the licenses screen (licenses_), and the share activity (ShareInActivity). -->
 <resources>
     <!-- The phases of a fresh install, as the setup screen lists them. -->
-    <string name="linux_stage_download">Arch Linux 다운로드</string>
+    <string name="linux_stage_download">debian 13 다운로드</string>
     <string name="linux_stage_extract">시스템 압축 해제</string>
-    <string name="linux_stage_configure">pacman 구성</string>
-    <string name="linux_stage_packages">Omarchy 앱 설치</string>
+    <string name="linux_stage_configure">debian 설정</string>
+    <string name="linux_stage_packages">패키지 설치</string>
     <string name="linux_stage_agents">코딩 에이전트 설치</string>
     <!-- The last phase when coding agents were picked. %1$s: their names, comma-separated (Claude Code, Codex). -->
     <string name="linux_stage_agents_named">%1$s 설치</string>
 
     <!-- What setup is doing right now, under its phase on the setup screen. Settings shows these lowercased while an
          update of an installed system runs them ("updating the system: installing packages…"). -->
-    <string name="linux_step_download">Arch Linux ARM 다운로드 중</string>
+    <string name="linux_step_download">Debian 13 ARM64 다운로드 중</string>
     <string name="linux_step_configure">시스템 구성 중</string>
     <string name="linux_step_forks">프로그램을 시작할 수 있는지 확인 중</string>
-    <string name="linux_step_keyring">pacman 키링 초기화 중</string>
-    <string name="linux_step_no_kernel">커널 패키지 삭제 중</string>
     <string name="linux_step_packages">패키지 설치 중</string>
     <string name="linux_step_keymap">키맵 컴파일 중</string>
     <!-- cliamp is a music player's name. -->
@@ -101,15 +99,15 @@
 
     <!-- The first-run screen. -->
     <string name="linux_welcome_title">홈 화면에 Omarchy를</string>
-    <string name="linux_welcome_body">Omarchy의 테마와 배경화면, Android 앱, 홈 화면 위젯을 제공합니다. Arch Linux를 설치하면 터미널 앱과 코딩 에이전트도 쓸 수 있으며, 지금 또는 나중에 설정에서 설치할 수 있습니다.</string>
+    <string name="linux_welcome_body">Omarchy 테마와 배경화면, 당신의 Android 앱, 홈 화면 위젯. Debian 13은 터미널 앱과 코딩 에이전트를 추가합니다. 지금 설정하거나 나중에 설정에서 할 수 있습니다.</string>
     <!-- A section heading, shown in capitals. -->
     <string name="linux_welcome_linux">Linux</string>
-    <string name="linux_welcome_choice">Arch Linux도 설정</string>
-    <string name="linux_welcome_choice_detail">터미널 앱, 에이전트, pacman · 약 1 GB 다운로드, 3 GB 공간</string>
+    <string name="linux_welcome_choice">Debian 13도 설정</string>
+    <string name="linux_welcome_choice_detail">터미널 앱, 에이전트, apt 및 debup · 다운로드 약 400 MB, 공간 2 GB</string>
     <string name="linux_welcome_start">시작</string>
     <string name="linux_welcome_start_linux">시작하고 Linux 설정</string>
     <string name="linux_welcome_start_hint">테마의 배경화면은 지금, Omarchy의 다른 테마(약 70 MB)는 백그라운드에서 다운로드합니다.</string>
-    <string name="linux_welcome_start_linux_hint">Linux는 약 1 GB를 다운로드하므로 Wi-Fi를 권장하며, 3 GB의 공간을 차지합니다. 백그라운드에서 10~20분 동안 설치되며, 홈 화면은 바로 사용할 수 있습니다.</string>
+    <string name="linux_welcome_start_linux_hint">Linux는 약 400 MB를 다운로드하므로 Wi-Fi가 좋으며, 2 GB 공간을 차지합니다. 백그라운드에서 몇 분 만에 설치되고 홈 화면은 바로 준비됩니다.</string>
     <!-- %1$s: the theme's name, lowercased. -->
     <string name="linux_welcome_getting">%1$s 가져오는 중</string>
     <string name="linux_welcome_theme_failed">테마를 다운로드하지 못했습니다</string>
@@ -139,13 +137,13 @@
     <!-- Settings › linux. -->
     <string name="linux_title">Linux</string>
     <string name="linux_removing">Linux 삭제 중…</string>
-    <string name="linux_offer_title">Arch Linux(선택사항)</string>
-    <string name="linux_offer_body">Linux 앱, 터미널 위젯, 코딩 에이전트, pacman, 파일. 약 1 GB 다운로드, 3 GB 공간이 필요하며 백그라운드에서 설치됩니다.</string>
+    <string name="linux_offer_title">debian 13, 선택 사항</string>
+    <string name="linux_offer_body">Linux 앱, 터미널 위젯, 코딩 에이전트, apt 및 파일. 다운로드 약 400 MB, 공간 2 GB. 백그라운드에서 설치됩니다.</string>
     <string name="linux_install">Linux 설치</string>
     <plurals name="linux_install_with_agents">
         <item quantity="other">Linux와 에이전트 %d개 설치</item>
     </plurals>
-    <string name="linux_arch">Arch Linux</string>
+    <string name="linux_arch">debian 13</string>
     <!-- %1$s: the size on disk, like 2.1 GB, or "measuring…". -->
     <string name="linux_installed_size">설치됨 · %1$s</string>
     <string name="linux_measuring">측정 중…</string>
@@ -182,9 +180,9 @@
     <string name="linux_notification_channel">Linux 세션</string>
     <!-- Name of the notification channel for what agents and scripts in Linux post with `omalauncher notify`, shown in Android's notification settings. -->
     <string name="linux_notify_channel">에이전트 및 스크립트</string>
-    <!-- %1$s: the install's phase (download arch linux). -->
+    <!-- %1$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing">Linux 설치 중 · %1$s</string>
-    <!-- %1$d: percent done, %2$s: the install's phase (download arch linux). -->
+    <!-- %1$d: percent done, %2$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing_percent">Linux 설치 중 · %1$d%% · %2$s</string>
     <string name="linux_notification_failed">Linux 설정이 중지됨 · 설정 › Linux에서 다시 시도하세요</string>
     <string name="linux_notification_removing">Linux 삭제 중</string>
@@ -199,7 +197,7 @@
     <!-- Settings › packages. -->
     <string name="packages_title">패키지</string>
     <string name="packages_search">패키지 검색</string>
-    <string name="packages_intro">pacman으로 Arch Linux ARM 패키지를, yay로 AUR을 이용합니다. 설치할 때 시스템도 함께 업데이트하므로 시간이 걸릴 수 있습니다. AUR 패키지는 사용자가 제출하며 기기에서 빌드됩니다. 먼저 aur.archlinux.org에서 PKGBUILD를 확인하세요.</string>
+    <string name="packages_intro">Debian 13 패키지는 APT에서, GitHub 릴리스는 Debup에서 가져옵니다. 설치하면 시스템도 업데이트되므로 시간이 걸릴 수 있습니다. Debup 패키지는 각 프로젝트의 GitHub 릴리스에서 제공됩니다. 먼저 프로젝트를 확인하세요.</string>
     <string name="packages_loading">로드 중…</string>
     <string name="packages_searching">검색 중…</string>
     <!-- %1$d: how many packages are installed. -->

@@ -126,7 +126,7 @@
     <string name="style_wallpaper_use">Android 배경화면 및 시스템 색상으로 사용</string>
     <string name="style_remove_background_title">배경을 삭제하시겠습니까?</string>
 
-    <string name="style_terminal_hint">지금부터 여는 터미널에 적용 · pacman으로 글꼴 추가 가능(예: ttf-cascadia-code)</string>
+    <string name="style_terminal_hint">이제부터 열리는 터미널 · apt로 더 많은 글꼴 추가(예: fonts-jetbrains-mono)</string>
     <string name="style_keyboard_suggestions">키보드 추천 단어</string>
     <string name="style_keyboard_suggestions_hint">추천 단어, 글라이드 입력, 음성 입력 사용 가능. 텍스트는 단어 단위로 터미널에 전달됩니다 · 다음에 키보드를 열 때부터 적용</string>
     <string name="style_keyboard_button">키보드 버튼</string>

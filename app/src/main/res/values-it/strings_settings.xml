@@ -21,13 +21,13 @@
     <string name="settings_linux_installing">installazione · %1$s</string>
     <string name="settings_linux_failed">configurazione interrotta · riprova</string>
     <string name="settings_linux_removing">rimozione…</string>
-    <string name="settings_linux_not_installed">non installato · installa Arch Linux per app da terminale e agenti</string>
+    <string name="settings_linux_not_installed">non installato · installa Debian 13 per le app da terminale e gli agenti</string>
     <string name="settings_agents">agenti di programmazione</string>
     <string name="settings_agents_default">predefinito: %1$s</string>
     <string name="settings_agents_install">installa Claude Code, OpenCode, …</string>
     <string name="settings_needs_linux">richiede linux</string>
     <string name="settings_packages">pacchetti</string>
-    <string name="settings_packages_subtitle">installa app e strumenti Linux con pacman e l’AUR</string>
+    <string name="settings_packages_subtitle">installare app e strumenti Linux con APT e Debup</string>
     <string name="settings_home_app">app home predefinita</string>
     <string name="settings_home_app_subtitle">rendi Omalauncher la tua schermata home</string>
     <string name="settings_local_network">rete locale</string>

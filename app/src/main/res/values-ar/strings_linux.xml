@@ -3,21 +3,19 @@
      screen (packages_), the licenses screen (licenses_), and the share activity (ShareInActivity). -->
 <resources>
     <!-- The phases of a fresh install, as the setup screen lists them. -->
-    <string name="linux_stage_download">تنزيل arch linux</string>
+    <string name="linux_stage_download">تنزيل debian 13</string>
     <string name="linux_stage_extract">فك ضغط النظام</string>
-    <string name="linux_stage_configure">إعداد pacman</string>
-    <string name="linux_stage_packages">تثبيت تطبيقات omarchy</string>
+    <string name="linux_stage_configure">إعداد debian</string>
+    <string name="linux_stage_packages">تثبيت الحزم</string>
     <string name="linux_stage_agents">تثبيت وكلاء البرمجة</string>
     <!-- The last phase when coding agents were picked. %1$s: their names, comma-separated (Claude Code, Codex). -->
     <string name="linux_stage_agents_named">تثبيت ⁨%1$s⁩</string>
 
     <!-- What setup is doing right now, under its phase on the setup screen. Settings shows these lowercased while an
          update of an installed system runs them ("updating the system: installing packages…"). -->
-    <string name="linux_step_download">تنزيل Arch Linux ARM</string>
+    <string name="linux_step_download">تنزيل Debian 13 ARM64</string>
     <string name="linux_step_configure">إعداد النظام</string>
     <string name="linux_step_forks">التحقق من إمكان بدء البرامج</string>
-    <string name="linux_step_keyring">إعداد حلقة مفاتيح pacman</string>
-    <string name="linux_step_no_kernel">حذف حزم النواة</string>
     <string name="linux_step_packages">تثبيت الحزم</string>
     <string name="linux_step_keymap">بناء خريطة المفاتيح</string>
     <!-- cliamp is a music player's name. -->
@@ -106,15 +104,15 @@
 
     <!-- The first-run screen. -->
     <string name="linux_welcome_title">شاشتك الرئيسية بطابع omarchy</string>
-    <string name="linux_welcome_body">سمات Omarchy وخلفياته، وتطبيقات Android التي لديك، وأدوات على الشاشة الرئيسية. ويضيف Arch Linux تطبيقات الطرفية ووكلاء البرمجة، الآن أو لاحقا من الإعدادات.</string>
+    <string name="linux_welcome_body">سمات Omarchy وخلفياته، وتطبيقات Android التي لديك، وأدوات الشاشة الرئيسية. يضيف Debian 13 تطبيقات الطرفية ووكلاء البرمجة، الآن أو لاحقا من الإعدادات.</string>
     <!-- A section heading, shown in capitals. -->
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">إعداد Arch Linux أيضا</string>
-    <string name="linux_welcome_choice_detail">تطبيقات الطرفية، الوكلاء، pacman · تنزيل نحو 1 GB، ومساحة 3 GB</string>
+    <string name="linux_welcome_choice">إعداد Debian 13 أيضا</string>
+    <string name="linux_welcome_choice_detail">تطبيقات الطرفية، الوكلاء، apt وdebup · تنزيل نحو 400 MB، ومساحة 2 GB</string>
     <string name="linux_welcome_start">بدء</string>
     <string name="linux_welcome_start_linux">بدء وإعداد linux</string>
     <string name="linux_welcome_start_hint">تُنزَّل خلفية السمة الآن، وباقي سمات Omarchy (نحو 70 MB) في الخلفية.</string>
-    <string name="linux_welcome_start_linux_hint">ينزّل Linux نحو 1 GB، فالأفضل استخدام Wi-Fi، ويشغل 3 GB من المساحة. يُثبَّت في الخلفية خلال 10 إلى 20 دقيقة، والشاشة الرئيسية جاهزة فورا.</string>
+    <string name="linux_welcome_start_linux_hint">ينزّل Linux نحو 400 MB، لذا Wi-Fi أفضل، ويأخذ 2 GB من المساحة. يُثبَّت في الخلفية خلال دقائق؛ الشاشة الرئيسية جاهزة فورا.</string>
     <!-- %1$s: the theme's name, lowercased. -->
     <string name="linux_welcome_getting">جارٍ تنزيل ⁨%1$s⁩</string>
     <string name="linux_welcome_theme_failed">تعذر تنزيل السمة</string>
@@ -144,8 +142,8 @@
     <!-- Settings › linux. -->
     <string name="linux_title">linux</string>
     <string name="linux_removing">جارٍ حذف linux…</string>
-    <string name="linux_offer_title">اختياري: arch linux</string>
-    <string name="linux_offer_body">تطبيقات Linux وأدوات الطرفية ووكلاء البرمجة و pacman والملفات. نحو 1 GB للتنزيل و 3 GB من المساحة؛ يُثبَّت في الخلفية.</string>
+    <string name="linux_offer_title">debian 13، اختياري</string>
+    <string name="linux_offer_body">تطبيقات Linux وأدوات الطرفية ووكلاء البرمجة وapt والملفات. نحو 400 MB للتنزيل و2 GB من المساحة؛ يُثبَّت في الخلفية.</string>
     <string name="linux_install">تثبيت linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="zero">تثبيت linux بلا وكلاء</item>
@@ -155,7 +153,7 @@
         <item quantity="many">تثبيت linux مع %d وكيلا</item>
         <item quantity="other">تثبيت linux مع %d وكيل</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <!-- %1$s: the size on disk, like 2.1 GB, or "measuring…". -->
     <string name="linux_installed_size">مثبّت · ⁨%1$s⁩</string>
     <string name="linux_measuring">جارٍ قياس الحجم…</string>
@@ -192,9 +190,9 @@
     <string name="linux_notification_channel">جلسة Linux</string>
     <!-- Name of the notification channel for what agents and scripts in Linux post with `omalauncher notify`, shown in Android's notification settings. -->
     <string name="linux_notify_channel">الوكلاء والنصوص البرمجية</string>
-    <!-- %1$s: the install's phase (download arch linux). -->
+    <!-- %1$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing">جارٍ تثبيت Linux · ⁨%1$s⁩</string>
-    <!-- %1$d: percent done, %2$s: the install's phase (download arch linux). -->
+    <!-- %1$d: percent done, %2$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing_percent">جارٍ تثبيت Linux · %1$d%% · ⁨%2$s⁩</string>
     <string name="linux_notification_failed">توقف إعداد Linux · افتح الإعدادات › linux لإعادة المحاولة</string>
     <string name="linux_notification_removing">جارٍ حذف Linux</string>
@@ -209,7 +207,7 @@
     <!-- Settings › packages. -->
     <string name="packages_title">الحزم</string>
     <string name="packages_search">البحث في الحزم</string>
-    <string name="packages_intro">حزم Arch Linux ARM عبر pacman، وحزم AUR عبر yay. التثبيت يحدّث النظام أيضا، فقد يستغرق بعض الوقت. حزم AUR يرفعها المستخدمون وتُبنى على الجهاز: راجع ملف PKGBUILD الخاص بها على aur.archlinux.org أولا.</string>
+    <string name="packages_intro">حزم Debian 13 عبر APT، وإصدارات GitHub عبر Debup. التثبيت يحدّث النظام أيضا، فقد يستغرق بعض الوقت. تأتي حزم Debup من إصدارات GitHub الخاصة بمشروعاتها: راجع المشروع أولا.</string>
     <string name="packages_loading">جارٍ التحميل…</string>
     <string name="packages_searching">جارٍ البحث…</string>
     <!-- %1$d: how many packages are installed. -->

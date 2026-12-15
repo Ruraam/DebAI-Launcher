@@ -18,18 +18,18 @@
     <string name="settings_linux">Linux</string>
     <string name="settings_linux_installed">설치됨 · 제거</string>
     <string name="settings_linux_stopped">설치됨 · 중지됨</string>
-    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <!-- %2$s is the setup stage, like "download debian 13". -->
     <string name="settings_linux_installing_percent">설치 중 %1$d%% · %2$s</string>
     <string name="settings_linux_installing">설치 중 · %1$s</string>
     <string name="settings_linux_failed">설정 중단됨 · 다시 시도</string>
     <string name="settings_linux_removing">제거 중…</string>
-    <string name="settings_linux_not_installed">설치되지 않음 · 터미널 앱과 에이전트를 위해 Arch Linux 설치</string>
+    <string name="settings_linux_not_installed">설치되지 않음 · 터미널 앱과 에이전트를 위해 Debian 13 설치</string>
     <string name="settings_agents">코딩 에이전트</string>
     <string name="settings_agents_default">기본값: %1$s</string>
     <string name="settings_agents_install">Claude Code, OpenCode 등 설치</string>
     <string name="settings_needs_linux">Linux 필요</string>
     <string name="settings_packages">패키지</string>
-    <string name="settings_packages_subtitle">pacman과 AUR로 Linux 앱과 도구 설치</string>
+    <string name="settings_packages_subtitle">APT와 Debup으로 Linux 앱과 도구 설치</string>
     <!-- Shown while Omalauncher isn't the default home app; tapping asks Android to make it one. -->
     <string name="settings_home_app">기본 홈 앱</string>
     <string name="settings_home_app_subtitle">Omalauncher를 홈 화면으로 설정</string>

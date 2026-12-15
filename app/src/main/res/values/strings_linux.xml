@@ -3,21 +3,19 @@
      screen (packages_), the licenses screen (licenses_), and the share activity (ShareInActivity). -->
 <resources>
     <!-- The phases of a fresh install, as the setup screen lists them. -->
-    <string name="linux_stage_download">download arch linux</string>
+    <string name="linux_stage_download">download debian 13</string>
     <string name="linux_stage_extract">unpack the system</string>
-    <string name="linux_stage_configure">configure pacman</string>
-    <string name="linux_stage_packages">install omarchy\'s apps</string>
+    <string name="linux_stage_configure">configure debian</string>
+    <string name="linux_stage_packages">install packages</string>
     <string name="linux_stage_agents">install coding agents</string>
     <!-- The last phase when coding agents were picked. %1$s: their names, comma-separated (Claude Code, Codex). -->
     <string name="linux_stage_agents_named">install %1$s</string>
 
     <!-- What setup is doing right now, under its phase on the setup screen. Settings shows these lowercased while an
          update of an installed system runs them ("updating the system: installing packages…"). -->
-    <string name="linux_step_download">Downloading Arch Linux ARM</string>
+    <string name="linux_step_download">Downloading Debian 13 ARM64</string>
     <string name="linux_step_configure">Configuring the system</string>
     <string name="linux_step_forks">Checking that programs can start</string>
-    <string name="linux_step_keyring">Initializing pacman keyring</string>
-    <string name="linux_step_no_kernel">Removing kernel packages</string>
     <string name="linux_step_packages">Installing packages</string>
     <string name="linux_step_keymap">Compiling keymap</string>
     <!-- cliamp is a music player's name. -->
@@ -102,15 +100,15 @@
 
     <!-- The first-run screen. -->
     <string name="linux_welcome_title">omarchy on your home screen</string>
-    <string name="linux_welcome_body">Omarchy\'s themes and wallpapers, your Android apps, and home-screen widgets. Arch Linux adds terminal apps and coding agents, now or later in settings.</string>
+    <string name="linux_welcome_body">Omarchy\'s themes and wallpapers, your Android apps, and home-screen widgets. Debian 13 adds terminal apps and coding agents, now or later in settings.</string>
     <!-- A section heading, shown in capitals. -->
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">also set up Arch Linux</string>
-    <string name="linux_welcome_choice_detail">terminal apps, agents, pacman · ~1 GB download, 3 GB space</string>
+    <string name="linux_welcome_choice">also set up Debian 13</string>
+    <string name="linux_welcome_choice_detail">terminal apps, agents, apt and debup · ~400 MB download, 2 GB space</string>
     <string name="linux_welcome_start">start</string>
     <string name="linux_welcome_start_linux">start and set up linux</string>
     <string name="linux_welcome_start_hint">Downloads the theme\'s wallpaper now and Omarchy\'s other themes (about 70 MB) in the background.</string>
-    <string name="linux_welcome_start_linux_hint">Linux downloads about 1 GB, so Wi-Fi is best, and takes 3 GB of space. It installs in the background in 10 to 20 minutes; the home screen is ready right away.</string>
+    <string name="linux_welcome_start_linux_hint">Linux downloads about 400 MB, so Wi-Fi is best, and takes 2 GB of space. It installs in the background in a few minutes; the home screen is ready right away.</string>
     <!-- %1$s: the theme's name, lowercased. -->
     <string name="linux_welcome_getting">getting %1$s</string>
     <string name="linux_welcome_theme_failed">the theme didn\'t download</string>
@@ -140,8 +138,8 @@
     <!-- Settings › linux. -->
     <string name="linux_title">linux</string>
     <string name="linux_removing">removing linux…</string>
-    <string name="linux_offer_title">arch linux, optional</string>
-    <string name="linux_offer_body">Linux apps, terminal widgets, coding agents, pacman and Files. About 1 GB to download and 3 GB of space; installs in the background.</string>
+    <string name="linux_offer_title">debian 13, optional</string>
+    <string name="linux_offer_body">Linux apps, terminal widgets, coding agents, apt and Files. About 400 MB to download and 2 GB of space; installs in the background.</string>
     <string name="linux_install">install linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="one">install linux and %d agent</item>
@@ -184,9 +182,9 @@
     <string name="linux_notification_channel">Linux session</string>
     <!-- Name of the notification channel for what agents and scripts in Linux post with `omalauncher notify`, shown in Android's notification settings. -->
     <string name="linux_notify_channel">Agents and scripts</string>
-    <!-- %1$s: the install's phase (download arch linux). -->
+    <!-- %1$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing">Installing Linux · %1$s</string>
-    <!-- %1$d: percent done, %2$s: the install's phase (download arch linux). -->
+    <!-- %1$d: percent done, %2$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing_percent">Installing Linux · %1$d%% · %2$s</string>
     <string name="linux_notification_failed">Linux setup stopped · open settings › linux to retry</string>
     <string name="linux_notification_removing">Removing Linux</string>
@@ -201,7 +199,7 @@
     <!-- Settings › packages. -->
     <string name="packages_title">packages</string>
     <string name="packages_search">search packages</string>
-    <string name="packages_intro">Arch Linux ARM packages via pacman, and the AUR via yay. Installing also updates the system, so it can take a while. AUR packages are user-submitted and built on the device: check their PKGBUILD on aur.archlinux.org first.</string>
+    <string name="packages_intro">Debian 13 packages via APT, and GitHub releases via Debup. Installing also updates the system, so it can take a while. Debup packages come from their project\'s GitHub releases: check the project first.</string>
     <string name="packages_loading">loading…</string>
     <string name="packages_searching">searching…</string>
     <!-- %1$d: how many packages are installed. -->

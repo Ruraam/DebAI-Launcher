@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">загрузка arch linux</string>
+    <string name="linux_stage_download">загрузка debian 13</string>
     <string name="linux_stage_extract">распаковка системы</string>
-    <string name="linux_stage_configure">настройка pacman</string>
-    <string name="linux_stage_packages">установка приложений omarchy</string>
+    <string name="linux_stage_configure">настройка debian</string>
+    <string name="linux_stage_packages">установка пакетов</string>
     <string name="linux_stage_agents">установка ИИ-агентов</string>
     <string name="linux_stage_agents_named">установка: %1$s</string>
 
-    <string name="linux_step_download">Загрузка Arch Linux ARM</string>
+    <string name="linux_step_download">Загрузка Debian 13 ARM64</string>
     <string name="linux_step_configure">Настройка системы</string>
     <string name="linux_step_forks">Проверка запуска программ</string>
-    <string name="linux_step_keyring">Инициализация связки ключей pacman</string>
-    <string name="linux_step_no_kernel">Удаление пакетов ядра</string>
     <string name="linux_step_packages">Установка пакетов</string>
     <string name="linux_step_keymap">Компиляция раскладки клавиатуры</string>
     <string name="linux_step_cliamp">Установка cliamp</string>
@@ -74,14 +72,14 @@
     <string name="linux_agent_commandcode">Агент для программирования от commandcode.ai</string>
 
     <string name="linux_welcome_title">omarchy на главном экране</string>
-    <string name="linux_welcome_body">Темы и обои Omarchy, ваши Android-приложения и виджеты на главном экране. Arch Linux добавит терминальные приложения и ИИ-агентов — сейчас или позже в настройках.</string>
+    <string name="linux_welcome_body">Темы и обои Omarchy, твои приложения Android и виджеты главного экрана. Debian 13 добавляет приложения терминала и агентов для программирования — сейчас или позже в настройках.</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">также установить Arch Linux</string>
-    <string name="linux_welcome_choice_detail">терминальные приложения, агенты, pacman · загрузка ~1 ГБ, 3 ГБ места</string>
+    <string name="linux_welcome_choice">также настроить Debian 13</string>
+    <string name="linux_welcome_choice_detail">приложения терминала, агенты, apt и debup · ~400 МБ загрузки, 2 ГБ места</string>
     <string name="linux_welcome_start">начать</string>
     <string name="linux_welcome_start_linux">начать и установить linux</string>
     <string name="linux_welcome_start_hint">Обои темы скачаются сразу, а остальные темы Omarchy (около 70 МБ) — в фоне.</string>
-    <string name="linux_welcome_start_linux_hint">Linux — это около 1 ГБ загрузки (лучше по Wi-Fi) и 3 ГБ места. Он устанавливается в фоне за 10–20 минут, а главным экраном можно пользоваться сразу.</string>
+    <string name="linux_welcome_start_linux_hint">Linux загружает около 400 МБ, поэтому лучше по Wi-Fi, и занимает 2 ГБ места. Установка идёт в фоне за несколько минут; главный экран готов сразу.</string>
     <string name="linux_welcome_getting">загрузка темы %1$s</string>
     <string name="linux_welcome_theme_failed">тема не скачалась</string>
     <string name="linux_welcome_wallpaper">скачать её обои</string>
@@ -104,8 +102,8 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">удаление linux…</string>
-    <string name="linux_offer_title">arch linux, по желанию</string>
-    <string name="linux_offer_body">Linux-приложения, терминальные виджеты, ИИ-агенты, pacman и Файлы. Около 1 ГБ загрузки и 3 ГБ места; устанавливается в фоне.</string>
+    <string name="linux_offer_title">debian 13, необязательно</string>
+    <string name="linux_offer_body">Приложения Linux, виджеты терминала, агенты для программирования, apt и Файлы. Около 400 МБ загрузки и 2 ГБ места; установка в фоне.</string>
     <string name="linux_install">установить linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="one">установить linux и агентов: %d</item>
@@ -113,7 +111,7 @@
         <item quantity="many">установить linux и агентов: %d</item>
         <item quantity="other">установить linux и агентов: %d</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">установлен · %1$s</string>
     <string name="linux_measuring">подсчёт…</string>
     <string name="linux_remove">удалить linux</string>
@@ -159,7 +157,7 @@
 
     <string name="packages_title">пакеты</string>
     <string name="packages_search">поиск пакетов</string>
-    <string name="packages_intro">Пакеты Arch Linux ARM через pacman и AUR через yay. Установка заодно обновляет систему, поэтому может занять время. Пакеты AUR публикуют пользователи, а собираются они прямо на устройстве: сначала проверьте их PKGBUILD на aur.archlinux.org.</string>
+    <string name="packages_intro">Пакеты Debian 13 через APT и релизы GitHub через Debup. Установка также обновляет систему, поэтому может занять время. Пакеты Debup берутся из релизов GitHub их проектов: сначала проверь проект.</string>
     <string name="packages_loading">загрузка…</string>
     <string name="packages_searching">поиск…</string>
     <string name="packages_installed">установленные (%1$d)</string>

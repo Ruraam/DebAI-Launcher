@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">下載 arch linux</string>
+    <string name="linux_stage_download">下載 debian 13</string>
     <string name="linux_stage_extract">解壓縮系統</string>
-    <string name="linux_stage_configure">設定 pacman</string>
-    <string name="linux_stage_packages">安裝 omarchy 的應用程式</string>
+    <string name="linux_stage_configure">設定 debian</string>
+    <string name="linux_stage_packages">安裝套件</string>
     <string name="linux_stage_agents">安裝程式開發代理</string>
     <string name="linux_stage_agents_named">安裝 %1$s</string>
 
-    <string name="linux_step_download">下載 Arch Linux ARM</string>
+    <string name="linux_step_download">正在下載 Debian 13 ARM64</string>
     <string name="linux_step_configure">設定系統</string>
     <string name="linux_step_forks">檢查程式能否啟動</string>
-    <string name="linux_step_keyring">初始化 pacman 金鑰圈</string>
-    <string name="linux_step_no_kernel">移除核心套件</string>
     <string name="linux_step_packages">安裝套件</string>
     <string name="linux_step_keymap">編譯鍵盤對應表</string>
     <string name="linux_step_cliamp">安裝 cliamp</string>
@@ -71,14 +69,14 @@
     <string name="linux_agent_commandcode">來自 commandcode.ai 的程式開發代理</string>
 
     <string name="linux_welcome_title">把 omarchy 放上主畫面</string>
-    <string name="linux_welcome_body">Omarchy 的主題和桌布、你的 Android 應用程式，以及主畫面小工具。Arch Linux 再帶來終端機應用程式和程式開發代理，現在安裝，或之後在設定裡安裝都可以。</string>
+    <string name="linux_welcome_body">Omarchy 的主題和桌布、你的 Android 應用程式，以及主畫面小工具。Debian 13 再帶來終端機應用程式和程式開發代理，現在安裝，或之後在設定裡安裝都可以。</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">同時安裝 Arch Linux</string>
-    <string name="linux_welcome_choice_detail">終端機應用程式、AI 代理、pacman · 下載約 1 GB，佔用 3 GB</string>
+    <string name="linux_welcome_choice">同時安裝 Debian 13</string>
+    <string name="linux_welcome_choice_detail">終端機應用程式、代理、apt 與 debup · 下載約 400 MB，佔用 2 GB</string>
     <string name="linux_welcome_start">開始</string>
     <string name="linux_welcome_start_linux">開始並安裝 linux</string>
     <string name="linux_welcome_start_hint">現在下載這個主題的桌布，並在背景下載 Omarchy 的其他主題（約 70 MB）。</string>
-    <string name="linux_welcome_start_linux_hint">Linux 要下載約 1 GB（最好連 Wi-Fi），佔用 3 GB 空間。它會在背景安裝，大約 10 到 20 分鐘；主畫面馬上就能用。</string>
+    <string name="linux_welcome_start_linux_hint">Linux 會下載約 400 MB，因此建議用 Wi-Fi，並佔用 2 GB 空間。它會在背景幾分鐘內安裝完成；主畫面立即可用。</string>
     <string name="linux_welcome_getting">正在取得 %1$s</string>
     <string name="linux_welcome_theme_failed">主題沒有下載成功</string>
     <string name="linux_welcome_wallpaper">下載它的桌布</string>
@@ -101,13 +99,13 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">正在移除 linux…</string>
-    <string name="linux_offer_title">arch linux（可選）</string>
-    <string name="linux_offer_body">Linux 應用程式、終端機小工具、程式開發代理、pacman 和檔案。下載約 1 GB，佔用 3 GB 空間；在背景安裝。</string>
+    <string name="linux_offer_title">debian 13（可選）</string>
+    <string name="linux_offer_body">Linux 應用程式、終端機小部件、程式開發代理、apt 和檔案。下載約 400 MB，佔用 2 GB；在背景安裝。</string>
     <string name="linux_install">安裝 linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="other">安裝 linux 和 %d 個 AI 代理</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">已安裝 · %1$s</string>
     <string name="linux_measuring">正在計算…</string>
     <string name="linux_remove">移除 linux</string>
@@ -152,7 +150,7 @@
 
     <string name="packages_title">套件</string>
     <string name="packages_search">搜尋套件</string>
-    <string name="packages_intro">透過 pacman 安裝 Arch Linux ARM 套件，透過 yay 安裝 AUR 套件。安裝時也會更新系統，所以可能要等一會兒。AUR 套件由使用者提交，並在裝置上建置：請先在 aur.archlinux.org 上檢視它的 PKGBUILD。</string>
+    <string name="packages_intro">透過 APT 安裝 Debian 13 套件，透過 Debup 安裝 GitHub 發布。安裝時也會更新系統，所以可能要等一會兒。Debup 套件來自其專案的 GitHub 發布：請先檢視專案。</string>
     <string name="packages_loading">正在載入…</string>
     <string name="packages_searching">正在搜尋…</string>
     <string name="packages_installed">已安裝（%1$d）</string>

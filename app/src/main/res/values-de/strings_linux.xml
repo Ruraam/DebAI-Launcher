@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">arch linux herunterladen</string>
+    <string name="linux_stage_download">debian 13 herunterladen</string>
     <string name="linux_stage_extract">system entpacken</string>
-    <string name="linux_stage_configure">pacman konfigurieren</string>
-    <string name="linux_stage_packages">omarchy-apps installieren</string>
+    <string name="linux_stage_configure">debian konfigurieren</string>
+    <string name="linux_stage_packages">pakete installieren</string>
     <string name="linux_stage_agents">coding-agenten installieren</string>
     <string name="linux_stage_agents_named">%1$s installieren</string>
 
-    <string name="linux_step_download">Arch Linux ARM wird heruntergeladen</string>
+    <string name="linux_step_download">Debian 13 ARM64 wird heruntergeladen</string>
     <string name="linux_step_configure">System wird konfiguriert</string>
     <string name="linux_step_forks">Prüfen, ob Programme starten können</string>
-    <string name="linux_step_keyring">pacman-Schlüsselbund wird initialisiert</string>
-    <string name="linux_step_no_kernel">Kernel-Pakete werden entfernt</string>
     <string name="linux_step_packages">Pakete werden installiert</string>
     <string name="linux_step_keymap">Tastaturbelegung wird kompiliert</string>
     <string name="linux_step_cliamp">cliamp wird installiert</string>
@@ -72,14 +70,14 @@
     <string name="linux_agent_commandcode">Coding-Agent von commandcode.ai</string>
 
     <string name="linux_welcome_title">omarchy auf deinem startbildschirm</string>
-    <string name="linux_welcome_body">Die Themes und Hintergründe von Omarchy, deine Android-Apps und Widgets für den Startbildschirm. Arch Linux bringt Terminal-Apps und Coding-Agenten dazu, jetzt oder später in den Einstellungen.</string>
+    <string name="linux_welcome_body">Die Themes und Hintergründe von Omarchy, deine Android-Apps und Widgets für den Startbildschirm. Debian 13 bringt Terminal-Apps und Coding-Agenten dazu, jetzt oder später in den Einstellungen.</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">auch Arch Linux einrichten</string>
-    <string name="linux_welcome_choice_detail">terminal-apps, agenten, pacman · ~1 GB download, 3 GB speicher</string>
+    <string name="linux_welcome_choice">auch debian 13 einrichten</string>
+    <string name="linux_welcome_choice_detail">terminal-apps, agenten, apt und debup · ~400 MB download, 2 GB speicher</string>
     <string name="linux_welcome_start">starten</string>
     <string name="linux_welcome_start_linux">starten und linux einrichten</string>
     <string name="linux_welcome_start_hint">Lädt jetzt den Hintergrund des Themes und nebenbei die anderen Themes von Omarchy (etwa 70 MB).</string>
-    <string name="linux_welcome_start_linux_hint">Linux lädt etwa 1 GB, also am besten im WLAN, und braucht 3 GB Platz. Es installiert sich in 10 bis 20 Minuten im Hintergrund; der Startbildschirm ist sofort startklar.</string>
+    <string name="linux_welcome_start_linux_hint">Linux lädt etwa 400 MB herunter, also ist WLAN am besten, und braucht 2 GB Speicher. Es installiert sich im Hintergrund in wenigen Minuten; der Startbildschirm ist sofort bereit.</string>
     <string name="linux_welcome_getting">lädt %1$s</string>
     <string name="linux_welcome_theme_failed">das theme hat nicht geladen</string>
     <string name="linux_welcome_wallpaper">hintergrund herunterladen</string>
@@ -102,8 +100,8 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">linux wird entfernt…</string>
-    <string name="linux_offer_title">arch linux, optional</string>
-    <string name="linux_offer_body">Linux-Apps, Terminal-Widgets, Coding-Agenten, pacman und Dateien. Etwa 1 GB Download und 3 GB Platz; installiert sich im Hintergrund.</string>
+    <string name="linux_offer_title">debian 13, optional</string>
+    <string name="linux_offer_body">Linux-Apps, Terminal-Widgets, Coding-Agenten, apt und Dateien. Etwa 400 MB Download und 2 GB Platz; installiert sich im Hintergrund.</string>
     <string name="linux_install">linux installieren</string>
     <plurals name="linux_install_with_agents">
         <item quantity="one">linux und %d agent installieren</item>
@@ -155,7 +153,7 @@
 
     <string name="packages_title">pakete</string>
     <string name="packages_search">pakete suchen</string>
-    <string name="packages_intro">Arch-Linux-ARM-Pakete über pacman und das AUR über yay. Beim Installieren wird auch das System aktualisiert, das kann also etwas dauern. AUR-Pakete kommen von Nutzern und werden auf dem Gerät gebaut: Schau dir vorher ihr PKGBUILD auf aur.archlinux.org an.</string>
+    <string name="packages_intro">Debian-13-Pakete über APT und GitHub-Releases über Debup. Beim Installieren wird auch das System aktualisiert, das kann also etwas dauern. Debup-Pakete kommen aus den GitHub-Releases ihrer Projekte: schau dir das Projekt vorher an.</string>
     <string name="packages_loading">lädt…</string>
     <string name="packages_searching">sucht…</string>
     <string name="packages_installed">installiert (%1$d)</string>

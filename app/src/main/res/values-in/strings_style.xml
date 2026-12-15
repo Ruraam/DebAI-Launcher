@@ -105,7 +105,7 @@
     <string name="style_wallpaper_use">jadikan wallpaper android + warna sistem</string>
     <string name="style_remove_background_title">hapus latar belakang?</string>
 
-    <string name="style_terminal_hint">untuk terminal yang dibuka mulai sekarang · lebih banyak lewat pacman, misalnya ttf-cascadia-code</string>
+    <string name="style_terminal_hint">terminal yang dibuka mulai sekarang · lebih banyak font dengan apt, misalnya fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">saran keyboard</string>
     <string name="style_keyboard_suggestions_hint">saran, ketik geser, dan dikte; teks masuk ke terminal per kata · mulai saat keyboard dibuka berikutnya</string>
     <string name="style_keyboard_button">tombol keyboard</string>

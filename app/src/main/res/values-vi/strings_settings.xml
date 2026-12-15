@@ -18,18 +18,18 @@
     <string name="settings_linux">linux</string>
     <string name="settings_linux_installed">đã cài đặt · xóa</string>
     <string name="settings_linux_stopped">đã cài đặt · đã dừng</string>
-    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <!-- %2$s is the setup stage, like "download debian 13". -->
     <string name="settings_linux_installing_percent">đang cài đặt %1$d%% · %2$s</string>
     <string name="settings_linux_installing">đang cài đặt · %1$s</string>
     <string name="settings_linux_failed">thiết lập đã dừng · thử lại</string>
     <string name="settings_linux_removing">đang xóa…</string>
-    <string name="settings_linux_not_installed">chưa cài đặt · cài Arch Linux để dùng ứng dụng terminal và tác nhân</string>
+    <string name="settings_linux_not_installed">chưa cài đặt · cài Debian 13 cho ứng dụng terminal và tác nhân</string>
     <string name="settings_agents">tác nhân lập trình</string>
     <string name="settings_agents_default">mặc định: %1$s</string>
     <string name="settings_agents_install">cài Claude Code, OpenCode, …</string>
     <string name="settings_needs_linux">cần linux</string>
     <string name="settings_packages">gói</string>
-    <string name="settings_packages_subtitle">cài ứng dụng và công cụ Linux bằng pacman và AUR</string>
+    <string name="settings_packages_subtitle">cài đặt ứng dụng và công cụ Linux bằng APT và Debup</string>
     <!-- Shown while Omalauncher isn't the default home app; tapping asks Android to make it one. -->
     <string name="settings_home_app">ứng dụng màn hình chính mặc định</string>
     <string name="settings_home_app_subtitle">đặt Omalauncher làm màn hình chính</string>

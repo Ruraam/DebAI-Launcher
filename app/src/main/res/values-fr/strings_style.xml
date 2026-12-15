@@ -105,7 +105,7 @@
     <string name="style_wallpaper_use">utiliser comme fond d’écran android + couleurs système</string>
     <string name="style_remove_background_title">supprimer le fond d’écran ?</string>
 
-    <string name="style_terminal_hint">terminaux ouverts à partir de maintenant · d’autres polices avec pacman, comme ttf-cascadia-code</string>
+    <string name="style_terminal_hint">terminaux ouverts à partir de maintenant · plus de polices avec apt, comme fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">suggestions du clavier</string>
     <string name="style_keyboard_suggestions_hint">suggestions, saisie gestuelle et dictée ; le texte arrive dans le terminal mot par mot · dès la prochaine ouverture du clavier</string>
     <string name="style_keyboard_button">bouton du clavier</string>

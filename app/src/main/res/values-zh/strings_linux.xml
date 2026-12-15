@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">下载 arch linux</string>
+    <string name="linux_stage_download">下载 debian 13</string>
     <string name="linux_stage_extract">解压系统</string>
-    <string name="linux_stage_configure">配置 pacman</string>
-    <string name="linux_stage_packages">安装 omarchy 的应用</string>
+    <string name="linux_stage_configure">配置 debian</string>
+    <string name="linux_stage_packages">安装软件包</string>
     <string name="linux_stage_agents">安装编程智能体</string>
     <string name="linux_stage_agents_named">安装 %1$s</string>
 
-    <string name="linux_step_download">下载 Arch Linux ARM</string>
+    <string name="linux_step_download">正在下载 Debian 13 ARM64</string>
     <string name="linux_step_configure">配置系统</string>
     <string name="linux_step_forks">检查程序能否启动</string>
-    <string name="linux_step_keyring">初始化 pacman 密钥环</string>
-    <string name="linux_step_no_kernel">移除内核软件包</string>
     <string name="linux_step_packages">安装软件包</string>
     <string name="linux_step_keymap">编译键盘映射</string>
     <string name="linux_step_cliamp">安装 cliamp</string>
@@ -71,14 +69,14 @@
     <string name="linux_agent_commandcode">来自 commandcode.ai 的编程智能体</string>
 
     <string name="linux_welcome_title">把 omarchy 放上主屏幕</string>
-    <string name="linux_welcome_body">Omarchy 的主题和壁纸、你的 Android 应用，以及主屏幕小组件。Arch Linux 再带来终端应用和编程智能体，现在装或以后在设置里装都行。</string>
+    <string name="linux_welcome_body">Omarchy 的主题与壁纸、你的 Android 应用，以及主屏幕小部件。Debian 13 带来终端应用和编程代理，现在安装，或之后在设置里安装都可以。</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">同时安装 Arch Linux</string>
-    <string name="linux_welcome_choice_detail">终端应用、智能体、pacman · 下载约 1 GB，占用 3 GB</string>
+    <string name="linux_welcome_choice">同时安装 Debian 13</string>
+    <string name="linux_welcome_choice_detail">终端应用、代理、apt 与 debup · 下载约 400 MB，占用 2 GB</string>
     <string name="linux_welcome_start">开始</string>
     <string name="linux_welcome_start_linux">开始并安装 linux</string>
     <string name="linux_welcome_start_hint">现在下载这个主题的壁纸，并在后台下载 Omarchy 的其他主题（约 70 MB）。</string>
-    <string name="linux_welcome_start_linux_hint">Linux 要下载约 1 GB（最好连 Wi-Fi），占用 3 GB 空间。它会在后台安装，大约 10 到 20 分钟；主屏幕马上就能用。</string>
+    <string name="linux_welcome_start_linux_hint">Linux 会下载约 400 MB，因此建议用 Wi-Fi，并占用 2 GB 空间。它会在后台几分钟内完成安装；主屏幕立即可用。</string>
     <string name="linux_welcome_getting">正在获取 %1$s</string>
     <string name="linux_welcome_theme_failed">主题没有下载成功</string>
     <string name="linux_welcome_wallpaper">下载它的壁纸</string>
@@ -101,13 +99,13 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">正在移除 linux…</string>
-    <string name="linux_offer_title">arch linux（可选）</string>
-    <string name="linux_offer_body">Linux 应用、终端小组件、编程智能体、pacman 和文件。下载约 1 GB，占用 3 GB 空间；在后台安装。</string>
+    <string name="linux_offer_title">debian 13（可选）</string>
+    <string name="linux_offer_body">Linux 应用、终端小部件、编程代理、apt 和文件。下载约 400 MB，占用 2 GB；在后台安装。</string>
     <string name="linux_install">安装 linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="other">安装 linux 和 %d 个智能体</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">已安装 · %1$s</string>
     <string name="linux_measuring">正在计算…</string>
     <string name="linux_remove">移除 linux</string>
@@ -153,7 +151,7 @@
 
     <string name="packages_title">软件包</string>
     <string name="packages_search">搜索软件包</string>
-    <string name="packages_intro">通过 pacman 安装 Arch Linux ARM 软件包，通过 yay 安装 AUR 软件包。安装时也会更新系统，所以可能要等一会儿。AUR 软件包由用户提交，并在设备上构建：请先在 aur.archlinux.org 上查看它的 PKGBUILD。</string>
+    <string name="packages_intro">通过 APT 安装 Debian 13 软件包，通过 Debup 安装 GitHub 发布。安装时也会更新系统，所以可能要等一会儿。Debup 软件包来自其项目的 GitHub 发布：请先查看该项目。</string>
     <string name="packages_loading">正在加载…</string>
     <string name="packages_searching">正在搜索…</string>
     <string name="packages_installed">已安装（%1$d）</string>

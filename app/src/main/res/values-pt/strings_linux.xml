@@ -1,17 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="linux_stage_download">baixar o arch linux</string>
+    <string name="linux_stage_download">transferir debian 13</string>
     <string name="linux_stage_extract">descompactar o sistema</string>
-    <string name="linux_stage_configure">configurar o pacman</string>
-    <string name="linux_stage_packages">instalar os apps do omarchy</string>
+    <string name="linux_stage_configure">configurar debian</string>
+    <string name="linux_stage_packages">instalar pacotes</string>
     <string name="linux_stage_agents">instalar agentes de programação</string>
     <string name="linux_stage_agents_named">instalar %1$s</string>
 
-    <string name="linux_step_download">Baixando o Arch Linux ARM</string>
+    <string name="linux_step_download">A transferir Debian 13 ARM64</string>
     <string name="linux_step_configure">Configurando o sistema</string>
     <string name="linux_step_forks">Verificando se os programas conseguem iniciar</string>
-    <string name="linux_step_keyring">Inicializando o chaveiro do pacman</string>
-    <string name="linux_step_no_kernel">Removendo os pacotes do kernel</string>
     <string name="linux_step_packages">Instalando pacotes</string>
     <string name="linux_step_keymap">Compilando o mapa de teclado</string>
     <string name="linux_step_cliamp">Instalando o cliamp</string>
@@ -73,14 +71,14 @@
     <string name="linux_agent_commandcode">Agente de programação do commandcode.ai</string>
 
     <string name="linux_welcome_title">omarchy na sua tela inicial</string>
-    <string name="linux_welcome_body">Os temas e papéis de parede do Omarchy, seus apps Android e widgets na tela inicial. O Arch Linux traz apps de terminal e agentes de programação, agora ou depois nas configurações.</string>
+    <string name="linux_welcome_body">Os temas e papéis de parede do Omarchy, as tuas apps Android e widgets do ecrã principal. O Debian 13 acrescenta apps de terminal e agentes de programação, agora ou mais tarde nas definições.</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">configurar também o Arch Linux</string>
-    <string name="linux_welcome_choice_detail">apps de terminal, agentes, pacman · download de ~1 GB, 3 GB de espaço</string>
+    <string name="linux_welcome_choice">configurar também o Debian 13</string>
+    <string name="linux_welcome_choice_detail">apps de terminal, agentes, apt e debup · ~400 MB de transferência, 2 GB de espaço</string>
     <string name="linux_welcome_start">começar</string>
     <string name="linux_welcome_start_linux">começar e configurar o linux</string>
     <string name="linux_welcome_start_hint">Baixa agora o papel de parede do tema e os outros temas do Omarchy (cerca de 70 MB) em segundo plano.</string>
-    <string name="linux_welcome_start_linux_hint">O Linux baixa cerca de 1 GB, então é melhor usar Wi-Fi, e ocupa 3 GB de espaço. A instalação leva de 10 a 20 minutos em segundo plano; a tela inicial fica pronta na hora.</string>
+    <string name="linux_welcome_start_linux_hint">O Linux transfere cerca de 400 MB, por isso o Wi-Fi é melhor, e ocupa 2 GB de espaço. Instala-se em segundo plano em poucos minutos; o ecrã principal está pronto logo.</string>
     <string name="linux_welcome_getting">obtendo %1$s</string>
     <string name="linux_welcome_theme_failed">o tema não foi baixado</string>
     <string name="linux_welcome_wallpaper">baixar o papel de parede</string>
@@ -103,15 +101,15 @@
 
     <string name="linux_title">linux</string>
     <string name="linux_removing">removendo o linux…</string>
-    <string name="linux_offer_title">arch linux, opcional</string>
-    <string name="linux_offer_body">Apps Linux, widgets de terminal, agentes de programação, pacman e Arquivos. Cerca de 1 GB de download e 3 GB de espaço; instala em segundo plano.</string>
+    <string name="linux_offer_title">debian 13, opcional</string>
+    <string name="linux_offer_body">Apps Linux, widgets de terminal, agentes de programação, apt e Ficheiros. Cerca de 400 MB para transferir e 2 GB de espaço; instala-se em segundo plano.</string>
     <string name="linux_install">instalar linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="one">instalar linux e %d agente</item>
         <item quantity="many">instalar linux e %d agentes</item>
         <item quantity="other">instalar linux e %d agentes</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">instalado · %1$s</string>
     <string name="linux_measuring">medindo…</string>
     <string name="linux_remove">remover linux</string>
@@ -157,7 +155,7 @@
 
     <string name="packages_title">pacotes</string>
     <string name="packages_search">pesquisar pacotes</string>
-    <string name="packages_intro">Pacotes do Arch Linux ARM pelo pacman, e o AUR pelo yay. Instalar também atualiza o sistema, então pode demorar. Os pacotes do AUR são enviados por usuários e compilados no aparelho: confira o PKGBUILD deles em aur.archlinux.org antes.</string>
+    <string name="packages_intro">Pacotes Debian 13 via APT e releases do GitHub via Debup. Instalar também atualiza o sistema, por isso pode demorar. Os pacotes Debup vêm das releases do GitHub do seu projeto: verifica o projeto primeiro.</string>
     <string name="packages_loading">carregando…</string>
     <string name="packages_searching">pesquisando…</string>
     <string name="packages_installed">instalados (%1$d)</string>

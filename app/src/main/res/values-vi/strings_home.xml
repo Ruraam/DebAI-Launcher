@@ -53,7 +53,7 @@
     <string name="home_fix_with_agent">sửa bằng tác nhân</string>
     <!-- A widget tile that runs Linux commands, before Linux is installed. -->
     <string name="home_widget_needs_linux">cần Linux</string>
-    <string name="home_widget_needs_linux_text">chạy lệnh trong Arch Linux (không bắt buộc)</string>
+    <string name="home_widget_needs_linux_text">chạy lệnh trong Debian 13 tùy chọn</string>
     <string name="home_widget_linux_stopped">Linux đã dừng</string>
     <string name="home_start_linux">khởi động</string>
 

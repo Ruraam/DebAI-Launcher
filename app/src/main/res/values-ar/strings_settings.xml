@@ -23,18 +23,18 @@
     <string name="settings_linux">linux</string>
     <string name="settings_linux_installed">مثبت · حذف</string>
     <string name="settings_linux_stopped">مثبت · متوقف</string>
-    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <!-- %2$s is the setup stage, like "download debian 13". -->
     <string name="settings_linux_installing_percent">جارٍ التثبيت %1$d%% · ⁨%2$s⁩</string>
     <string name="settings_linux_installing">جارٍ التثبيت · ⁨%1$s⁩</string>
     <string name="settings_linux_failed">توقف الإعداد · إعادة المحاولة</string>
     <string name="settings_linux_removing">جارٍ الحذف…</string>
-    <string name="settings_linux_not_installed">غير مثبت · ثبّت Arch Linux لتطبيقات الطرفية والوكلاء</string>
+    <string name="settings_linux_not_installed">غير مثبت · ثبّت Debian 13 لتطبيقات الطرفية والوكلاء</string>
     <string name="settings_agents">وكلاء البرمجة</string>
     <string name="settings_agents_default">الافتراضي: ⁨%1$s⁩</string>
     <string name="settings_agents_install">تثبيت Claude Code، OpenCode، …</string>
     <string name="settings_needs_linux">بحاجة إلى linux</string>
     <string name="settings_packages">الحزم</string>
-    <string name="settings_packages_subtitle">تثبيت تطبيقات وبرامج Linux عبر pacman و AUR</string>
+    <string name="settings_packages_subtitle">ثبّت تطبيقات وأدوات Linux عبر APT وDebup</string>
     <!-- Shown while Omalauncher isn't the default home app; tapping asks Android to make it one. -->
     <string name="settings_home_app">تطبيق الشاشة الرئيسية الافتراضي</string>
     <string name="settings_home_app_subtitle">اجعل Omalauncher شاشتك الرئيسية</string>

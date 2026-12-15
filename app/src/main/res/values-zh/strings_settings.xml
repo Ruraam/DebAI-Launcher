@@ -19,13 +19,13 @@
     <string name="settings_linux_installing">正在安装 · %1$s</string>
     <string name="settings_linux_failed">安装已中止 · 重试</string>
     <string name="settings_linux_removing">正在移除…</string>
-    <string name="settings_linux_not_installed">未安装 · 安装 Arch Linux 即可使用终端应用和智能体</string>
+    <string name="settings_linux_not_installed">未安装 · 安装 Debian 13 即可使用终端应用和代理</string>
     <string name="settings_agents">编程智能体</string>
     <string name="settings_agents_default">默认：%1$s</string>
     <string name="settings_agents_install">安装 Claude Code、OpenCode…</string>
     <string name="settings_needs_linux">需要 linux</string>
     <string name="settings_packages">软件包</string>
-    <string name="settings_packages_subtitle">用 pacman 和 AUR 安装 Linux 应用和工具</string>
+    <string name="settings_packages_subtitle">用 APT 和 Debup 安装 Linux 应用和工具</string>
     <string name="settings_home_app">默认主屏幕应用</string>
     <string name="settings_home_app_subtitle">将 Omalauncher 设为主屏幕</string>
     <string name="settings_local_network">局域网</string>

@@ -105,7 +105,7 @@
     <string name="style_wallpaper_use">als android-hintergrund + systemfarben nutzen</string>
     <string name="style_remove_background_title">hintergrund entfernen?</string>
 
-    <string name="style_terminal_hint">für ab jetzt geöffnete terminals · mehr mit pacman, z. b. ttf-cascadia-code</string>
+    <string name="style_terminal_hint">für ab jetzt geöffnete terminals · mehr schriftarten mit apt, z. b. fonts-jetbrains-mono</string>
     <string name="style_keyboard_suggestions">tastaturvorschläge</string>
     <string name="style_keyboard_suggestions_hint">vorschläge, wischen und diktieren; text kommt wortweise im terminal an · ab dem nächsten öffnen der tastatur</string>
     <string name="style_keyboard_button">tastaturknopf</string>

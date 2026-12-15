@@ -3,21 +3,19 @@
      screen (packages_), the licenses screen (licenses_), and the share activity (ShareInActivity). -->
 <resources>
     <!-- The phases of a fresh install, as the setup screen lists them. -->
-    <string name="linux_stage_download">بارگیری arch linux</string>
+    <string name="linux_stage_download">دانلود debian 13</string>
     <string name="linux_stage_extract">استخراج سیستم</string>
-    <string name="linux_stage_configure">پیکربندی pacman</string>
-    <string name="linux_stage_packages">نصب برنامه‌های omarchy</string>
+    <string name="linux_stage_configure">پیکربندی debian</string>
+    <string name="linux_stage_packages">نصب بسته‌ها</string>
     <string name="linux_stage_agents">نصب عامل‌های برنامه‌نویسی</string>
     <!-- The last phase when coding agents were picked. %1$s: their names, comma-separated (Claude Code, Codex). -->
     <string name="linux_stage_agents_named">نصب ⁨%1$s⁩</string>
 
     <!-- What setup is doing right now, under its phase on the setup screen. Settings shows these lowercased while an
          update of an installed system runs them ("updating the system: installing packages…"). -->
-    <string name="linux_step_download">بارگیری Arch Linux ARM</string>
+    <string name="linux_step_download">در حال دانلود Debian 13 ARM64</string>
     <string name="linux_step_configure">پیکربندی سیستم</string>
     <string name="linux_step_forks">بررسی اجرای برنامه‌ها</string>
-    <string name="linux_step_keyring">آماده‌سازی دسته‌کلید pacman</string>
-    <string name="linux_step_no_kernel">حذف بسته‌های هسته</string>
     <string name="linux_step_packages">نصب بسته‌ها</string>
     <string name="linux_step_keymap">کامپایل نقشه صفحه‌کلید</string>
     <!-- cliamp is a music player's name. -->
@@ -102,15 +100,15 @@
 
     <!-- The first-run screen. -->
     <string name="linux_welcome_title">\u200fomarchy روی صفحه اصلی شما</string>
-    <string name="linux_welcome_body">پوسته‌ها و پس‌زمینه‌های Omarchy، برنامه‌های Android شما و ابزارک‌های صفحه اصلی. Arch Linux برنامه‌های ترمینال و عامل‌های برنامه‌نویسی را هم اضافه می‌کند؛ همین حالا یا بعداً در تنظیمات.</string>
+    <string name="linux_welcome_body">تم‌ها و پس‌زمینه‌های Omarchy، برنامه‌های Android تو و ابزارک‌های صفحهٔ اصلی. Debian 13 برنامه‌های ترمینال و عامل‌های برنامه‌نویسی را اضافه می‌کند، حالا یا بعداً از تنظیمات.</string>
     <!-- A section heading, shown in capitals. -->
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">\u200fArch Linux هم راه‌اندازی شود</string>
-    <string name="linux_welcome_choice_detail">برنامه‌های ترمینال، عامل‌ها، pacman · حدود 1 GB بارگیری، 3 GB فضا</string>
+    <string name="linux_welcome_choice">راه‌اندازی Debian 13 هم</string>
+    <string name="linux_welcome_choice_detail">برنامه‌های ترمینال، عامل‌ها، apt و debup · دانلود حدود 400 MB، فضای 2 GB</string>
     <string name="linux_welcome_start">شروع</string>
     <string name="linux_welcome_start_linux">شروع و راه‌اندازی linux</string>
     <string name="linux_welcome_start_hint">تصویر پس‌زمینه این پوسته همین حالا بارگیری می‌شود و بقیه پوسته‌های Omarchy (حدود 70 MB) بعد از آن، پشت صحنه.</string>
-    <string name="linux_welcome_start_linux_hint">\u200fLinux حدود 1 GB بارگیری می‌کند، پس Wi-Fi بهتر است، و 3 GB فضا می‌گیرد. نصب آن در پس‌زمینه 10 تا 20 دقیقه طول می‌کشد؛ صفحه اصلی همان لحظه آماده است.</string>
+    <string name="linux_welcome_start_linux_hint">لینوکس حدود 400 MB دانلود می‌کند، پس Wi-Fi بهتر است، و 2 GB فضا می‌گیرد. در پس‌زمینه در چند دقیقه نصب می‌شود؛ صفحهٔ اصلی فوراً آماده است.</string>
     <!-- %1$s: the theme's name, lowercased. -->
     <string name="linux_welcome_getting">در حال دریافت ⁨%1$s⁩</string>
     <string name="linux_welcome_theme_failed">پوسته بارگیری نشد</string>
@@ -140,14 +138,14 @@
     <!-- Settings › linux. -->
     <string name="linux_title">linux</string>
     <string name="linux_removing">در حال حذف linux…</string>
-    <string name="linux_offer_title">\u200farch linux، اختیاری</string>
-    <string name="linux_offer_body">برنامه‌های Linux، ابزارک‌های ترمینال، عامل‌های برنامه‌نویسی، pacman و «فایل‌ها». حدود 1 GB بارگیری و 3 GB فضا؛ در پس‌زمینه نصب می‌شود.</string>
+    <string name="linux_offer_title">debian 13، اختیاری</string>
+    <string name="linux_offer_body">برنامه‌های لینوکس، ابزارک‌های ترمینال، عامل‌های برنامه‌نویسی، apt و فایل‌ها. حدود 400 MB برای دانلود و 2 GB فضا؛ در پس‌زمینه نصب می‌شود.</string>
     <string name="linux_install">نصب linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="one">نصب linux و %d عامل</item>
         <item quantity="other">نصب linux و %d عامل</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <!-- %1$s: the size on disk, like 2.1 GB, or "measuring…". -->
     <string name="linux_installed_size">نصب‌شده · ⁨%1$s⁩</string>
     <string name="linux_measuring">در حال اندازه‌گیری…</string>
@@ -184,9 +182,9 @@
     <string name="linux_notification_channel">نشست Linux</string>
     <!-- Name of the notification channel for what agents and scripts in Linux post with `omalauncher notify`, shown in Android's notification settings. -->
     <string name="linux_notify_channel">عامل‌ها و اسکریپت‌ها</string>
-    <!-- %1$s: the install's phase (download arch linux). -->
+    <!-- %1$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing">در حال نصب Linux · ⁨%1$s⁩</string>
-    <!-- %1$d: percent done, %2$s: the install's phase (download arch linux). -->
+    <!-- %1$d: percent done, %2$s: the install's phase (download debian 13). -->
     <string name="linux_notification_installing_percent">در حال نصب Linux · %1$d%% · ⁨%2$s⁩</string>
     <string name="linux_notification_failed">راه‌اندازی Linux متوقف شد · برای تلاش دوباره تنظیمات › linux را باز کنید</string>
     <string name="linux_notification_removing">در حال حذف Linux</string>
@@ -201,7 +199,7 @@
     <!-- Settings › packages. -->
     <string name="packages_title">بسته‌ها</string>
     <string name="packages_search">جستجوی بسته‌ها</string>
-    <string name="packages_intro">بسته‌های Arch Linux ARM از راه pacman، و AUR از راه yay. نصب هر بسته سیستم را هم به‌روز می‌کند، پس ممکن است کمی طول بکشد. بسته‌های AUR را کاربران فرستاده‌اند و روی همین دستگاه ساخته می‌شوند: اول PKGBUILD آن‌ها را در aur.archlinux.org بررسی کنید.</string>
+    <string name="packages_intro">بسته‌های Debian 13 از طریق APT و نسخه‌های GitHub از طریق Debup. نصب، سیستم را هم به‌روز می‌کند، پس ممکن است طول بکشد. بسته‌های Debup از نسخه‌های GitHub پروژه‌هایشان می‌آیند: اول پروژه را بررسی کن.</string>
     <string name="packages_loading">در حال بارگیری…</string>
     <string name="packages_searching">در حال جستجو…</string>
     <!-- %1$d: how many packages are installed. -->

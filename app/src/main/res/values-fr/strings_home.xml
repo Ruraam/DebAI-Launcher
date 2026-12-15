@@ -42,7 +42,7 @@
     <string name="home_retry">réessayer</string>
     <string name="home_fix_with_agent">corriger avec l’agent</string>
     <string name="home_widget_needs_linux">nécessite Linux</string>
-    <string name="home_widget_needs_linux_text">lance des commandes dans Arch Linux (optionnel)</string>
+    <string name="home_widget_needs_linux_text">exécute des commandes dans le Debian 13 facultatif</string>
     <string name="home_widget_linux_stopped">Linux est arrêté</string>
     <string name="home_start_linux">démarrer</string>
 

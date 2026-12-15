@@ -20,13 +20,13 @@
     <string name="settings_linux_installing">yükleniyor · %1$s</string>
     <string name="settings_linux_failed">kurulum durdu · tekrar dene</string>
     <string name="settings_linux_removing">kaldırılıyor…</string>
-    <string name="settings_linux_not_installed">yüklü değil · terminal uygulamaları ve ajanlar için Arch Linux’u yükle</string>
+    <string name="settings_linux_not_installed">kurulu değil · terminal uygulamaları ve ajanlar için Debian 13 kur</string>
     <string name="settings_agents">kodlama ajanları</string>
     <string name="settings_agents_default">varsayılan: %1$s</string>
     <string name="settings_agents_install">Claude Code, OpenCode, … yükle</string>
     <string name="settings_needs_linux">linux gerekir</string>
     <string name="settings_packages">paketler</string>
-    <string name="settings_packages_subtitle">pacman ve AUR ile Linux uygulamaları ve araçları yükle</string>
+    <string name="settings_packages_subtitle">Linux uygulamalarını ve araçlarını APT ve Debup ile kur</string>
     <string name="settings_home_app">varsayılan ana ekran uygulaması</string>
     <string name="settings_home_app_subtitle">Omalauncher’ı ana ekranın yap</string>
     <string name="settings_local_network">yerel ağ</string>

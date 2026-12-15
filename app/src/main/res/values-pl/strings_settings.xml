@@ -21,18 +21,18 @@
     <string name="settings_linux">linux</string>
     <string name="settings_linux_installed">zainstalowany · usuń</string>
     <string name="settings_linux_stopped">zainstalowany · zatrzymany</string>
-    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <!-- %2$s is the setup stage, like "download debian 13". -->
     <string name="settings_linux_installing_percent">instalowanie %1$d%% · %2$s</string>
     <string name="settings_linux_installing">instalowanie · %1$s</string>
     <string name="settings_linux_failed">konfiguracja przerwana · ponów</string>
     <string name="settings_linux_removing">usuwanie…</string>
-    <string name="settings_linux_not_installed">nie zainstalowano · zainstaluj Arch Linux dla aplikacji terminalowych i agentów</string>
+    <string name="settings_linux_not_installed">niezainstalowany · zainstaluj Debian 13, aby korzystać z aplikacji terminala i agentów</string>
     <string name="settings_agents">agenci kodujący</string>
     <string name="settings_agents_default">domyślny: %1$s</string>
     <string name="settings_agents_install">zainstaluj Claude Code, OpenCode, …</string>
     <string name="settings_needs_linux">wymaga linuksa</string>
     <string name="settings_packages">pakiety</string>
-    <string name="settings_packages_subtitle">instaluj aplikacje i narzędzia Linuksa przez pacman i AUR</string>
+    <string name="settings_packages_subtitle">instaluj aplikacje i narzędzia linuksowe przez APT i Debup</string>
     <!-- Shown while Omalauncher isn't the default home app; tapping asks Android to make it one. -->
     <string name="settings_home_app">domyślna aplikacja ekranu głównego</string>
     <string name="settings_home_app_subtitle">ustaw Omalauncher jako ekran główny</string>

@@ -19,18 +19,18 @@
     <string name="settings_linux">linux</string>
     <string name="settings_linux_installed">نصب‌شده · حذف</string>
     <string name="settings_linux_stopped">نصب‌شده · متوقف</string>
-    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <!-- %2$s is the setup stage, like "download debian 13". -->
     <string name="settings_linux_installing_percent">در حال نصب %1$d%% · ⁨%2$s⁩</string>
     <string name="settings_linux_installing">در حال نصب · ⁨%1$s⁩</string>
     <string name="settings_linux_failed">راه‌اندازی متوقف شد · تلاش دوباره</string>
     <string name="settings_linux_removing">در حال حذف…</string>
-    <string name="settings_linux_not_installed">نصب نشده · برای برنامه‌های ترمینال و عامل‌ها Arch Linux را نصب کنید</string>
+    <string name="settings_linux_not_installed">نصب نشده · Debian 13 را برای برنامه‌های ترمینال و عامل‌ها نصب کن</string>
     <string name="settings_agents">عامل‌های برنامه‌نویسی</string>
     <string name="settings_agents_default">پیش‌فرض: ⁨%1$s⁩</string>
     <string name="settings_agents_install">نصب ⁨Claude Code⁩، ⁨OpenCode⁩، …</string>
     <string name="settings_needs_linux">نیاز به linux</string>
     <string name="settings_packages">بسته‌ها</string>
-    <string name="settings_packages_subtitle">نصب برنامه‌ها و ابزارهای Linux با pacman و AUR</string>
+    <string name="settings_packages_subtitle">برنامه‌ها و ابزارهای لینوکس را با APT و Debup نصب کن</string>
     <!-- Shown while Omalauncher isn't the default home app; tapping asks Android to make it one. -->
     <string name="settings_home_app">برنامه صفحه اصلی پیش‌فرض</string>
     <string name="settings_home_app_subtitle">استفاده از Omalauncher به‌عنوان صفحه اصلی</string>

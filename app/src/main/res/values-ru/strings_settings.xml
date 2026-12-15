@@ -22,13 +22,13 @@
     <string name="settings_linux_installing">установка · %1$s</string>
     <string name="settings_linux_failed">установка остановлена · повторить</string>
     <string name="settings_linux_removing">удаление…</string>
-    <string name="settings_linux_not_installed">не установлен · установите Arch Linux для терминальных приложений и агентов</string>
+    <string name="settings_linux_not_installed">не установлено · установи Debian 13 для приложений терминала и агентов</string>
     <string name="settings_agents">ИИ-агенты</string>
     <string name="settings_agents_default">по умолчанию: %1$s</string>
     <string name="settings_agents_install">установить Claude Code, OpenCode, …</string>
     <string name="settings_needs_linux">нужен linux</string>
     <string name="settings_packages">пакеты</string>
-    <string name="settings_packages_subtitle">Linux-приложения и инструменты из pacman и AUR</string>
+    <string name="settings_packages_subtitle">устанавливай приложения и инструменты Linux через APT и Debup</string>
     <string name="settings_home_app">лаунчер по умолчанию</string>
     <string name="settings_home_app_subtitle">сделать Omalauncher главным экраном</string>
     <string name="settings_local_network">локальная сеть</string>

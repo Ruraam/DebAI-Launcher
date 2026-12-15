@@ -3,19 +3,17 @@
      screen (packages_), the licenses screen (licenses_), and the share activity (ShareInActivity). -->
 <resources>
     <!-- The phases of a fresh install, as the setup screen lists them. -->
-    <string name="linux_stage_download">tải xuống arch linux</string>
+    <string name="linux_stage_download">tải debian 13</string>
     <string name="linux_stage_extract">giải nén hệ thống</string>
-    <string name="linux_stage_configure">cấu hình pacman</string>
-    <string name="linux_stage_packages">cài ứng dụng của omarchy</string>
+    <string name="linux_stage_configure">cấu hình debian</string>
+    <string name="linux_stage_packages">cài đặt gói</string>
     <string name="linux_stage_agents">cài tác nhân lập trình</string>
     <string name="linux_stage_agents_named">cài %1$s</string>
 
     <!-- What setup is doing right now; settings shows these lowercased during a system update. -->
-    <string name="linux_step_download">Đang tải xuống Arch Linux ARM</string>
+    <string name="linux_step_download">Đang tải Debian 13 ARM64</string>
     <string name="linux_step_configure">Đang cấu hình hệ thống</string>
     <string name="linux_step_forks">Đang kiểm tra chương trình có khởi chạy được không</string>
-    <string name="linux_step_keyring">Đang khởi tạo keyring của pacman</string>
-    <string name="linux_step_no_kernel">Đang xóa gói kernel</string>
     <string name="linux_step_packages">Đang cài đặt gói</string>
     <string name="linux_step_keymap">Đang biên dịch keymap</string>
     <string name="linux_step_cliamp">Đang cài đặt cliamp</string>
@@ -80,14 +78,14 @@
 
     <!-- The first-run screen. -->
     <string name="linux_welcome_title">omarchy trên màn hình chính</string>
-    <string name="linux_welcome_body">Chủ đề và hình nền của Omarchy, ứng dụng Android của bạn và tiện ích trên màn hình chính. Arch Linux bổ sung ứng dụng terminal và tác nhân lập trình, ngay bây giờ hoặc sau này trong cài đặt.</string>
+    <string name="linux_welcome_body">Chủ đề và hình nền Omarchy, ứng dụng Android của bạn và tiện ích màn hình chính. Debian 13 bổ sung ứng dụng terminal và tác nhân lập trình, ngay bây giờ hoặc sau trong cài đặt.</string>
     <string name="linux_welcome_linux">linux</string>
-    <string name="linux_welcome_choice">cài đặt cả Arch Linux</string>
-    <string name="linux_welcome_choice_detail">ứng dụng terminal, tác nhân, pacman · tải ~1 GB, chiếm 3 GB</string>
+    <string name="linux_welcome_choice">thiết lập cả Debian 13</string>
+    <string name="linux_welcome_choice_detail">ứng dụng terminal, tác nhân, apt và debup · tải ~400 MB, dung lượng 2 GB</string>
     <string name="linux_welcome_start">bắt đầu</string>
     <string name="linux_welcome_start_linux">bắt đầu và cài đặt linux</string>
     <string name="linux_welcome_start_hint">Tải xuống hình nền của chủ đề ngay bây giờ và các chủ đề khác của Omarchy (khoảng 70 MB) trong nền.</string>
-    <string name="linux_welcome_start_linux_hint">Linux tải xuống khoảng 1 GB, nên dùng Wi-Fi, và chiếm 3 GB dung lượng. Quá trình cài đặt chạy trong nền khoảng 10 đến 20 phút; màn hình chính dùng được ngay.</string>
+    <string name="linux_welcome_start_linux_hint">Linux tải xuống khoảng 400 MB, nên dùng Wi-Fi là tốt nhất, và chiếm 2 GB dung lượng. Nó cài đặt trong nền trong vài phút; màn hình chính sẵn sàng ngay.</string>
     <string name="linux_welcome_getting">đang tải %1$s</string>
     <string name="linux_welcome_theme_failed">chưa tải xuống được chủ đề</string>
     <string name="linux_welcome_wallpaper">tải xuống hình nền của chủ đề</string>
@@ -112,13 +110,13 @@
     <!-- Settings › linux. -->
     <string name="linux_title">linux</string>
     <string name="linux_removing">đang xóa linux…</string>
-    <string name="linux_offer_title">arch linux, không bắt buộc</string>
-    <string name="linux_offer_body">Ứng dụng Linux, tiện ích terminal, tác nhân lập trình, pacman và Tệp. Tải xuống khoảng 1 GB và chiếm 3 GB dung lượng; cài đặt trong nền.</string>
+    <string name="linux_offer_title">debian 13, tùy chọn</string>
+    <string name="linux_offer_body">Ứng dụng Linux, tiện ích terminal, tác nhân lập trình, apt và Tệp. Khoảng 400 MB để tải và 2 GB dung lượng; cài đặt trong nền.</string>
     <string name="linux_install">cài đặt linux</string>
     <plurals name="linux_install_with_agents">
         <item quantity="other">cài đặt linux và %d tác nhân</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">đã cài đặt · %1$s</string>
     <string name="linux_measuring">đang đo…</string>
     <string name="linux_remove">xóa linux</string>
@@ -166,7 +164,7 @@
     <!-- Settings › packages. -->
     <string name="packages_title">gói</string>
     <string name="packages_search">tìm gói</string>
-    <string name="packages_intro">Gói Arch Linux ARM qua pacman, và AUR qua yay. Khi cài đặt, hệ thống cũng được cập nhật nên có thể mất một lúc. Gói AUR do người dùng gửi lên và được biên dịch trên thiết bị: hãy kiểm tra PKGBUILD của gói trên aur.archlinux.org trước.</string>
+    <string name="packages_intro">Gói Debian 13 qua APT, và bản phát hành GitHub qua Debup. Cài đặt cũng cập nhật hệ thống, nên có thể mất một lúc. Gói Debup đến từ bản phát hành GitHub của dự án: hãy kiểm tra dự án trước.</string>
     <string name="packages_loading">đang tải…</string>
     <string name="packages_searching">đang tìm…</string>
     <string name="packages_installed">đã cài đặt (%1$d)</string>
