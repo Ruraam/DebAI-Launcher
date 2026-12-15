@@ -250,6 +250,7 @@
     <string name="licenses_use_kotlin">بيئة تشغيل اللغة</string>
     <string name="licenses_use_commons_compress">يفك ضغط التنزيلات</string>
     <string name="licenses_use_androidsvg">يرسم أيقونات SVG</string>
+    <string name="licenses_use_debian_logo">شعار التوزيعة المعروض في أداة Fetch</string>
     <string name="licenses_use_zxing">يرسم رموز QR التي تُشارَك بها الأدوات</string>
     <string name="licenses_use_json">يقرأ JSON ويكتبه</string>
     <string name="licenses_use_ghostty">محرك omaterminal</string>

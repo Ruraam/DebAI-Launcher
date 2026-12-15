@@ -235,6 +235,7 @@
     <string name="licenses_use_kotlin">언어 런타임</string>
     <string name="licenses_use_commons_compress">다운로드 압축 해제</string>
     <string name="licenses_use_androidsvg">SVG 아이콘 그리기</string>
+    <string name="licenses_use_debian_logo">Fetch 위젯에 표시되는 배포판 로고</string>
     <string name="licenses_use_zxing">위젯 공유에 쓰는 QR 코드 그리기</string>
     <string name="licenses_use_json">JSON 읽기 및 쓰기</string>
     <string name="licenses_use_ghostty">omaterminal의 엔진</string>

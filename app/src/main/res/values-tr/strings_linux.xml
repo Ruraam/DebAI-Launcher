@@ -184,6 +184,7 @@
     <string name="licenses_use_kotlin">dil çalışma zamanı</string>
     <string name="licenses_use_commons_compress">indirilenleri açar</string>
     <string name="licenses_use_androidsvg">SVG simgeleri çizer</string>
+    <string name="licenses_use_debian_logo">Fetch widget\'ında gösterilen dağıtım logosu</string>
     <string name="licenses_use_zxing">widget paylaşımında kullanılan QR kodlarını çizer</string>
     <string name="licenses_use_json">JSON okur ve yazar</string>
     <string name="licenses_use_ghostty">omaterminal’in motoru</string>

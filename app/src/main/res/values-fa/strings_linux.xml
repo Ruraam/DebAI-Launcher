@@ -238,6 +238,7 @@
     <string name="licenses_use_kotlin">محیط اجرای زبان</string>
     <string name="licenses_use_commons_compress">فایل‌های بارگیری‌شده را استخراج می‌کند</string>
     <string name="licenses_use_androidsvg">نمادهای SVG را رسم می‌کند</string>
+    <string name="licenses_use_debian_logo">لوگوی توزیع که در ویجت Fetch نمایش داده می‌شود</string>
     <string name="licenses_use_zxing">کدهای QR هم‌رسانی ابزارک‌ها را رسم می‌کند</string>
     <string name="licenses_use_json">\u200fJSON را می‌خواند و می‌نویسد</string>
     <string name="licenses_use_ghostty">موتور omaterminal</string>

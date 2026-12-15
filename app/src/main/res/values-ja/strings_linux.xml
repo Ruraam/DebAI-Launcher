@@ -181,6 +181,7 @@
     <string name="licenses_use_kotlin">言語ランタイム</string>
     <string name="licenses_use_commons_compress">ダウンロードの展開</string>
     <string name="licenses_use_androidsvg">SVG アイコンの描画</string>
+    <string name="licenses_use_debian_logo">Fetchウィジェットに表示されるディストロロゴ</string>
     <string name="licenses_use_zxing">ウィジェット共有用 QR コードの描画</string>
     <string name="licenses_use_json">JSON の読み書き</string>
     <string name="licenses_use_ghostty">omaterminal のエンジン</string>

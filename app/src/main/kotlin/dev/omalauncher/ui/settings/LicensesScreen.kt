@@ -175,6 +175,13 @@ private val COMPONENTS =
             "https://commons.apache.org/proper/commons-compress/",
         ),
         Component("AndroidSVG", R.string.licenses_use_androidsvg, APACHE, "Copyright 2013 Paul LeBeau, Cave Rock Software Ltd.", "https://bigbadaboom.github.io/androidsvg/"),
+        Component(
+            "Debian open logo (swirl)",
+            R.string.licenses_use_debian_logo,
+            "lgpl-3.0",
+            "Copyright (C) 1999 Software in the Public Interest, Inc. Swirl created by Raul Silva. From the official openlogo-nd.svg, under the LGPL 3.0 or CC-BY-SA 3.0; the LGPL adds to the GPL 3.0 below it.",
+            "https://www.debian.org/logos/",
+        ),
         Component("ZXing", R.string.licenses_use_zxing, APACHE, "Copyright 2007-2025 ZXing authors", "https://github.com/zxing/zxing"),
         Component("JSON-java", R.string.licenses_use_json, "public-domain", "Public Domain.", "https://github.com/stleary/JSON-java"),
     )

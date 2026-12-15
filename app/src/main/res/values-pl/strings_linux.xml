@@ -244,6 +244,7 @@
     <string name="licenses_use_kotlin">środowisko uruchomieniowe języka</string>
     <string name="licenses_use_commons_compress">rozpakowuje pobrane pliki</string>
     <string name="licenses_use_androidsvg">rysuje ikony SVG</string>
+    <string name="licenses_use_debian_logo">logo dystrybucji pokazany w widżecie Fetch</string>
     <string name="licenses_use_zxing">rysuje kody QR, którymi udostępnia się widżety</string>
     <string name="licenses_use_json">odczytuje i zapisuje JSON</string>
     <string name="licenses_use_ghostty">silnik omaterminal</string>
