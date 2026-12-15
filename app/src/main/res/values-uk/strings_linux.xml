@@ -43,7 +43,6 @@
     <string name="linux_updates_all">оновити все</string>
     <string name="linux_updates_blocked">буде видалено обов’язковий пакунок, тому нічого не змінено</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">оновлення</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d оновлення доступно</item><item quantity="other">%1$d оновлень доступно</item></plurals>
     <string name="linux_error_cant_replace">не вдається замінити %1$s</string>
 

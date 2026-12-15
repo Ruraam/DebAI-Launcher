@@ -40,7 +40,6 @@
     <string name="linux_updates_all">aktualizovat vše</string>
     <string name="linux_updates_blocked">došlo by k odebrání nezbytného balíčku, takže se nic nezměnilo</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">aktualizace</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d aktualizace je k dispozici</item><item quantity="other">%1$d aktualizací je k dispozici</item></plurals>
     <string name="linux_error_rootfs_mismatch">stažení Debianu neodpovídá očekávanému kontrolnímu součtu; nic nebylo nainstalováno, zkuste to znovu</string>
     <string name="linux_error_cant_replace">nelze nahradit %1$s</string>

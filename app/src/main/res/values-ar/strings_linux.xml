@@ -64,7 +64,6 @@
     <string name="linux_updates_all">تحديث الكل</string>
     <string name="linux_updates_blocked">سيُزال حزمة أساسية؛ لم يتغير شيء</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">جارٍ التحديث</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d تحديث متاح</item><item quantity="other">%1$d تحديث متاح</item></plurals>
     <string name="linux_error_cant_replace">تعذر استبدال %1$s</string>
 

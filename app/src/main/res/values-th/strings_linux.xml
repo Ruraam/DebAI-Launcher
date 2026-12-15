@@ -37,7 +37,6 @@
     <string name="linux_updates_all">อัปเดตทั้งหมด</string>
     <string name="linux_updates_blocked">แพ็กเกจจำเป็นจะถูกนำออก จึงไม่มีการเปลี่ยนแปลงใดๆ</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">กำลังอัปเดต</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d รายการอัปเดตพร้อมใช้งาน</item><item quantity="other">%1$d รายการอัปเดตพร้อมใช้งาน</item></plurals>
     <string name="linux_error_rootfs_mismatch">การดาวน์โหลด Debian ไม่ตรงกับเช็คซัมที่คาดไว้ ไม่ได้ติดตั้งอะไรเลย ลองอีกครั้ง</string>
     <string name="linux_error_cant_replace">ไม่สามารถแทนที่ %1$s</string>

@@ -46,7 +46,6 @@
     <string name="linux_updates_all">cập nhật tất cả</string>
     <string name="linux_updates_blocked">một gói thiết yếu sẽ bị xóa nên không có gì thay đổi</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">đang cập nhật</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d bản cập nhật</item><item quantity="other">%1$d bản cập nhật</item></plurals>
     <string name="linux_error_cant_replace">không thể thay thế %1$s</string>
 

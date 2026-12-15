@@ -40,7 +40,6 @@
     <string name="linux_updates_all">perbarui semua</string>
     <string name="linux_updates_blocked">paket esensial akan dihapus; tidak ada yang diubah</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">memperbarui</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d pembaruan tersedia</item><item quantity="other">%1$d pembaruan tersedia</item></plurals>
     <string name="linux_error_cant_replace">tidak dapat mengganti %1$s</string>
 

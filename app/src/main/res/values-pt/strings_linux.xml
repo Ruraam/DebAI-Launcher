@@ -42,7 +42,6 @@
     <string name="linux_updates_all">atualizar tudo</string>
     <string name="linux_updates_blocked">um pacote essencial seria removido; nada foi alterado</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">atualizando</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d atualização disponível</item><item quantity="other">%1$d atualizações disponíveis</item></plurals>
     <string name="linux_error_cant_replace">não é possível substituir %1$s</string>
 

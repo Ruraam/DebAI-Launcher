@@ -38,7 +38,6 @@
     <string name="linux_updates_all">összes frissítése</string>
     <string name="linux_updates_blocked">egy alapvető csomag eltávolításra kerülne, ezért semmi sem változott</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">frissítés</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d frissítés érhető el</item><item quantity="other">%1$d frissítés érhető el</item></plurals>
     <string name="linux_error_rootfs_mismatch">a Debian-letöltés ellenőrzőösszege nem egyezik a várttal; semmi sem települt, próbálja újra</string>
     <string name="linux_error_cant_replace">%1$s cseréje nem lehetséges</string>

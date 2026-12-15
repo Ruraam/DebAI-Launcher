@@ -60,7 +60,6 @@
     <string name="linux_updates_all">update all</string>
     <string name="linux_updates_blocked">an essential package would be removed, so nothing was changed</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">updating</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d update available</item><item quantity="other">%1$d updates available</item></plurals>
     <string name="linux_error_cant_replace">can\'t replace %1$s</string>
 

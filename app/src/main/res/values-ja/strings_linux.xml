@@ -40,7 +40,6 @@
     <string name="linux_updates_all">すべて更新</string>
     <string name="linux_updates_blocked">必須パッケージが削除されるため、何も変更していません</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">更新中</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d件のアップデート</item><item quantity="other">%1$d件のアップデート</item></plurals>
     <string name="linux_error_cant_replace">%1$sを置換できません</string>
 

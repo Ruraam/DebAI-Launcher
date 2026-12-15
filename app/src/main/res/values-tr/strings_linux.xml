@@ -41,7 +41,6 @@
     <string name="linux_updates_all">tümünü güncelle</string>
     <string name="linux_updates_blocked">temel bir paket kaldırılacaktı; hiçbir şey değiştirilmedi</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">güncelleniyor</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d güncelleme kullanılabilir</item><item quantity="other">%1$d güncelleme kullanılabilir</item></plurals>
     <string name="linux_error_cant_replace">%1$s değiştirilemiyor</string>
 

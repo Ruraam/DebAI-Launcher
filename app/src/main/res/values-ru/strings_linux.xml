@@ -43,7 +43,6 @@
     <string name="linux_updates_all">обновить всё</string>
     <string name="linux_updates_blocked">будет удалён обязательный пакет, поэтому ничего не изменено</string>
     <string name="linux_updates_apt">APT</string>
-    <string name="linux_job_updating">обновление</string>
     <plurals name="linux_updates_count"><item quantity="one">%1$d обновление доступно</item><item quantity="other">%1$d обновлений доступно</item></plurals>
     <string name="linux_error_cant_replace">не удаётся заменить %1$s</string>
 
