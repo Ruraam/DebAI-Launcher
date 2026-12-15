@@ -22,8 +22,15 @@ Le script :
 
 1. installe la suite `trixie` `arm64` (`main` officiel HTTPS, signatures
    du dépôt vérifiées par mmdebstrap) en variante `minbase`, plus la
-   liste explicite de paquets (en-tête du script, reprise du tableau
-   vérifié de `ROOTFS-DESIGN.md` §6) ;
+   liste explicite de paquets du script (tableau vérifié dans
+   `ROOTFS-DESIGN.md` §6 ; renommages vs la liste Arch :
+   `ttf-dejavu`→`fonts-dejavu-core`,
+   `ttf-jetbrains-mono`→`fonts-jetbrains-mono`, `fd`→`fd-find`,
+   `inetutils`→`hostname`, `pulseaudio-alsa`→`libasound2-plugins` ;
+   absents de trixie donc non inclus : `dua-cli`,
+   `ttf-nerd-fonts-symbols-mono`) ;
+   le mode `unshare` de mmdebstrap écrit comme l'utilisateur mappé du
+   namespace, donc le scratch `mktemp` (0700) est passé en 0755 ;
 2. écrit la configuration guest : sources deb822 HTTPS signées,
    `APT::Sandbox::User "root"` (**dérogation PRoot justifiée** : l'utilisateur
    `_apt` ne peut pas exister sous PRoot — les signatures restent
