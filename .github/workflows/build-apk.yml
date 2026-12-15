@@ -1,0 +1,96 @@
+name: Build validation APK
+
+# Manual only: builds the foss debug APK with proot, sherpa-onnx and
+# libghostty-vt included, and uploads it as an artifact for on-device
+# validation (docs/PHASE1-REPORT.md section 6/7). The ci.yml build skips
+# proot, and an APK without it runs no Linux command. The APK's
+# applicationId is dev.debailauncher, so it installs alongside the
+# existing Omalauncher and never replaces it or its data.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build foss debug APK with proot
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        id: jdk17
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-java@v6
+        id: jdk25
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The NDK and cmake the fetch scripts pin; installed up front so the
+      # builds below do not download them mid-run.
+      - name: Install the NDK and cmake
+        run: |
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+          [ -d "$ANDROID_HOME/cmake/$cmake" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;$cmake" >/dev/null
+
+      - name: Install bsdtar for fetch-proot.sh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools
+
+      # libghostty-vt, the built-in terminal's engine, host build skipped:
+      # only the APK's arm64 library is needed here.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/zig
+            ~/.cache/zig
+          key: ghostty-vt-${{ runner.os }}-${{ hashFiles('scripts/fetch-ghostty-vt.sh') }}
+
+      - name: Build libghostty-vt
+        run: HOST=0 scripts/fetch-ghostty-vt.sh
+
+      - name: Build proot into the app's jniLibs
+        run: scripts/fetch-proot.sh
+
+      # sherpa-onnx, the library voice runs on: the app doesn't compile
+      # without it. Kept until the script changes, as in ci.yml.
+      - uses: actions/cache@v6
+        id: sherpa
+        with:
+          path: app/libs
+          key: sherpa-onnx-${{ runner.os }}-${{ hashFiles('scripts/fetch-sherpa.sh') }}
+
+      - name: Build sherpa-onnx
+        if: steps.sherpa.outputs.cache-hit != 'true'
+        env:
+          JAVA_HOME: ${{ steps.jdk17.outputs.path }}
+        run: scripts/fetch-sherpa.sh
+
+      - name: Assemble the foss debug APK
+        env:
+          JAVA_HOME: ${{ steps.jdk25.outputs.path }}
+        run: ./gradlew :app:assembleFossDebug
+
+      - name: Check the APK carries proot
+        run: |
+          apk=app/build/outputs/apk/foss/debug/app-foss-debug.apk
+          unzip -l "$apk" | grep -E 'lib/arm64-v8a/lib(proot|proot-loader|talloc)\.so'
+          sha256sum "$apk"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: debai-launcher-foss-debug
+          path: app/build/outputs/apk/foss/debug/app-foss-debug.apk
+          if-no-files-found: error
+          retention-days: 30
