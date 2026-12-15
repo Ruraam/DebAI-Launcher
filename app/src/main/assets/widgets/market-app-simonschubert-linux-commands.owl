@@ -179,7 +179,7 @@ app "linux commands" {
   // list stays under owl's 1000 items. Packages with a page in the library show on the start page.
   source pkgs = cmd("dpkg-query -W 2>/dev/null | awk '{print $1}' | grep -Ev '^(lib|python3-|perl-|lua-|ruby-|node-|haskell-|fonts-|ttf-|otf-|noto-|x11-|xorg-|qt[56]-|gstreamer)'") every 10m optional
   // The one URL that changes: a page under the same assets folder as the indexes.
-  source page = http("https://raw.githubusercontent.com/SimonSchubert/LinuxCommandLibrary/master/assets/${url}") every 24h timeout 15s status
+  source page = http("https://raw.githubusercontent.com/SimonSchubert/LinuxCommandLibrary/master/assets/${enc(join(map(split(url, "/"), s => enc(s)), "/"))}") every 24h timeout 15s status
 
   let ready = page != null && page != was
   let doc = ready && page.ok ? page.out : ""
