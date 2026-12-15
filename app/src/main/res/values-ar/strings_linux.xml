@@ -220,6 +220,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">الكل</string>
+    <string name="packages_state_installed">مثبتة</string>
+    <string name="packages_state_available">متاح</string>
+    <string name="packages_state_updates">تحديثات</string>
+    <string name="packages_history_title">السجل</string>
+    <string name="packages_quota">حصة GitHub ‏%1$d/%2$d</string>
+    <string name="packages_detail_version">الإصدار</string>
+    <string name="packages_detail_architecture">البنية</string>
+    <string name="packages_detail_source">المصدر</string>
+    <string name="packages_detail_repository">المستودع</string>
+    <string name="packages_detail_maintainer">المشرف</string>
+    <string name="packages_detail_scripts">سكربتات الصيانة</string>
+    <string name="packages_detail_files">الملفات</string>
+    <string name="packages_detail_inspect">فحص</string>
+    <string name="packages_inspect_unavailable">الفحص غير متاح في هذا الإصدار</string>
     <!-- %1$d: how many packages are installed. -->
     <string name="packages_installed">المثبتة (%1$d)</string>
     <string name="packages_none">لا حزم مطابقة</string>

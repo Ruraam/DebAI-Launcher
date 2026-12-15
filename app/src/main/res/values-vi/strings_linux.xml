@@ -180,6 +180,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">Tất cả</string>
+    <string name="packages_state_installed">Đã cài đặt</string>
+    <string name="packages_state_available">Khả dụng</string>
+    <string name="packages_state_updates">Cập nhật</string>
+    <string name="packages_history_title">Lịch sử</string>
+    <string name="packages_quota">Hạn ngạch GitHub %1$d/%2$d</string>
+    <string name="packages_detail_version">Phiên bản</string>
+    <string name="packages_detail_architecture">Kiến trúc</string>
+    <string name="packages_detail_source">Nguồn</string>
+    <string name="packages_detail_repository">Kho lưu trữ</string>
+    <string name="packages_detail_maintainer">Người bảo trì</string>
+    <string name="packages_detail_scripts">Kịch bản gói</string>
+    <string name="packages_detail_files">Tệp</string>
+    <string name="packages_detail_inspect">Kiểm tra</string>
+    <string name="packages_inspect_unavailable">Kiểm tra không khả dụng ở phiên bản này</string>
     <string name="packages_installed">đã cài đặt (%1$d)</string>
     <string name="packages_none">không có gói nào khớp</string>
     <plurals name="packages_results">

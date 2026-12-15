@@ -166,6 +166,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">すべて</string>
+    <string name="packages_state_installed">インストール済み</string>
+    <string name="packages_state_available">利用可能</string>
+    <string name="packages_state_updates">更新</string>
+    <string name="packages_history_title">履歴</string>
+    <string name="packages_quota">GitHub クォータ %1$d/%2$d</string>
+    <string name="packages_detail_version">バージョン</string>
+    <string name="packages_detail_architecture">アーキテクチャ</string>
+    <string name="packages_detail_source">ソース</string>
+    <string name="packages_detail_repository">リポジトリ</string>
+    <string name="packages_detail_maintainer">メンテナー</string>
+    <string name="packages_detail_scripts">メンテナスクリプト</string>
+    <string name="packages_detail_files">ファイル</string>
+    <string name="packages_detail_inspect">調査</string>
+    <string name="packages_inspect_unavailable">このバージョンでは検査できません</string>
     <string name="packages_installed">インストール済み（%1$d）</string>
     <string name="packages_none">一致するパッケージがありません</string>
     <plurals name="packages_results">

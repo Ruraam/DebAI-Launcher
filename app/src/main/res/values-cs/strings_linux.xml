@@ -160,6 +160,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">Vše</string>
+    <string name="packages_state_installed">Nainstalované</string>
+    <string name="packages_state_available">Dostupné</string>
+    <string name="packages_state_updates">Aktualizace</string>
+    <string name="packages_history_title">Historie</string>
+    <string name="packages_quota">Kvóta GitHubu %1$d/%2$d</string>
+    <string name="packages_detail_version">Verze</string>
+    <string name="packages_detail_architecture">Architektura</string>
+    <string name="packages_detail_source">Zdroj</string>
+    <string name="packages_detail_repository">Repozitář</string>
+    <string name="packages_detail_maintainer">Údržbář</string>
+    <string name="packages_detail_scripts">Skripty balíčku</string>
+    <string name="packages_detail_files">Soubory</string>
+    <string name="packages_detail_inspect">Zkontrolovat</string>
+    <string name="packages_inspect_unavailable">Kontrola v této verzi Debup není k dispozici</string>
     <string name="packages_installed">nainstalované (%1$d)</string>
     <string name="packages_none">neodpovídá žádný balíček</string>
     <plurals name="packages_results">

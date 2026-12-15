@@ -169,6 +169,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">alle</string>
+    <string name="packages_state_installed">installiert</string>
+    <string name="packages_state_available">verfügbar</string>
+    <string name="packages_state_updates">aktualisierungen</string>
+    <string name="packages_history_title">verlauf</string>
+    <string name="packages_quota">GitHub-Kontingent %1$d/%2$d</string>
+    <string name="packages_detail_version">version</string>
+    <string name="packages_detail_architecture">architektur</string>
+    <string name="packages_detail_source">quelle</string>
+    <string name="packages_detail_repository">repository</string>
+    <string name="packages_detail_maintainer">maintainer</string>
+    <string name="packages_detail_scripts">maintainer-skripte</string>
+    <string name="packages_detail_files">dateien</string>
+    <string name="packages_detail_inspect">prüfen</string>
+    <string name="packages_inspect_unavailable">inspektion auf dieser debup-version nicht verfügbar</string>
     <string name="packages_installed">installiert (%1$d)</string>
     <string name="packages_none">kein paket passt</string>
     <plurals name="packages_results">

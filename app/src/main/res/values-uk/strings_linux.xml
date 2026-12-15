@@ -167,6 +167,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">Усі</string>
+    <string name="packages_state_installed">Установлено</string>
+    <string name="packages_state_available">Доступно</string>
+    <string name="packages_state_updates">Оновлення</string>
+    <string name="packages_history_title">Історія</string>
+    <string name="packages_quota">Квота GitHub %1$d/%2$d</string>
+    <string name="packages_detail_version">Версія</string>
+    <string name="packages_detail_architecture">Архітектура</string>
+    <string name="packages_detail_source">Джерело</string>
+    <string name="packages_detail_repository">Репозиторій</string>
+    <string name="packages_detail_maintainer">Супроводжувач</string>
+    <string name="packages_detail_scripts">Скрипти пакета</string>
+    <string name="packages_detail_files">Файли</string>
+    <string name="packages_detail_inspect">Перевірити</string>
+    <string name="packages_inspect_unavailable">Перевірка недоступна в цій версії</string>
     <string name="packages_installed">встановлені (%1$d)</string>
     <string name="packages_none">немає відповідних пакетів</string>
     <plurals name="packages_results">

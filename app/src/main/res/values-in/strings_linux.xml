@@ -167,6 +167,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">Semua</string>
+    <string name="packages_state_installed">Terinstal</string>
+    <string name="packages_state_available">Tersedia</string>
+    <string name="packages_state_updates">Pembaruan</string>
+    <string name="packages_history_title">Riwayat</string>
+    <string name="packages_quota">Kuota GitHub %1$d/%2$d</string>
+    <string name="packages_detail_version">Versi</string>
+    <string name="packages_detail_architecture">Arsitektur</string>
+    <string name="packages_detail_source">Sumber</string>
+    <string name="packages_detail_repository">Repositori</string>
+    <string name="packages_detail_maintainer">Pemelihara</string>
+    <string name="packages_detail_scripts">Skrip pemeliharaan</string>
+    <string name="packages_detail_files">Berkas</string>
+    <string name="packages_detail_inspect">Periksa</string>
+    <string name="packages_inspect_unavailable">Pemeriksaan tidak tersedia di versi ini</string>
     <string name="packages_installed">terinstal (%1$d)</string>
     <string name="packages_none">tidak ada paket yang cocok</string>
     <plurals name="packages_results">

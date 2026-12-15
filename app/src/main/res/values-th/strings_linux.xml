@@ -154,6 +154,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">ทั้งหมด</string>
+    <string name="packages_state_installed">ติดตั้งแล้ว</string>
+    <string name="packages_state_available">พร้อมใช้</string>
+    <string name="packages_state_updates">อัปเดต</string>
+    <string name="packages_history_title">ประวัติ</string>
+    <string name="packages_quota">โควตา GitHub %1$d/%2$d</string>
+    <string name="packages_detail_version">เวอร์ชัน</string>
+    <string name="packages_detail_architecture">สถาปัตยกรรม</string>
+    <string name="packages_detail_source">แหล่งที่มา</string>
+    <string name="packages_detail_repository">คลัง</string>
+    <string name="packages_detail_maintainer">ผู้ดูแล</string>
+    <string name="packages_detail_scripts">สคริปต์แพ็กเกจ</string>
+    <string name="packages_detail_files">ไฟล์</string>
+    <string name="packages_detail_inspect">ตรวจสอบ</string>
+    <string name="packages_inspect_unavailable">การตรวจสอบไม่พร้อมในเวอร์ชันนี้</string>
     <string name="packages_installed">ติดตั้งแล้ว (%1$d)</string>
     <string name="packages_none">ไม่พบแพ็กเกจที่ตรงกัน</string>
     <plurals name="packages_results">

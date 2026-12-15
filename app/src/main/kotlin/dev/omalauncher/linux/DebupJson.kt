@@ -1,5 +1,32 @@
 package dev.omalauncher.linux
 
+internal data class HistoryEntry(
+    val id: Long,
+    val time: String,
+    val action: String,
+    val packageName: String,
+    val repo: String?,
+    val source: String?,
+    val oldVersion: String?,
+    val newVersion: String?,
+    val success: Boolean,
+    val error: String?,
+)
+
+internal data class InspectInfo(
+    val repo: String,
+    val packageName: String,
+    val version: String,
+    val architecture: String?,
+    val description: String,
+    val maintainer: String,
+    val tag: String,
+    val sizeBytes: Long?,
+    val sha256: String,
+    val scripts: Map<String, String>,
+    val files: List<String>,
+)
+
 internal object DebupJson {
     fun parsePlanId(out: String): String? {
         val last = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.lastOrNull() ?: return null
@@ -19,6 +46,80 @@ internal object DebupJson {
             }
         }
         return line
+    }
+
+    private fun rootOf(
+        out: String,
+        command: String,
+    ): Map<*, *>? {
+        val root = runCatching { Parser(out).parse() }.getOrNull() as? Map<*, *> ?: return null
+        if ((root["schema"] as? Number)?.toLong() != 1L) return null
+        if (root["command"] != null && root["command"] != command) return null
+        return root
+    }
+
+    fun parseCatalog(out: String): List<Package>? {
+        val root = rootOf(out, "catalog") ?: return null
+        val entries = root["entries"] as? List<*> ?: return null
+        return entries.mapNotNull { entry ->
+            val obj = entry as? Map<*, *> ?: return@mapNotNull null
+            val name = obj["name"] as? String ?: return@mapNotNull null
+            val repo = obj["repo"] as? String ?: return@mapNotNull null
+            Package(name, "", "", repo, installed = false, debupRepo = repo)
+        }
+    }
+
+    fun parseHistory(out: String): List<HistoryEntry>? {
+        val root = rootOf(out, "history") ?: return null
+        val entries = root["entries"] as? List<*> ?: return null
+        return entries.mapNotNull { entry ->
+            val obj = entry as? Map<*, *> ?: return@mapNotNull null
+            HistoryEntry(
+                id = (obj["id"] as? Number)?.toLong() ?: 0,
+                time = obj["time"] as? String ?: "",
+                action = obj["action"] as? String ?: "",
+                packageName = obj["package"] as? String ?: return@mapNotNull null,
+                repo = obj["repo"] as? String,
+                source = obj["source"] as? String,
+                oldVersion = obj["old_version"] as? String,
+                newVersion = obj["new_version"] as? String,
+                success = obj["success"] as? Boolean ?: false,
+                error = obj["error"] as? String,
+            )
+        }
+    }
+
+    fun parseQuota(out: String): Pair<Int, Int>? {
+        val root = rootOf(out, "stats") ?: return null
+        val quota = root["quota"] as? Map<*, *> ?: return null
+        val remaining = (quota["remaining"] as? Number)?.toInt() ?: return null
+        val limit = (quota["limit"] as? Number)?.toInt() ?: return null
+        return remaining to limit
+    }
+
+    fun parseInspect(out: String): InspectInfo? {
+        val root = rootOf(out, "inspect") ?: return null
+        val data = root["data"] as? Map<*, *> ?: return null
+        val scriptsObj = data["maintainer_scripts"] as? Map<*, *> ?: emptyMap<Any?, Any?>()
+        val scripts = scriptsObj.entries.mapNotNull { (key, value) ->
+            val name = key as? String ?: return@mapNotNull null
+            val content = ((value as? Map<*, *>)?.get("content") as? String) ?: return@mapNotNull null
+            name to content
+        }.toMap()
+        val files = (data["files"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+        return InspectInfo(
+            repo = data["repo"] as? String ?: return null,
+            packageName = data["package"] as? String ?: return null,
+            version = data["version"] as? String ?: "",
+            architecture = data["architecture"] as? String,
+            description = data["description"] as? String ?: "",
+            maintainer = data["maintainer"] as? String ?: "",
+            tag = data["tag"] as? String ?: "",
+            sizeBytes = (data["size_bytes"] as? Number)?.toLong(),
+            sha256 = data["sha256"] as? String ?: "",
+            scripts = scripts,
+            files = files,
+        )
     }
 
     fun parseSearchResults(out: String): List<Package>? {
@@ -44,6 +145,16 @@ internal object DebupJson {
                     installed = if (source == "apt") versionInstalled != null else false,
                     debupRepo = debupRepo,
                     updateAvailable = debupRepo != null && state == "update_available",
+                    installedVersion = versionInstalled,
+                    installedSource =
+                        if (versionInstalled == null) {
+                            null
+                        } else if (source == "apt") {
+                            "APT"
+                        } else {
+                            repo
+                        },
+                    architecture = obj["architecture"] as? String,
                 ),
             )
         }

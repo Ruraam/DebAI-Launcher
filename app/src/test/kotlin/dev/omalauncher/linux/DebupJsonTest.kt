@@ -57,6 +57,40 @@ class DebupJsonTest {
         assertEquals("plain apt output line", DebupJson.eventText("plain apt output line"))
     }
 
+    @Test fun readsCatalogHistoryQuotaAndInspect() {
+        val catalog =
+            DebupJson.parseCatalog(
+                """{"schema":1,"command":"catalog","entries":[{"name":"hyperfine","repo":"sharkdp/hyperfine","source":"catalog","expected_package":null},{"name":"bottom","repo":"ClementTsang/bottom","source":"catalog","expected_package":"bottom-arm64"}],"errors":[],"complete":true}""",
+            )
+        assertEquals(2, catalog?.size)
+        assertEquals(Package("hyperfine", "", "", "sharkdp/hyperfine", false, "sharkdp/hyperfine"), catalog?.firstOrNull())
+        assertEquals("ClementTsang/bottom", catalog?.getOrNull(1)?.debupRepo)
+
+        val history =
+            DebupJson.parseHistory(
+                """{"schema":1,"command":"history","entries":[{"id":3,"time":"2026-12-15T12:00:00Z","action":"update","package":"termscp","repo":"veeso/termscp","source":"github","old_version":"1.2.3-1","new_version":"1.2.4-1","success":true,"error":null}],"errors":[],"complete":true}""",
+            )
+        assertEquals(3L, history?.firstOrNull()?.id)
+        assertEquals("veeso/termscp", history?.firstOrNull()?.repo)
+        assertEquals("1.2.3-1", history?.firstOrNull()?.oldVersion)
+        assertTrue(history?.firstOrNull()?.success == true)
+
+        assertEquals(
+            4999 to 5000,
+            DebupJson.parseQuota("""{"schema":1,"command":"stats","quota":{"remaining":4999,"limit":5000,"reset_at":1}}"""),
+        )
+        assertNull(DebupJson.parseQuota("""{"schema":1,"command":"stats","quota":null}"""))
+
+        val inspect =
+            DebupJson.parseInspect(
+                """{"schema":1,"command":"inspect","repo":"fastfetch-cli/fastfetch","data":{"repo":"fastfetch-cli/fastfetch","package":"fastfetch","version":"2.72.0","architecture":"arm64","description":"tool","maintainer":"Someone","tag":"2.72.0","size_bytes":1234,"sha256":"abc","maintainer_scripts":{"postinst":{"content":"echo hi","truncated":false}},"files":["./usr/bin/fastfetch"]},"errors":[],"complete":true}""",
+            )
+        assertEquals("fastfetch", inspect?.packageName)
+        assertEquals("echo hi", inspect?.scripts?.get("postinst"))
+        assertEquals(listOf("./usr/bin/fastfetch"), inspect?.files)
+        assertEquals(1234L, inspect?.sizeBytes)
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))

@@ -167,6 +167,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">全部</string>
+    <string name="packages_state_installed">已安装</string>
+    <string name="packages_state_available">可用</string>
+    <string name="packages_state_updates">更新</string>
+    <string name="packages_history_title">历史记录</string>
+    <string name="packages_quota">GitHub 配额 %1$d/%2$d</string>
+    <string name="packages_detail_version">版本</string>
+    <string name="packages_detail_architecture">架构</string>
+    <string name="packages_detail_source">来源</string>
+    <string name="packages_detail_repository">仓库</string>
+    <string name="packages_detail_maintainer">维护者</string>
+    <string name="packages_detail_scripts">维护脚本</string>
+    <string name="packages_detail_files">文件</string>
+    <string name="packages_detail_inspect">检查</string>
+    <string name="packages_inspect_unavailable">此 Debup 版本无检查功能</string>
     <string name="packages_installed">已安装（%1$d）</string>
     <string name="packages_none">没有匹配的软件包</string>
     <plurals name="packages_results">

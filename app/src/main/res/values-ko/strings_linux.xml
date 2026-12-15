@@ -210,6 +210,22 @@
     <string name="packages_tab_debup">Debup</string>
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
+    <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_state_all">전체</string>
+    <string name="packages_state_installed">설치됨</string>
+    <string name="packages_state_available">사용 가능</string>
+    <string name="packages_state_updates">업데이트</string>
+    <string name="packages_history_title">기록</string>
+    <string name="packages_quota">GitHub 할당량 %1$d/%2$d</string>
+    <string name="packages_detail_version">버전</string>
+    <string name="packages_detail_architecture">아키텍처</string>
+    <string name="packages_detail_source">소스</string>
+    <string name="packages_detail_repository">저장소</string>
+    <string name="packages_detail_maintainer">유지자</string>
+    <string name="packages_detail_scripts">유지 스크립트</string>
+    <string name="packages_detail_files">파일</string>
+    <string name="packages_detail_inspect">검사</string>
+    <string name="packages_inspect_unavailable">이 버전에서는 검사가 불가능합니다</string>
     <!-- %1$d: how many packages are installed. -->
     <string name="packages_installed">설치됨(%1$d)</string>
     <string name="packages_none">일치하는 패키지가 없습니다</string>

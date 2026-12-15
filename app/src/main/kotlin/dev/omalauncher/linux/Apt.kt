@@ -22,6 +22,9 @@ data class Package(
     val installed: Boolean,
     val debupRepo: String? = null,
     val updateAvailable: Boolean = false,
+    val installedVersion: String? = null,
+    val installedSource: String? = null,
+    val architecture: String? = null,
 )
 
 data class LinuxUpdate(
@@ -80,39 +83,59 @@ class Apt(
         return DebupJson.parseSearchResults(output("dbp --json search ${shellQuote(q)}", timeoutSeconds = 90))
     }
 
-    suspend fun search(query: String): List<Package> {
+    private suspend fun installedVersions(): Map<String, String> =
+        withContext(Dispatchers.IO) {
+            runCatching { parseDpkgStatus(statusFile.readText()).associate { it.name to it.version } }.getOrDefault(emptyMap())
+        }
+
+    suspend fun searchAptOnly(query: String): List<Package> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        val installedVersions =
-            withContext(Dispatchers.IO) {
-                runCatching { parseDpkgStatus(statusFile.readText()).associate { it.name to it.version } }.getOrDefault(emptyMap())
-            }
-        val installed = installedVersions.keys
+        val versions = installedVersions()
+        val tracked = debupTracked()
+        val out = output("apt-cache search -- ${shellQuote(q)}")
+        val found = rankSearch(parseSearch(out, versions.keys), q).take(MAX_RESULTS)
+        if (found.isEmpty()) return found
+        val candidates = parsePolicy(output("apt-cache policy ${found.joinToString(" ") { shellQuote(it.name) }}"))
+        return found.map { pkg ->
+            val inst = versions[pkg.name]
+            pkg.copy(
+                version = candidates[pkg.name].orEmpty(),
+                installedVersion = inst,
+                installedSource = installedSourceOf(inst, tracked[pkg.name]),
+            )
+        }
+    }
+
+    suspend fun search(
+        query: String,
+        aptOnly: List<Package>? = null,
+    ): List<Package> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val versions = installedVersions()
         if (q.length >= 3) {
             val jsonResults = jsonSearch(q)
             if (jsonResults != null) {
-                val byRepo = debupTracked().entries.associateBy({ it.value }, { it.key })
+                val tracked = debupTracked()
+                val byRepo = tracked.entries.associateBy({ it.value }, { it.key })
                 return jsonResults
                     .distinctBy { it.name to it.debupRepo }
                     .map { c ->
+                        val fromThisSource = c.debupRepo?.let { byRepo[it] } in versions
                         if (c.debupRepo == null) {
-                            c
+                            c.copy(installedSource = installedSourceOf(c.installedVersion, tracked[c.name]))
                         } else {
-                            val fromThisSource = byRepo[c.debupRepo] in installedVersions
-                            c.copy(installed = fromThisSource, updateAvailable = c.updateAvailable && !fromThisSource)
+                            c.copy(
+                                installed = fromThisSource,
+                                updateAvailable = c.updateAvailable && !fromThisSource,
+                                installedSource = installedSourceOf(c.installedVersion, tracked[c.name]),
+                            )
                         }
                     }
             }
         }
-        val out = output("apt-cache search -- ${shellQuote(q)}")
-        val found = rankSearch(parseSearch(out, installed), q).take(MAX_RESULTS)
-        val withVersions =
-            if (found.isEmpty()) {
-                found
-            } else {
-                val versions = parsePolicy(output("apt-cache policy ${found.joinToString(" ") { shellQuote(it.name) }}"))
-                found.map { pkg -> pkg.copy(version = versions[pkg.name].orEmpty()) }
-            }
+        val withVersions = aptOnly ?: searchAptOnly(q)
         if (q.length < 3) return withVersions
         val tracked = debupTracked()
         val byRepo = tracked.entries.associateBy({ it.value }, { it.key })
@@ -124,7 +147,7 @@ class Apt(
         val candidates = curated.distinctBy { it.debupRepo }
         val sourceSwitch =
             candidates.filter { c ->
-                c.debupRepo?.let { byRepo[it] } !in installedVersions && c.name in installedVersions
+                c.debupRepo?.let { byRepo[it] } !in versions && c.name in versions
             }
         val newer =
             if (sourceSwitch.isEmpty()) {
@@ -132,20 +155,52 @@ class Apt(
             } else {
                 val script =
                     sourceSwitch.joinToString("; ") { c ->
-                        "(dpkg --compare-versions ${shellQuote(c.version)} gt ${shellQuote(installedVersions.getValue(c.name))} && echo ${shellQuote(c.name)})"
+                        "(dpkg --compare-versions ${shellQuote(c.version)} gt ${shellQuote(versions.getValue(c.name))} && echo ${shellQuote(c.name)})"
                     }
                 runCatching { output(script).lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
             }
         val extra =
             candidates.map { c ->
-                val fromThisSource = c.debupRepo?.let { byRepo[it] } in installedVersions
+                val fromThisSource = c.debupRepo?.let { byRepo[it] } in versions
+                val inst = versions[c.name]
                 c.copy(
                     installed = fromThisSource,
                     updateAvailable = !fromThisSource && c.name in newer,
+                    installedVersion = inst,
+                    installedSource = installedSourceOf(inst, tracked[c.name]),
                 )
             }
         return withVersions + extra
     }
+
+    suspend fun catalogBrowse(): List<Package> {
+        val versions = installedVersions()
+        val tracked = debupTracked()
+        val parsed =
+            DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 60))
+                ?: parseCatalogText(output("dbp catalog", timeoutSeconds = 60))
+        return parsed.map { c ->
+            val inst = versions[c.name]
+            c.copy(
+                installed = inst != null,
+                installedVersion = inst,
+                installedSource = installedSourceOf(inst, tracked[c.name]),
+            )
+        }
+    }
+
+    suspend fun history(): List<HistoryEntry> {
+        val json = DebupJson.parseHistory(output("dbp --json history --limit 30", timeoutSeconds = 60))
+        if (json != null) return json
+        return parseHistoryText(output("dbp history --limit 30", timeoutSeconds = 60))
+    }
+
+    suspend fun statsQuota(): Pair<Int, Int>? {
+        DebupJson.parseQuota(output("dbp --json stats", timeoutSeconds = 60))?.let { return it }
+        return parseQuotaText(output("dbp -S", timeoutSeconds = 60))
+    }
+
+    suspend fun inspect(repo: String): InspectInfo? = DebupJson.parseInspect(output("dbp --json inspect ${shellQuote(repo)}", timeoutSeconds = 180))
 
     private var trackedCache: Pair<Int, Map<String, String>>? = null
 
@@ -159,13 +214,22 @@ class Apt(
     suspend fun installed(): List<Package> {
         val manual = output("apt-mark showmanual").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         if (manual.isEmpty()) return emptyList()
-        val tracked = debupTracked().keys
+        val tracked = debupTracked()
         return withContext(Dispatchers.IO) {
             val status = runCatching { statusFile.readText() }.getOrDefault("")
             protectedPkgs = protectedFromStatus(status, core)
             parseDpkgStatus(status)
                 .filter { it.name in manual || it.name in tracked }
                 .sortedBy { it.name }
+                .map { pkg ->
+                    val repo = tracked[pkg.name]
+                    pkg.copy(
+                        repo = if (repo != null) "Debup" else "APT",
+                        debupRepo = repo,
+                        installedVersion = pkg.version.takeIf { it.isNotEmpty() },
+                        installedSource = installedSourceOf(pkg.version.takeIf { it.isNotEmpty() }, repo),
+                    )
+                }
         }
     }
 
@@ -563,19 +627,93 @@ class Apt(
             return results.sortedWith(compareBy<Package>({ group(it) }, { it.name }))
         }
 
-        internal fun parsePolicy(out: String): Map<String, String> {
-            val versions = HashMap<String, String>()
-            var name: String? = null
-            for (line in out.lines()) {
-                val trimmed = line.trim()
-                if (!line.startsWith(" ") && trimmed.endsWith(":")) {
-                    name = trimmed.removeSuffix(":")
-                } else if (trimmed.startsWith("Candidate:")) {
-                    val candidate = trimmed.removePrefix("Candidate:").trim()
-                    name?.let { versions[it] = if (candidate == "(none)") "" else candidate }
+        internal fun installedSourceOf(
+            installedVersion: String?,
+            trackedRepo: String?,
+        ): String? = if (installedVersion.isNullOrEmpty()) null else trackedRepo?.let { "Debup · $it" } ?: "APT"
+
+        internal fun parseCatalogText(out: String): List<Package> =
+            out.lines().mapNotNull { line ->
+                val parts = line.split("\t")
+                val name = parts.getOrNull(0)?.trim()
+                val repo = parts.getOrNull(1)?.trim()
+                if (name.isNullOrEmpty() || repo.isNullOrEmpty() || '/' !in repo) {
+                    null
+                } else {
+                    Package(name, "", "", repo, installed = false, debupRepo = repo)
                 }
             }
-            return versions
+
+        internal fun parseHistoryText(out: String): List<HistoryEntry> {
+            val pattern = Regex("""^#(\d+) (\S+) (\S+) (\S+) (\S+) -> (\S+) \[(ok|FAILED)]$""")
+            return out.lines().mapNotNull { line ->
+                val m = pattern.find(line.trim()) ?: return@mapNotNull null
+                HistoryEntry(
+                    id = m.groupValues[1].toLongOrNull() ?: 0,
+                    time = m.groupValues[2],
+                    action = m.groupValues[3],
+                    packageName = m.groupValues[4],
+                    repo = null,
+                    source = null,
+                    oldVersion = m.groupValues[5].takeIf { it != "-" },
+                    newVersion = m.groupValues[6].takeIf { it != "-" },
+                    success = m.groupValues[7] == "ok",
+                    error = null,
+                )
+            }
+        }
+
+        internal fun parseQuotaText(out: String): Pair<Int, Int>? {
+            val quotaLine = out.lineSequence().firstOrNull { "quota" in it.lowercase() } ?: out
+            val match = Regex("""(\d+)\s*/\s*(\d+)""").find(quotaLine) ?: return null
+            val remaining = match.groupValues[1].toIntOrNull() ?: return null
+            val limit = match.groupValues[2].toIntOrNull() ?: return null
+            return remaining to limit
+        }
+
+        internal fun parsePolicy(out: String): Map<String, String> {
+            val candidate = HashMap<String, String>()
+            val repoVersion = HashMap<String, String>()
+            val repoPrio = HashMap<String, Int>()
+            var name: String? = null
+            var pendingName: String? = null
+            var pendingVersion: String? = null
+            var pendingPrio = 0
+            for (line in out.lines()) {
+                val trimmed = line.trim()
+                if (line.isNotEmpty() && !line[0].isWhitespace() && trimmed.endsWith(":")) {
+                    name = trimmed.removeSuffix(":")
+                    pendingName = null
+                    pendingVersion = null
+                    continue
+                }
+                if (trimmed.startsWith("Candidate:")) {
+                    val value = trimmed.removePrefix("Candidate:").trim()
+                    name?.let { candidate[it] = if (value == "(none)") "" else value }
+                    continue
+                }
+                val versionLine = Regex("""^(\*\*\*\s*)?(\S+)\s+(\d+)$""").find(trimmed)
+                if (versionLine != null) {
+                    pendingName = name
+                    pendingVersion = versionLine.groupValues[2]
+                    pendingPrio = versionLine.groupValues[3].toIntOrNull() ?: 0
+                    continue
+                }
+                val pending = pendingName
+                val version = pendingVersion
+                if (pending != null && version != null) {
+                    if (!trimmed.contains("/var/lib/dpkg/status")) {
+                        val previous = repoPrio[pending]
+                        if (previous == null || pendingPrio > previous) {
+                            repoVersion[pending] = version
+                            repoPrio[pending] = pendingPrio
+                        }
+                    }
+                    pendingName = null
+                    pendingVersion = null
+                }
+            }
+            return candidate.mapValues { (key, value) -> repoVersion[key] ?: value }
         }
     }
 }
