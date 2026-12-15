@@ -76,16 +76,48 @@ jobs:
           JAVA_HOME: ${{ steps.jdk17.outputs.path }}
         run: scripts/fetch-sherpa.sh
 
+      # The persistent validation key (secret DEBUG_KEYSTORE_B64 at the
+      # standard debug location with the standard debug passwords, so AGP
+      # signs with it unchanged): a fresh runner used to mint a new debug
+      # key every run, and Android refused each APK as an update over the
+      # previous one. Its fingerprint is vars.DEBUG_CERT_SHA256.
+      - name: Restore the persistent debug keystore
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          [ -n "$DEBUG_KEYSTORE_B64" ] || { echo "::error::secret DEBUG_KEYSTORE_B64 is missing"; exit 1; }
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
       - name: Assemble the foss debug APK
         env:
           JAVA_HOME: ${{ steps.jdk25.outputs.path }}
         run: ./gradlew :app:assembleFossDebug
 
-      - name: Check the APK carries proot
+      - name: Check the APK carries proot and the persistent signature
+        env:
+          EXPECTED_CERT: ${{ vars.DEBUG_CERT_SHA256 }}
         run: |
           apk=app/build/outputs/apk/foss/debug/app-foss-debug.apk
           unzip -l "$apk" | grep -E 'lib/arm64-v8a/lib(proot|proot-loader|talloc)\.so'
           sha256sum "$apk"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk"
+          badging=$("$aapt2" dump badging "$apk" | head -1)
+          echo "$badging"
+          expected_code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          case "$badging" in
+            *"name='dev.debailauncher'"*"versionCode='$expected_code'"*) ;;
+            *) echo "::error::APK badging does not carry dev.debailauncher versionCode $expected_code"; exit 1 ;;
+          esac
+          cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-Z' 'a-z')
+          echo "certificate SHA-256: $cert"
+          if [ -n "$EXPECTED_CERT" ] && [ "$cert" != "$EXPECTED_CERT" ]; then
+            echo "::error::APK signed with $cert, expected the persistent validation key $EXPECTED_CERT"
+            exit 1
+          fi
 
       - name: Upload the APK
         uses: actions/upload-artifact@v7
