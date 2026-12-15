@@ -94,9 +94,11 @@ Fetch widget to draw.
   the reference, including the official swirl and `317 (apt)`.
 - Unit tests added: btop wrapper (no `-c`, narrow config home), Debian
   logo provenance, first-launch style seeding.
-- CI (`ci.yml`: unit tests, lint, signature and versionCode check) and
-  the manual validation APK workflow (`build-apk.yml`) run on the
-  integration branch/PR. On-device checks still to do after installing
-  the new APK as an update: first launch of a clean test environment
-  (no Debian installed yet), the three pages, drawer tabs, control
-  centre, and the system monitor widget tap (btop in a narrow window).
+- CI on the integration PR was green (unit tests, C sanitizers, lint,
+  persistent signature and versionCode 57 check), and `build-apk.yml`
+  built the full foss debug APK with proot on `main` (signature and
+  badging verified by the workflow). On-device checks still to do after
+  installing that APK as an update: first launch of a clean test
+  environment (no Debian installed yet), the three pages, drawer tabs,
+  control centre, and the system monitor widget tap (btop in a narrow
+  window).
