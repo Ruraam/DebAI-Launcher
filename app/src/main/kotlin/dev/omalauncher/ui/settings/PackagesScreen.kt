@@ -99,19 +99,20 @@ fun PackagesScreen(
                         }
                     }
                 }
+                val currentUpdates = updates
                 when {
                     checking -> BasicText(
                         stringResource(R.string.packages_loading),
                         Modifier.padding(top = 6.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
-                    updates != null && updates.isEmpty() -> BasicText(
+                    currentUpdates != null && currentUpdates.isEmpty() -> BasicText(
                         stringResource(R.string.linux_updates_none),
                         Modifier.padding(top = 6.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
-                    !updates.isNullOrEmpty() -> {
-                        val list = updates.orEmpty()
+                    !currentUpdates.isNullOrEmpty() -> {
+                        val list = currentUpdates.orEmpty()
                         BasicText(
                             pluralStringResource(R.plurals.linux_updates_count, list.size, list.size),
                             Modifier.padding(top = 6.dp),
