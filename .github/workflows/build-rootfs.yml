@@ -73,10 +73,11 @@ jobs:
 
       - name: Verify archive integrity and ELF architecture
         run: |
+          sudo apt-get install -y file >/dev/null 2>&1 || true
           cd dist
           sha256sum -c debian-trixie-arm64.tar.gz.sha256
           mkdir -p rootfs
-          tar -xzf debian-trixie-arm64.tar.gz -C rootfs
+          sudo tar -xzf debian-trixie-arm64.tar.gz -C rootfs
           # /bin/bash (dash in trixie is /bin/sh; bash is a real binary)
           file rootfs/usr/bin/bash rootfs/usr/bin/dpkg rootfs/usr/sbin/policy-rc.d
           file rootfs/usr/bin/bash | grep -q "ARM aarch64" || {
