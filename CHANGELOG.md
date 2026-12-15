@@ -4,6 +4,16 @@ The most important changes in each release. The Play Store notes for a release
 are in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Dates are when the build was uploaded to Play.
 
+## 1.21.0 (versionCode 58) – 2026-12-15
+
+- Selective sync with upstream 1.21.0 for DebAI: animated wallpapers (opt-in; Android Time's image stays
+  the default), the app store on home, faster terminal launch, shader and voice freeze fixes, libghostty-vt
+  1.1.0, and Traditional Chinese, Thai, Czech and Hungarian interfaces.
+- Linux apps can be uninstalled from the drawer, with Essential and Protected Debian packages refused
+  (checked against dpkg's own flags and a simulated removal before anything is purged).
+- Setup no longer downloads cliamp; phones that have it keep it and can uninstall it from the drawer.
+- Debian packages are listed once by name even when dpkg status holds two stanzas for one package.
+
 ## 1.20.1 (versionCode 57) – 2026-12-15
 
 - Android Time is the first-launch experience: its theme, three home pages, widget set, drawer, control

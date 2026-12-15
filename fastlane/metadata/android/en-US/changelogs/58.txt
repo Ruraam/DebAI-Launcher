@@ -1,0 +1,1 @@
+Selective sync with upstream 1.21.0 for DebAI: opt-in animated wallpapers, the app store on home, faster terminals, shader and voice freeze fixes, four new languages, uninstalling Linux apps from the drawer (Essential packages protected), and no cliamp download during setup.
