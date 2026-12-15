@@ -19,11 +19,17 @@ class DebupJsonTest {
         val results = DebupJson.parseSearchResults(fixture)
         assertEquals(3, results?.size)
         assertEquals(
-            Package("fastfetch", "2.40.4+dfsg-1", "neofetch-like tool for fetching system information", "APT", true, null, false),
+            Package(
+                "fastfetch", "2.40.4+dfsg-1", "neofetch-like tool for fetching system information", "APT", true, null, false,
+                installedVersion = "2.40.4+dfsg-1", installedSource = "APT", architecture = "arm64",
+            ),
             results?.firstOrNull { it.debupRepo == null },
         )
         assertEquals(
-            Package("fastfetch", "2.72.0", "", "fastfetch-cli/fastfetch", false, "fastfetch-cli/fastfetch", true),
+            Package(
+                "fastfetch", "2.72.0", "", "fastfetch-cli/fastfetch", false, "fastfetch-cli/fastfetch", true,
+                installedVersion = "2.40.4+dfsg-1", installedSource = "fastfetch-cli/fastfetch", architecture = "arm64",
+            ),
             results?.firstOrNull { it.repo == "fastfetch-cli/fastfetch" },
         )
         val github = results?.firstOrNull { it.debupRepo == "veeso/termscp" }
