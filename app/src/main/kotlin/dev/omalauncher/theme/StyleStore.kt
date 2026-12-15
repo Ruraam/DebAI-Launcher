@@ -45,7 +45,7 @@ class StyleStore(
             style = seeded
             table =
                 if (seeded != imported && seededText != null) {
-                    runCatching { Toml.parse(seededText) }.getOrDefault(emptyMap())
+                    runCatching { LinkedHashMap(Toml.parse(seededText)) }.getOrDefault(LinkedHashMap())
                 } else {
                     StyleFile.encode(table, style)
                 }
