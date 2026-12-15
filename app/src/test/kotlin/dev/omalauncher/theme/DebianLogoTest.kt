@@ -10,7 +10,7 @@ class DebianLogoTest {
     private fun paths(svg: String) =
         Regex("""<path[^>]*\sd="([^"]+)"""").findAll(svg).map { it.groupValues[1].replace(Regex("\\s+"), " ").trim() }.toList()
 
-    private fun viewBox(svg: String) = Regex("""viewBox="([^"]+)"""").findFirst(svg)!!.groupValues[1]
+    private fun viewBox(svg: String) = Regex("""viewBox="([^"]+)"""").find(svg)!!.groupValues[1]
 
     @Test fun cleanedSwirlKeepsTheOfficialPathsVerbatim() {
         val raw = File("src/main/assets/licenses/debian-openlogo-nd.svg").readText()

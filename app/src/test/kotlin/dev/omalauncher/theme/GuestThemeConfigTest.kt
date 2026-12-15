@@ -31,17 +31,16 @@ class GuestThemeConfigTest {
         listOf(stty, btop).forEach { it.setExecutable(true) }
         val wrapper = File(dir, "btop")
         wrapper.writeText(BTOP_WRAPPER)
-        val run =
-            ProcessBuilder("sh", wrapper.absolutePath)
-                .directory(dir)
-                .environment()
-                .apply {
-                    put("HOME", dir.absolutePath)
-                    put("PATH", bin.absolutePath + ":" + get("PATH"))
-                    put("OMALAUNCHER_BTOP_BIN", btop.absolutePath)
-                    remove("XDG_CONFIG_HOME")
-                }
-        val process = run.redirectErrorStream(true).start()
+        val builder = ProcessBuilder("sh", wrapper.absolutePath).directory(dir)
+        builder
+            .environment()
+            .apply {
+                put("HOME", dir.absolutePath)
+                put("PATH", bin.absolutePath + ":" + get("PATH"))
+                put("OMALAUNCHER_BTOP_BIN", btop.absolutePath)
+                remove("XDG_CONFIG_HOME")
+            }
+        val process = builder.redirectErrorStream(true).start()
         assertEquals(process.inputStream.readBytes().toString(Charsets.UTF_8), 0, process.waitFor())
         val recorded = record.readText()
         assertTrue(recorded, recorded.startsWith("args=\n"))
