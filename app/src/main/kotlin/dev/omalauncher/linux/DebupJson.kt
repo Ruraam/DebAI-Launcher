@@ -1,6 +1,6 @@
 package dev.omalauncher.linux
 
-internal data class HistoryEntry(
+data class HistoryEntry(
     val id: Long,
     val time: String,
     val action: String,
@@ -13,7 +13,7 @@ internal data class HistoryEntry(
     val error: String?,
 )
 
-internal data class InspectInfo(
+data class InspectInfo(
     val repo: String,
     val packageName: String,
     val version: String,
