@@ -19,6 +19,12 @@ Base upstream préservée : `f63c53227095b58a3174246a8a152aa3c92a61ed`
 | `d7b60b1b` | `scripts/build-debian-rootfs.sh` + workflows build/publish rootfs |
 | `f268be7e` | Bootstrap Debian, `applicationId dev.debailauncher`, dossier `files/debian`, SHA-256 avant extraction, string d'erreur en 18 locales |
 | `ac7f18b4` | Docs Mode Desktop + chantier Xclipse (indépendant, hors Phase 1) |
+| `961065b0` | `ROOTFS_SHA256` épinglé sur l'artefact CI validé (`ecf853…`) |
+| `8074774b` | Publication : `GH_REPO` pour `gh` sans checkout |
+| `3398f9e0` | Workflow `Build validation APK` (APK avec proot construit en CI) |
+| `7657a6c1` / `af2dc120` / `cfe564d5` | Correctifs CI en couches : commentaires du script, garde-fou step Debian, permission receiver du nouvel `applicationId` — CI complète verte sur `cfe564d5` |
+| `4683e33e` | Debup téléchargé via le bind guest `/tmp` (`hostFile`) + `DebupInstallTest` |
+| `286b28a2` | Libellés Debian 13/APT/Debup en 18 locales, tailles réelles, clés mortes supprimées |
 
 Dépôt : `Ruraam/DebAI-Launcher` (public, requis pour que l'app télécharge
 le rootfs sans authentification). SHA-256 final épinglé dans le commit
@@ -56,6 +62,16 @@ Modifiés (Phase 1 fonctionnelle) :
 - `app/test/.../comment-baseline.txt` : Bootstrap 25 → 21 (commentaires
   supprimés avec le code Arch, politique amont).
 - `scripts/dev.sh` : `PKG=dev.debailauncher`, chemin `files/debian/usr`.
+- `scripts/build-debian-rootfs.sh` : commentaires explicatifs déplacés
+  dans `docs/DEBIAN-ROOTFS.md` (politique commentaires, baseline inchangée).
+- `app/test/.../SharedValuesTest.kt` : garde-fou adapté au step
+  `deb-packages-1` et au hash de la liste Debian.
+- `app/test/.../linux/DebupInstallTest.kt` (nouveau) : le `.deb` atterrit
+  où le guest voit `/tmp`, SHA vérifié avant `apt`, reprise par journal.
+- `app/play-permissions.txt` : permission receiver au nouvel `applicationId`.
+- `res/values*/strings_*.xml` : 16 chaînes Debian/APT/Debup en 18 locales ;
+  `linux_step_keyring`/`linux_step_no_kernel` (sans référence) supprimées.
+- `.github/workflows/publish-rootfs.yml` : `GH_REPO` pour la release.
 
 Inchangés volontairement : PRoot/patches, Wayland, GPU (`Gpu*.kt` —
 constantes Debian = Phase 4), bridges, terminal, OWL, thèmes,
@@ -99,12 +115,12 @@ refusé, comportement fail-closed inchangé.
 
 | Test | État | Preuve / reste à faire |
 |---|---|---|
-| T-01 premier boot PRoot Debian sur appareil | **PLANNED** | Aucun appareil ici. Commandes §7 |
-| T-02 download+SHA+extract, tarball altéré refusé | **PARTIAL** | Code en place (`sha256Matches` + NoRetry). SHA-256 re-vérifié **sur le S24+** après re-téléchargement de l'asset de la release (§4) ; le chemin Android `Bootstrap.kt` reste à prouver sur appareil (T-01) |
+| T-01 premier boot PRoot Debian sur appareil | **PARTIAL** | S24+ réel (2026-12-15, rapport utilisateur) : launcher OK, rootfs téléchargé/extrait, étape packages APT OK ; bootstrap bloqué puis corrigé à `deb-debup-1` (§8). Fenêtre `foot` et bridges : à confirmer (commandes §7) |
+| T-02 download+SHA+extract, tarball altéré refusé | **PARTIAL** | SHA-256 re-vérifié sur le S24+ après re-téléchargement de l'asset (§4) ; chemin Android nominal prouvé sur appareil (download+extract réels, T-01) ; refus d'un tarball altéré toujours à provoquer (§7 étape 5) |
 | T-03 extraction hostile | **PARTIAL** | Garde canonique+`..` dans `extract()` ; test unitaire à ajouter (Phase 2+) et tarball hostile à essayer sur appareil |
-| T-04 `apt-get update/install` sous PRoot | **PARTIAL** | Prouvé en chroot CI arm64 natif ; sous PRoot = appareil (sandbox `_apt` désactivé par `99-debai-pr`, à confirmer en vrai). PRoot imbriqué depuis le guest Omalauncher (proot Debian 5.4.0) échoue au loader (exit 182) : pas un proxy fidèle, seule la preuve DebAI sur appareil comptera |
+| T-04 `apt-get update/install` sous PRoot | **TESTED** | `apt-get update` + installation des paquets sous PRoot sur S24+ réel (étape `deb-packages-1`, puis Firefox ESR via Debup/APT), rapport utilisateur 2026-12-15. En chroot CI aussi. (PRoot imbriqué depuis le guest Omalauncher échoue au loader, exit 182 : pas un proxy fidèle, déjà noté.) |
 | T-05 reprise dpkg après kill | **PLANNED** | Mécanisme : verrous supprimés au `prepare()`, étapes idempotentes ; le kill-mid-install reste à provoquer sur appareil |
-| T-06 `dbp help/stats/search` | **PARTIAL** | CI chroot : install v4.2.1 vérifiée + `dbp help/stats/search terminal` ; PRoot/appareil : restant (critère T-06 d'origine) |
+| T-06 `dbp help/stats/search` | **PARTIAL** | CI chroot : install v4.2.1 vérifiée + `dbp help/stats/search terminal`. Sur S24+ : Firefox ESR **installé via Debup** (le chemin `dbp install` est prouvé sur appareil) ; `help/stats/search` à confirmer à l'écran |
 | T-07 `foot` en fenêtre Wayland | **PLANNED** | Appareil |
 | T-08 bridges (`omalauncher version`, xdg-open, audio, D-Bus) | **PLANNED** | Appareil (code bridges inchangé) |
 | T-09 non-régression sans Linux + Arch intact | **PARTIAL** | `applicationId` distinct = sandboxes séparés par construction ; à confirmer sur l'appareil du S24+ qui porte l'installation Omalauncher d'origine |
@@ -126,6 +142,13 @@ artefact, à installer sur l'appareil (`dev.debailauncher`, côte à
 côte avec l'Omalauncher d'origine). Sur un PC x86_64, les commandes
 classiques restent celles ci-dessous.
 
+APK produits par la CI (`Build validation APK`) : run 49450554457
+(SHA `9d8d3da3…`, 56 665 775 octets, libs proot/sherpa/terminal vérifiées
+dans l'APK), puis run 49453380630 (SHA `0a7ae987…` : correctif Debup +
+libellés). Déposés dans `Download` du S24+ et installés par
+l'utilisateur — le second en mise à jour (rootfs conservé) ; le premier
+a atteint l'étape `deb-packages-1` avant l'échec Debup (§8).
+
 ```sh
 # installer le NDK épinglé (30.0.16248370) via cmdline-tools/sdkmanager, puis :
 ./scripts/fetch-proot.sh        # bsdtar + python3 requis
@@ -138,7 +161,8 @@ intégré, repli `foot`). Aucun APK n'est joint à ce rapport.
 
 ## 7. Validation sur Samsung Galaxy S24+ (SM-S926B)
 
-Prérequis : NDK installé + APK construit (§6), ou APK fourni par un build CI.
+Prérequis : APK CI (§6) installé sur le S24+ — fait le 2026-12-15
+(runs 49450554457 puis 49453380630 en mise à jour).
 
 ```sh
 # 1. Build + install (ne désinstalle jamais l'Omalauncher d'origine :
@@ -176,15 +200,39 @@ rouvrant l'autre launcher.
 
 ## 8. Régressions et problèmes bloquants
 
-- **Aucune régression constatée** sur les parties inchangées (revue de diff ;
-  tests hérités : voir §6/§3 selon résultats CI).
-- **BLOCKED** : validation appareil via l'app (voir §7), APK local (NDK
-  `linux-x86_64` inexécutable sous PRoot ARM64 — APK à produire en CI).
-  Le SHA-256 du rootfs est épinglé depuis le run CI vert (§3/§4).
-- **Assumé Phase 1** : écran Paquets/`Pacman` non fonctionnel sous Debian
-  (Phase 2), strings `linux_arch` des locales autres que en/fr/de encore
-  « arch linux », `openHttp` rootfs refusé tant que `ROOTFS_SHA256` n'est
-  pas épinglé (voulu).
+- **Résolu sur appareil (2026-12-15)** : l'installation Debup échouait
+  (`apt-get install /tmp/...`, exit 100) — le `.deb` était écrit dans
+  `<rootfs>/tmp/` côté hôte, invisible car le guest `/tmp` est bindé sur
+  le tmp de l'app (`Proot.fixedBinds`). Corrigé via `hostFile`
+  (`4683e33e`, + `DebupInstallTest`) ; paquet, SHA-256 épinglé,
+  architecture `all`, dépendances et `postinst` vérifiés sains, aucun
+  contrôle contourné. La reprise par Réessayer suit le journal
+  (steps `deb-*` marqués après succès : le rootfs n'est ni
+  retéléchargé ni réextrait — Firefox ESR a ensuite été installé via
+  Debup sur l'appareil).
+- **Résolu en CI** : trois couches jamais atteintes avant (runs
+  annulés/en file) — politique commentaires du script rootfs
+  (`7657a6c1`), garde-fou `SharedValuesTest` resté sur l'ancien step
+  Arch (`af2dc120`), permission receiver de l'ancien `applicationId`
+  dans `play-permissions.txt` (`cfe564d5`). CI complète verte sur
+  `cfe564d5` (tests JVM dont `DebupInstallTest`, sanitizers C,
+  assemble+lint foss/play).
+- **Libellés** : les références Arch Linux/pacman des écrans
+  d'installation et des réglages sont corrigées en Debian 13/APT/Debup
+  dans les 18 locales (`286b28a2`), tailles comprises (~400 MB / 2 GB).
+  L'écran Paquets reste fonctionnellement l'ancien écran pacman
+  jusqu'à la Phase 2 (son texte d'introduction dit désormais Debian).
+- **En investigation** : Firefox ESR (installé via Debup) démarre
+  graphiquement mais ses processus de contenu crashent (y compris en
+  rendu logiciel et sandbox contenu désactivée en essai) et
+  l'interface est agrandie/tronquée à droite ; `gtk3-demo` présente le
+  même défaut d'échelle → piste compositeur générique
+  (`configure`/`buffer_scale`/`fitScale`/`wlbridge`), sondes
+  `weston-info`, `MOZ_LOG=WidgetWayland` et rapports de crash en
+  attente. Aucun mécanisme de sécurité Firefox désactivé durablement ;
+  aucune modification du compositeur sans tests de non-régression.
+- **Assumé Phase 1** : écran Paquets/`Pacman` non fonctionnel sous
+  Debian (Phase 2).
 
 ## 9. Chantier Xclipse (indépendant)
 
