@@ -2,7 +2,7 @@
 
 How Omalauncher is put together, for anyone working on it.
 
-An Android home-screen launcher that runs Arch Linux ARM under proot and acts
+An Android home-screen launcher that runs Debian 13 under proot and acts
 as its Wayland compositor. The home screen (widgets, pinned apps, the bar
 and its app list) is Jetpack Compose; every Linux window opens as its own Android task,
 so it gets a Recents card and behaves like a separate app.
@@ -10,10 +10,10 @@ so it gets a Recents card and behaves like a separate app.
 Linux is optional. Without it the launcher still has Omarchy's themes and
 wallpapers, Android apps from the bar and the widgets that don't run commands.
 Everything else is offered as an install from settings › linux and wherever
-it appears: Linux apps, terminal widgets, coding agents, pacman and Files.
+it appears: Linux apps, terminal widgets, coding agents, apt and Files.
 Widgets that need Linux (`Program.needsLinux`: cmd, stream and file sources that aren't `optional`, `Terminal`,
 run/terminal/app actions, `requires`) show as placeholders in their cells until
-it's installed. Removing Linux deletes `files/arch` only.
+it's installed. Removing Linux deletes `files/debian` only.
 
 Launcher data that the guest also uses lives outside the rootfs and is bound
 into it by proot (`storage/LauncherData.kt`), so installing or removing Linux
@@ -58,7 +58,7 @@ a module folder; the OWL language is under
   text-input-v3 for where a client's text cursor is) and
   `WindowRenderer`, which draws one window into its activity's SurfaceView
   (or, for a widget's `Terminal`, into a TextureView in the tile)
-- `linux/`: proot, the rootfs setup and its update steps, pacman, coding
+- `linux/`: proot, the rootfs setup and its update steps, apt, coding
   agents, and the bridges to Android (audio, URLs, /proc)
 - `ui/`: Compose. The package itself holds what every screen shares (the
   palette, panels and dialogs, icons, key focus, the keyboard); `home/` is the
@@ -186,9 +186,9 @@ use the pinned Turnip KGSL driver on `/dev/kgsl-3d0`, the Arch
 be read, is not offered. Arch's own Mesa talks to DRM, so it would not see
 `/dev/kgsl-3d0`. Both blobs are checked against their sha256 and installed
 under `/usr/local`, and both ICD manifests live under
-`/usr/local/share/vulkan/icd.d`, which pacman does not own. A download that
+`/usr/local/share/vulkan/icd.d`, which dpkg does not own. A download that
 fails deletes its temp files on the way out. Turning one on also installs
-Mesa and the Vulkan loader with pacman. OpenGL is zink. On both Adreno and Mali the guest
+Mesa and the Vulkan loader with apt. OpenGL is zink. On both Adreno and Mali the guest
 uses a patched Mesa 26.2.4 (`scripts/mesa/0001-egl-wayland-keep-zink-on-shm.patch`, and
 `0002-zink-acquire-swapchain-resolve-before-use.patch` for zink acquiring a swapchain image it hasn't):
 the compositor only offers `wl_shm`, stock Mesa clears zink after the Wayland
@@ -244,22 +244,26 @@ reach existing installs without breaking them. There are four mechanisms:
   failing. Bump the level with every addition a widget could depend on. The
   store's `index.json` format number only changes for incompatible changes.
 
-**System updates** (`linux/SystemUpdates.kt`) are the user's own: pacman
+**System updates** (`linux/SystemUpdates.kt`) are the user's own: apt
 packages and the tools mise installed (the coding agents). The launcher
-checks at most every 6 hours while it's on screen: pacman against a private
-copy of the databases in /tmp, so the real ones and pacman's lock are
-untouched, plus `mise outdated`. When updates are pending, a dot shows on the
-app list's settings gear. "update all" in settings runs `pacman -Syyu` and then
-`mise upgrade` as one job. Nothing updates automatically.
+checks at most every 6 hours while it's on screen: `apt-get update` in place
+then `apt list --upgradable`, which only simulates the upgrade, plus
+`mise outdated`. When updates are pending, a dot shows on the
+app list's settings gear. "update all" in settings runs
+`apt-get -y dist-upgrade` and then `mise upgrade` as one job. Nothing
+updates automatically. The Packages screen (`linux/Apt.kt`) lists the
+packages `apt-mark showmanual` marks explicit, with versions and
+descriptions from dpkg's status file, searches with `apt-cache`, and
+installs/removes with apt-get.
 
 **The launcher itself** updates through whatever installed it. The `play`
 build flavor asks Google Play when settings opens (`LauncherUpdates.kt` in
 `app/src/play`) and lists a newer version in the same updates box; its
 "update" opens Play's own update screen. The `foss` flavor (GitHub releases,
 F-Droid) has a twin of that class without Play's closed-source library: it
-asks GitHub's releases API instead (at most hourly) and "update" opens the
-release page. Installs made by an F-Droid client never ask; F-Droid updates
-them.
+asks this fork's GitHub releases API (`Ruraam/DebAI-Launcher`, at most
+hourly) instead and "update" opens the release page. Installs made by an
+F-Droid client never ask; F-Droid updates them.
 
 Pinned versions: `ThemeStore.OMARCHY_REF` (the Omarchy commit) with
 `ThemeStore.BACKGROUNDS_REF` (the omarchy-themes-backgrounds commit, where the

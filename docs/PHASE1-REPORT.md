@@ -241,3 +241,91 @@ Documenté dans `docs/XCLIPSE-DEBIAN-PORT.md` et ajouté à la roadmap
 (le bundle Arch exige GLIBC_2.43), patches conservés, modes
 OFF/DIRECT/GLVND, validation S24+ puis Mode Desktop. **Aucun impact sur
 la Phase 1 livrée ici.**
+
+## 10. Session du 15 décembre 2026 (suite) — Phase 2 paquets/thèmes
+
+Développement repris depuis le S24+ (SM-S926B), dans le guest Debian
+même (`/etc/os-release` : Debian 13.8, `dpkg --audit` propre, 724
+paquets). Dépôt `Ruraam/DebAI-Launcher`, chaque correction atomique
+poussée sur GitHub avant génération du nouvel APK ; rootfs et données
+DebAI préservés (aucune réinstallation, `applicationId` inchangé).
+
+| Commit | Contenu |
+|---|---|
+| `4911f0c7` + `e3a8320a` | Foot Debian 1.21 : `[colors-dark]`/`[colors-light]` → `[colors]`, `blur=` retiré, `cursor=<bg> <fg>` déplacé en `[cursor] color=<fg> <bg>` (`footIniDebian`), override tuile `colors.alpha=0` ; fastfetch : logo builtin Debian, âge OS depuis `/var/log/dpkg.log` |
+| `b859bf8e` | Écran Paquets et mises à jour passent à APT (`Apt.kt` remplace `Pacman.kt`/`Aur.kt`/`Mirrors.kt`) : installés explicites via `apt-mark showmanual` + statut dpkg, recherche `apt-cache` classée (exact/prefixe d'abord), installation/purge apt-get, `SystemUpdates` apt-get update + `apt list --upgradable` / dist-upgrade, `DependencyCheck` dpkg-query, guide invité Debian/apt |
+| `b266c4e4` | Widget Fetch : compteurs `dpkg -l | grep -c '^ii'` et `apt-mark showmanual` (fini le zéro pacman), spirale Debian à la place du A Arch, textes « debian 13 / apt / debup » en 18 langues, version 1.14 |
+| `78f47a2d` | OWL 33 : `requires { apt: [...] }` (`SINCE`, versions.md, docs) ; `requires { pacman: [...] }` conservé en legacy et installe les mêmes paquets Debian ; prompts agents et exemples passés à apt (noms Debian : procps, ncdu…) |
+| `cc9ae5a9` | Canal de mise à jour foss isolé : releases `Ruraam/DebAI-Launcher` uniquement ; workflow release renommé `debai-launcher-<version>.apk`, attestation `-R Ruraam/DebAI-Launcher` |
+| `1f9bc447` | Debup épinglé 4.2.2 (SHA-256 du `.deb` publié), step `deb-debup-2` pour les installs existantes |
+
+Debup amont (`Ruraam/debup` `1fda10c`, release `v4.2.2` publiée) :
+
+- **ANSI `dbp stats`** : les variables couleur en `'\\033[…]'` simples
+  n'étaient interprétées que par `echo -e`, pas par les arguments
+  `%s` de `printf` → séquences littérales. Corrigé en `$'\\033[…]'`.
+- **Quota GitHub** : `curl -sI` (HEAD) sur `/rate_limit` répond 404
+  sans en-têtes `x-ratelimit-*` → « Unavailable (offline) » à tort.
+  Corrigé en GET avec dump d'en-têtes (vérifié : 200 + en-têtes).
+- **Recherche** : les 5 premiers résultats `apt-cache search`
+  (ordre alphabétique) étaient tronqués avant classement. Classement
+  exact > préfixe > contenant > description (`rank_apt_results` dans
+  `search.sh`, testé par `tests/test_search.sh`) : `dbp search firefox`
+  donne `firefox-esr` en [1].
+
+Validations matérielles (guest Debian du S24+, 2026-12-15) :
+
+- `foot --check-config` : échec initial reproductible (`invalid section
+  name: colors-dark`, override idem, puis `blur` et `cursor` refusés
+  par foot 1.21) ; après conversion : **exit 0**, avec et sans
+  `-o colors.alpha=0`.
+- fastfetch avec le logo builtin `debian` : spirale rendue ; la ligne
+  OS Age lit `/var/log/dpkg.log` (première ligne datée, parsée).
+- Widget Fetch compilé par `owl-check` avec données réelles :
+  aperçu « 724 (apt) », spirale Debian en tuile et en plein écran.
+- Debup 4.2.2 installé dans le guest depuis le `.deb` publié
+  (SHA-256 vérifié) : `dbp stats` affiche le compteur sans échappements
+  littéraux et le quota réel (`25/60 (reset in 6 min)` au moment du
+  test) ; `dbp search firefox` place `firefox-esr` en [1].
+- Thèmes GTK : fichiers semés vérifiés dans le guest
+  (`gtk-theme-name=Adwaita-dark`, accent `#7aa2f7`, thème présent sous
+  `/usr/share/themes`). Qt : aucun platform-theme forcé (parité amont,
+  `QT_QPA_PLATFORM=wayland` inchangé) ; Kate démarre avec son style
+  par défaut — à confirmer visuellement après le nouvel APK.
+- T-06 passe à **TESTED** pour `dbp help/stats/search` sur appareil.
+  T-07 (fenêtre foot à l'écran) reste à confirmer visuellement après
+  installation du nouvel APK ; la config est validée hors écran.
+
+### Firefox ESR : cause identifiée, correction reportée à une étape dédiée
+
+Diagnostic matériel complet, aucune désactivation du sandbox livrée
+(décision utilisateur : traiter Firefox dans une prochaine étape) :
+
+- Les 25 minidumps du profil existant portent tous
+  `MozCrashReason: unable to find a usable font (serif)` et
+  `ContentSandboxEnabled=1`, avec `GFX1: no fonts - init: 1 fonts: 23
+  loader: 0`. Hors sandbox, fontconfig voit bien DejaVu Serif
+  (`fc-match serif` OK).
+- Reproduction profil neuf : sandbox activée → boucle de SIGSEGV des
+  processus de contenu (9 minidumps en ~20 s, même raison) ; avec
+  `MOZ_DISABLE_CONTENT_SANDBOX=1` en diagnostic → 0 minidump. Les
+  niveaux `security.sandbox.content.level` 1 à 5 crashent à
+  l'identique (9 minidumps chacun).
+- Indices proot/namespaces : sous proot, `unshare --pid --fork` ne
+  donne pas pid 1 à l'enfant et `/proc/self/ns` n'expose ni
+  `pid` ni `user` ; le process est sous filtre seccomp Android
+  (`Seccomp: 2`, `NoNewPrivs: 1`, `CapEff: 0`). Le broker/namespaces
+  du sandbox contenu masque les polices au processus contenu.
+- Échelle Wayland : le log `WidgetWayland` montre une sortie
+  1440×3120 à l'échelle 3 et une surface configurée 480×997 avec
+  buffer 1440×2991 — cohérent. Le cadrage à l'écran reste à
+  re-vérifier une fois les onglets vivants (le crash peut déformer
+  la perception) ; aucune modification du compositeur sans cette
+  preuve ni tests de non-régression Geany/Kate.
+
+### Reste à faire pour clore la session
+
+- CI verte sur `main`, puis workflow `Build validation APK` :
+  APK debug foss avec proot, téléchargé dans `Download`, SHA-256,
+  installé en mise à jour par l'utilisateur (rootfs conservé),
+  re-validation visuelle foot/fetch/Paquets sur l'appareil.
