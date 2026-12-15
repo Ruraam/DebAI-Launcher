@@ -241,27 +241,75 @@ class Apt(
     suspend fun install(pkg: Package): Boolean =
         pkg.debupRepo?.let { debupInstall(pkg.name, it) } ?: run(pkg.name, R.string.linux_job_installing, aptInstall(listOf(pkg.name)))
 
-    suspend fun debupInstall(
-        name: String,
-        repo: String,
-    ): Boolean {
-        val planId = jsonPlanId(name, R.string.linux_job_installing, "install", repo)
-        if (planId != null) {
-            return run(name, R.string.linux_job_installing, "dbp --json install --apply ${shellQuote(planId)}")
-        }
-        return run(name, R.string.linux_job_installing, "dbp -i -y ${shellQuote(repo)}")
-    }
+    suspend fun planInstall(target: String): PlanInfo? =
+        DebupJson.parsePlan(output("dbp --json install ${shellQuote(target)}", timeoutSeconds = 180))
 
-    private suspend fun jsonPlanId(
+    suspend fun planRemove(name: String): PlanInfo? =
+        DebupJson.parsePlan(output("dbp --json remove ${shellQuote(name)}", timeoutSeconds = 120))
+
+    suspend fun applyPlan(
+        command: String,
+        plan: PlanInfo,
+        @StringRes action: Int,
+    ): Boolean = run(plan.packageName, action, "dbp --json $command --apply ${shellQuote(plan.transactionId)}")
+
+    private suspend fun planViaJob(
         name: String,
         @StringRes action: Int,
         command: String,
         target: String,
-    ): String? {
+    ): PlanInfo? {
         val (ok, tail) = runCapturing(name, action, "dbp --json $command ${shellQuote(target)}")
         if (!ok) return null
-        return DebupJson.parsePlanId(tail.joinToString("\n"))
+        return DebupJson.parsePlan(tail.joinToString("\n"))
     }
+
+    suspend fun debupInstall(
+        name: String,
+        repo: String,
+    ): Boolean {
+        val plan = planViaJob(name, R.string.linux_job_installing, "install", repo)
+        if (plan != null) {
+            return applyPlan("install", plan, R.string.linux_job_installing)
+        }
+        return run(name, R.string.linux_job_installing, "dbp -i -y ${shellQuote(repo)}")
+    }
+
+    suspend fun searchStreaming(
+        q: String,
+        onPartial: (List<Package>) -> Unit,
+    ): List<Package>? =
+        withContext(Dispatchers.IO) {
+            val acc = mutableListOf<Package>()
+            var processed = 0
+            proot.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
+                while (processed < lines.size) {
+                    DebupJson.parseEntryEvent(lines[processed++])?.let { pkg ->
+                        acc += pkg
+                        onPartial(acc.toList())
+                    }
+                }
+            }
+            if (acc.isEmpty()) {
+                null
+            } else {
+                val versions = installedVersions()
+                val tracked = debupTracked()
+                val byRepo = tracked.entries.associateBy({ it.value }, { it.key })
+                acc.distinctBy { it.name to it.debupRepo }.map { c ->
+                    if (c.debupRepo == null) {
+                        c.copy(installedSource = installedSourceOf(c.installedVersion, tracked[c.name]))
+                    } else {
+                        val fromThisSource = byRepo[c.debupRepo] in versions
+                        c.copy(
+                            installed = fromThisSource,
+                            updateAvailable = c.updateAvailable && !fromThisSource,
+                            installedSource = installedSourceOf(c.installedVersion, tracked[c.name]),
+                        )
+                    }
+                }
+            }
+        }
 
     private suspend fun runCapturing(
         name: String,
@@ -293,9 +341,9 @@ class Apt(
             return false
         }
         return if (name in debupTracked()) {
-            val planId = jsonPlanId(name, R.string.linux_job_removing, "remove", name)
-            if (planId != null) {
-                run(name, R.string.linux_job_removing, "dbp --json remove --apply ${shellQuote(planId)}")
+            val plan = planViaJob(name, R.string.linux_job_removing, "remove", name)
+            if (plan != null) {
+                applyPlan("remove", plan, R.string.linux_job_removing)
             } else {
                 run(name, R.string.linux_job_removing, "dbp -r -y ${shellQuote(name)}")
             }

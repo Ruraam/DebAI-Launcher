@@ -97,6 +97,25 @@ class DebupJsonTest {
         assertEquals(1234L, inspect?.sizeBytes)
     }
 
+    @Test fun readsTransactionPlansAndStreamedEntries() {
+        val plan =
+            DebupJson.parsePlan(
+                "{\"event\":\"stage\",\"stage\":\"simulating\"}\n" +
+                    "{\"schema\":1,\"command\":\"remove\",\"action\":\"plan\",\"plan\":{\"transaction_id\":\"t-9\",\"action\":\"remove\",\"package\":\"termscp\",\"repo\":\"veeso/termscp\",\"source_from\":\"installed\",\"source_to\":\"none\",\"version_from\":\"1.2.3-1\",\"version_to\":null,\"removals\":[\"libdep\"],\"size_bytes\":null},\"applied\":false,\"complete\":true}",
+            )
+        assertEquals("t-9", plan?.transactionId)
+        assertEquals("remove", plan?.action)
+        assertEquals(listOf("libdep"), plan?.removals)
+        assertEquals(
+            "termscp",
+            DebupJson.parseEntryEvent(
+                "{\"event\":\"entry\",\"entry\":{\"name\":\"termscp\",\"source\":\"github\",\"repo\":\"veeso/termscp\",\"version_available\":\"1.2.4\",\"version_installed\":\"1.2.3-1\",\"architecture\":\"arm64\",\"state\":\"update_available\"}}",
+            )?.name,
+        )
+        assertEquals(null, DebupJson.parseEntryEvent("{\"event\":\"stage\",\"stage\":\"apt\"}"))
+        assertEquals(null, DebupJson.parsePlan("{\"schema\":1,\"plan\":null}"))
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))

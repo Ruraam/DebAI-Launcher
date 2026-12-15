@@ -169,6 +169,8 @@
     <!-- %1$s: source name, %2$d: result count. -->
     <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed_line">%1$s · %2$s</string>
+    <string name="packages_plan_removals">Kaldıracak</string>
+    <string name="packages_detail_size">İndirme boyutu</string>
     <string name="packages_state_all">Tümü</string>
     <string name="packages_state_installed">Kurulu</string>
     <string name="packages_state_available">Kullanılabilir</string>

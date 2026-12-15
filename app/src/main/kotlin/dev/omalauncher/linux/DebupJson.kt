@@ -27,6 +27,19 @@ data class InspectInfo(
     val files: List<String>,
 )
 
+data class PlanInfo(
+    val transactionId: String,
+    val action: String,
+    val packageName: String,
+    val repo: String?,
+    val sourceFrom: String?,
+    val sourceTo: String?,
+    val versionFrom: String?,
+    val versionTo: String?,
+    val removals: List<String>,
+    val sizeBytes: Long?,
+)
+
 internal object DebupJson {
     fun parsePlanId(out: String): String? {
         val last = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.lastOrNull() ?: return null
@@ -122,43 +135,66 @@ internal object DebupJson {
         )
     }
 
+    private fun entryToPackage(obj: Map<*, *>): Package? {
+        val name = obj["name"] as? String ?: return null
+        val source = obj["source"] as? String ?: "apt"
+        val repo = obj["repo"] as? String
+        val versionInstalled = obj["version_installed"] as? String
+        val state = obj["state"] as? String ?: ""
+        val debupRepo = if (source == "apt") null else repo
+        return Package(
+            name = name,
+            version = obj["version_available"] as? String ?: "",
+            description = obj["description"] as? String ?: "",
+            repo = if (source == "apt") "APT" else repo ?: "Debup",
+            installed = if (source == "apt") versionInstalled != null else false,
+            debupRepo = debupRepo,
+            updateAvailable = debupRepo != null && state == "update_available",
+            installedVersion = versionInstalled,
+            installedSource =
+                if (versionInstalled == null) {
+                    null
+                } else if (source == "apt") {
+                    "APT"
+                } else {
+                    repo
+                },
+            architecture = obj["architecture"] as? String,
+        )
+    }
+
+    fun parseEntryEvent(line: String): Package? {
+        val root = runCatching { Parser(line).parse() }.getOrNull() as? Map<*, *> ?: return null
+        if (root["event"] != "entry") return null
+        val entry = root["entry"] as? Map<*, *> ?: return null
+        return entryToPackage(entry)
+    }
+
+    fun parsePlan(out: String): PlanInfo? {
+        val last = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.lastOrNull() ?: return null
+        val root = runCatching { Parser(last).parse() }.getOrNull() as? Map<*, *> ?: return null
+        if ((root["schema"] as? Number)?.toLong() != 1L) return null
+        val plan = root["plan"] as? Map<*, *> ?: return null
+        return PlanInfo(
+            transactionId = plan["transaction_id"] as? String ?: return null,
+            action = plan["action"] as? String ?: "",
+            packageName = plan["package"] as? String ?: "",
+            repo = plan["repo"] as? String,
+            sourceFrom = plan["source_from"] as? String,
+            sourceTo = plan["source_to"] as? String,
+            versionFrom = plan["version_from"] as? String,
+            versionTo = plan["version_to"] as? String,
+            removals = (plan["removals"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+            sizeBytes = (plan["size_bytes"] as? Number)?.toLong(),
+        )
+    }
+
     fun parseSearchResults(out: String): List<Package>? {
         val root = runCatching { Parser(out).parse() }.getOrNull() as? Map<*, *> ?: return null
         if ((root["schema"] as? Number)?.toLong() != 1L) return null
         if (root["command"] != null && root["command"] != "search") return null
         val results = root["results"] as? List<*> ?: return null
-        val packages = ArrayList<Package>()
-        for (entry in results) {
-            val obj = entry as? Map<*, *> ?: continue
-            val name = obj["name"] as? String ?: continue
-            val source = obj["source"] as? String ?: "apt"
-            val repo = obj["repo"] as? String
-            val versionInstalled = obj["version_installed"] as? String
-            val state = obj["state"] as? String ?: ""
-            val debupRepo = if (source == "apt") null else repo
-            packages.add(
-                Package(
-                    name = name,
-                    version = obj["version_available"] as? String ?: "",
-                    description = obj["description"] as? String ?: "",
-                    repo = if (source == "apt") "APT" else repo ?: "Debup",
-                    installed = if (source == "apt") versionInstalled != null else false,
-                    debupRepo = debupRepo,
-                    updateAvailable = debupRepo != null && state == "update_available",
-                    installedVersion = versionInstalled,
-                    installedSource =
-                        if (versionInstalled == null) {
-                            null
-                        } else if (source == "apt") {
-                            "APT"
-                        } else {
-                            repo
-                        },
-                    architecture = obj["architecture"] as? String,
-                ),
-            )
-        }
-        return packages
+        return results.mapNotNull { (it as? Map<*, *>)?.let { entryToPackage(it) } }
     }
 
     private class Parser(

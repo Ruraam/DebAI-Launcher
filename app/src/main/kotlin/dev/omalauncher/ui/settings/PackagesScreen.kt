@@ -39,6 +39,7 @@ import dev.omalauncher.linux.JobState
 import dev.omalauncher.linux.LinuxUpdate
 import dev.omalauncher.linux.LinuxUpdates
 import dev.omalauncher.linux.Package
+import dev.omalauncher.linux.PlanInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.omalauncher.ui.BracketAction
@@ -107,7 +108,8 @@ fun PackagesScreen(
         } else {
             val aptOnly = apt.searchAptOnly(q)
             loaded = q to aptOnly
-            loaded = q to apt.search(q, aptOnly)
+            val streamed = apt.searchStreaming(q) { partial -> loaded = q to partial }
+            loaded = q to (streamed ?: apt.search(q, aptOnly))
         }
     }
     val searching = loaded?.first != query.trim()
@@ -441,6 +443,16 @@ fun PackagesScreen(
             update = updates?.all?.firstOrNull { it.name == pkg.name },
             apt = apt,
             onDismiss = { detailFor = null },
+            onApplyPlan = { plan ->
+                val ok =
+                    apt.applyPlan(
+                        if (plan.action == "remove") "remove" else "install",
+                        plan,
+                        if (plan.action == "remove") R.string.linux_job_removing else R.string.linux_job_installing,
+                    )
+                if (ok) runtime.refreshApps()
+                ok
+            },
             onInstall = { act { apt.install(pkg) } },
             onRemove = { act { apt.remove(pkg.name) } },
             onUpdate = {
@@ -473,11 +485,34 @@ private fun PackageDetailOverlay(
     update: LinuxUpdate?,
     apt: Apt,
     onDismiss: () -> Unit,
+    onApplyPlan: suspend (PlanInfo) -> Boolean,
     onInstall: () -> Unit,
     onRemove: () -> Unit,
     onUpdate: () -> Unit,
 ) {
-    var confirming by remember(pkg.name, pkg.debupRepo) { mutableStateOf(false) }
+    var plan by remember(pkg.name, pkg.debupRepo) { mutableStateOf<PlanInfo?>(null) }
+    var planning by remember(pkg.name, pkg.debupRepo) { mutableStateOf(false) }
+    val detailScope = rememberCoroutineScope()
+    fun startPlan() {
+        val removeIntent = pkg.installed && !pkg.updateAvailable && update == null
+        planning = true
+        detailScope.launch {
+            plan =
+                if (removeIntent) {
+                    apt.planRemove(pkg.name)
+                } else {
+                    apt.planInstall(pkg.debupRepo ?: pkg.name)
+                }
+            planning = false
+            if (plan == null) {
+                when {
+                    removeIntent -> onRemove()
+                    pkg.updateAvailable || update != null -> onUpdate()
+                    else -> onInstall()
+                }
+            }
+        }
+    }
     var inspectInfo by remember(pkg.debupRepo) { mutableStateOf<InspectInfo?>(null) }
     var inspectLoaded by remember(pkg.debupRepo) { mutableStateOf(false) }
     LaunchedEffect(pkg.debupRepo) {
@@ -514,19 +549,59 @@ private fun PackageDetailOverlay(
                     inspectInfo?.maintainer?.takeIf { it.isNotEmpty() }?.let { maintainer ->
                         DetailLine(stringResource(R.string.packages_detail_maintainer), maintainer)
                     }
-                    Row(
-                        Modifier.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val confirm = remember { FocusRequester() }
+                    Column(Modifier.padding(top = 8.dp)) {
                         when {
                             state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
-                            pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
+                            planning -> BasicText(stringResource(R.string.packages_loading), style = Mono.copy(color = Palette.accent))
+                            plan != null -> {
+                                val p = plan!!
+                                DetailLine(
+                                    stringResource(R.string.packages_detail_version),
+                                    "${p.versionFrom ?: "-"} -> ${p.versionTo ?: "-"}",
+                                )
+                                if (p.sourceFrom != p.sourceTo) {
+                                    DetailLine(
+                                        stringResource(R.string.packages_detail_source),
+                                        "${p.sourceFrom ?: "-"} -> ${p.sourceTo ?: "-"}",
+                                    )
+                                }
+                                if (p.removals.isNotEmpty()) {
+                                    DetailLine(stringResource(R.string.packages_plan_removals), p.removals.joinToString(", "))
+                                }
+                                p.sizeBytes?.let { size ->
+                                    DetailLine(stringResource(R.string.packages_detail_size), "$size B")
+                                }
+                                Row(Modifier.padding(top = 6.dp)) {
+                                    BracketAction(
+                                        stringResource(
+                                            when {
+                                                p.action == "remove" -> R.string.packages_remove
+                                                p.versionFrom == null -> R.string.packages_install
+                                                else -> R.string.linux_updates_update_one
+                                            },
+                                        ),
+                                        Palette.accent,
+                                        Modifier.takesPassedKeys().passesKeys(),
+                                    ) {
+                                        detailScope.launch {
+                                            val ok = onApplyPlan(p)
+                                            plan = null
+                                            if (ok) onDismiss()
+                                        }
+                                    }
+                                    Spacer(Modifier.padding(start = 8.dp))
+                                    BracketAction(
+                                        stringResource(R.string.linux_cancel),
+                                        Palette.muted,
+                                        Modifier.takesPassedKeys().passesKeys(),
+                                    ) { plan = null }
+                                }
+                            }
+                            pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
                             pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
-                            pkg.installed && update != null && !confirming -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
-                            pkg.installed && confirming -> BracketAction(stringResource(R.string.packages_confirm), Palette.red, Modifier.focusRequester(confirm).passesKeys(), onRemove)
-                            pkg.installed -> BracketAction(stringResource(R.string.packages_remove), Palette.red, Modifier.takesPassedKeys().passesKeys(confirm)) { confirming = true }
-                            else -> BracketAction(stringResource(R.string.packages_install), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onInstall)
+                            pkg.installed && update != null -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
+                            pkg.installed -> BracketAction(stringResource(R.string.packages_remove), Palette.red, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
+                            else -> BracketAction(stringResource(R.string.packages_install), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
                         }
                     }
                     JobLog(state)
