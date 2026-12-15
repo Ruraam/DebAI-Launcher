@@ -97,8 +97,16 @@ Fetch widget to draw.
 - CI on the integration PR was green (unit tests, C sanitizers, lint,
   persistent signature and versionCode 57 check), and `build-apk.yml`
   built the full foss debug APK with proot on `main` (signature and
-  badging verified by the workflow). On-device checks still to do after
-  installing that APK as an update: first launch of a clean test
-  environment (no Debian installed yet), the three pages, drawer tabs,
-  control centre, and the system monitor widget tap (btop in a narrow
-  window).
+  badging verified by the workflow). The maintainer installed 1.20.1 as
+  an in-place update on the reference device and confirms it runs
+  correctly; style, layout and TimeMachine history survived the update
+  unchanged.
+
+Maintainer-device rule, from the 1.20.1 migration: the reference
+install is never uninstalled, wiped or re-signed for testing — updates
+are in-place APK installs with the persistent signature and the same
+applicationId only, and default-initialisation is covered by automated
+tests and CI. A clean-environment first launch (no Debian installed
+yet) is **PLANNED**: it may only run in an independent emulator (none
+is wired into CI yet), never on the reference install, and its absence
+does not block development.
