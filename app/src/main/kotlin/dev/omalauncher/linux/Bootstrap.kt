@@ -9,11 +9,11 @@ import androidx.annotation.StringRes
 import dev.omalauncher.R
 import dev.omalauncher.system.CountingInputStream
 import dev.omalauncher.storage.LauncherData
-import dev.omalauncher.widgets.lang.hex
 import dev.omalauncher.net.openHttp
 import dev.omalauncher.upgrade.Provisioner
 import dev.omalauncher.upgrade.StepJournal
 import dev.omalauncher.upgrade.writeAtomically
+import dev.omalauncher.widgets.lang.hex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,11 +64,6 @@ private val PACKAGES =
         "neovim", "starship", "eza", "bat", "fd-find", "ripgrep", "fzf", "zoxide", "tmux", "gum", "tealdeer",
         "man-db", "less", "inxi", "whois", "git", "bash-completion", "pulseaudio", "libasound2-plugins", "micro",
     )
-
-/** Omarchy's Winamp-style player; not in Arch's ARM repos, but upstream ships an arm64 build. */
-private const val CLIAMP_VERSION = "v2.3.0"
-private const val CLIAMP_URL = "https://github.com/bjarneo/cliamp/releases/download/$CLIAMP_VERSION/cliamp-linux-arm64"
-private const val CLIAMP_SHA256 = "827b4aa879feecab33ea621dc1460c60ffa765c210b5046d679ce5a4073d2b32"
 
 private const val DEBUP_VERSION = "4.2.2"
 private const val DEBUP_URL = "https://github.com/Ruraam/debup/releases/download/v$DEBUP_VERSION/debup_${DEBUP_VERSION}_all.deb"
@@ -179,7 +174,6 @@ class Bootstrap(
             Step("deb-debup-2", Stage.Packages, R.string.linux_step_packages, network = true) { installDebup() },
             Step("opencode-npm-options-1", Stage.Configure, R.string.linux_step_configure, network = false) { dropOpenCodeNpmOptions() },
             Step("keymap-1", Stage.Packages, R.string.linux_step_keymap, network = false, isDone = { proot.keymap.exists() }) { compileKeymap() },
-            Step("cliamp-$CLIAMP_VERSION", Stage.Packages, R.string.linux_step_cliamp, network = true) { installCliamp() },
         )
 
     private fun Step.done() = isDone?.invoke() ?: (id in journal)
@@ -608,39 +602,6 @@ class Bootstrap(
             error(text(R.string.linux_error_cant_replace, target))
         }
         guest("DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/$DEBUP_DEB && rm -f /tmp/$DEBUP_DEB")
-    }
-
-    /**
-     * Streamed to disk and hashed on the way: the binary is ~36 MB, and holding it while a buffer
-     * doubles needs more heap than small phones give an app (48 MB on a 2 GB Android 10 device).
-     */
-    private fun installCliamp() {
-        val target = File(proot.rootfs, "usr/local/bin/cliamp")
-        val tmp = File(target.parentFile, ".cliamp.download")
-        val digest = MessageDigest.getInstance("SHA-256")
-        val conn = openHttp(CLIAMP_URL, connectTimeout = 10_000, readTimeout = 20_000)
-        try {
-            conn.useCaches = false
-            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} for $CLIAMP_URL")
-            target.parentFile?.mkdirs()
-            DigestInputStream(conn.inputStream, digest).use { input ->
-                tmp.outputStream().use { out ->
-                    input.copyTo(out, 1 shl 16)
-                    out.fd.sync()
-                }
-            }
-        } finally {
-            conn.disconnect()
-        }
-        if (digest.digest().hex() != CLIAMP_SHA256) {
-            tmp.delete()
-            error(text(R.string.linux_error_cliamp_mismatch, CLIAMP_VERSION))
-        }
-        tmp.setExecutable(true, false)
-        if (!tmp.renameTo(target)) {
-            tmp.delete()
-            error(text(R.string.linux_error_cant_replace, target))
-        }
     }
 
     /**

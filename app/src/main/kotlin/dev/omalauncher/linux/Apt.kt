@@ -3,8 +3,11 @@ package dev.omalauncher.linux
 import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.omalauncher.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +34,9 @@ class Apt(
 
     val core = CORE_PACKAGES
 
+    var protectedPkgs by mutableStateOf<Set<String>>(emptySet())
+        private set
+
     private val statusFile = File(proot.rootfs, "var/lib/dpkg/status")
 
     suspend fun search(query: String): List<Package> {
@@ -51,16 +57,35 @@ class Apt(
         val manual = output("apt-mark showmanual").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         if (manual.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
-            runCatching { parseDpkgStatus(statusFile.readText()) }.getOrDefault(emptyList())
+            val status = runCatching { statusFile.readText() }.getOrDefault("")
+            protectedPkgs = protectedFromStatus(status, core)
+            parseDpkgStatus(status)
                 .filter { it.name in manual }
                 .sortedBy { it.name }
         }
     }
 
+    suspend fun protectedNames(): Set<String> {
+        val status = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+        return protectedFromStatus(status, core).also { protectedPkgs = it }
+    }
+
     suspend fun install(pkg: Package) = run(pkg.name, R.string.linux_job_installing, aptInstall(listOf(pkg.name)))
 
-    suspend fun remove(name: String) =
-        run(name, R.string.linux_job_removing, "DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove ${shellQuote(name)} && rm -rf /var/cache/apt/archives/*.deb")
+    suspend fun remove(name: String): Boolean {
+        val prot = protectedNames()
+        if (name in prot) {
+            Log.w(TAG, "refusing to remove protected package $name")
+            return false
+        }
+        val victims = removalSet(output("apt-get -s purge -y --auto-remove ${shellQuote(name)}"))
+        val threatened = victims.intersect(prot)
+        if (threatened.isNotEmpty()) {
+            Log.w(TAG, "refusing to remove $name: it would also remove $threatened")
+            return false
+        }
+        return run(name, R.string.linux_job_removing, "DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove ${shellQuote(name)} && rm -rf /var/cache/apt/archives/*.deb")
+    }
 
     private val shell = GuestShell(proot)
 
@@ -86,6 +111,54 @@ class Apt(
 
         private const val MAX_RESULTS = 100
 
+        internal val CRITICAL_PACKAGES =
+            setOf("apt", "dpkg", "bash", "dash", "libc6", "base-files", "base-passwd", "debup", "tar", "gzip", "libapt-pkg6.0")
+
+        internal val OPTIONAL_PACKAGES = setOf("btop")
+
+        internal fun protectedFromStatus(
+            status: String,
+            core: Set<String>,
+        ): Set<String> {
+            val flagged =
+                status
+                    .split("\n\n")
+                    .mapNotNull { stanza ->
+                        var name: String? = null
+                        var prot = false
+                        for (line in stanza.lines()) {
+                            when {
+                                line.startsWith("Package: ") -> name = line.removePrefix("Package: ").trim()
+                                line.startsWith("Essential: ") -> prot = prot || line.removePrefix("Essential: ").trim() == "yes"
+                                line.startsWith("Protected: ") -> prot = prot || line.removePrefix("Protected: ").trim() == "yes"
+                            }
+                        }
+                        if (prot) name else null
+                    }.toSet()
+            return flagged + CRITICAL_PACKAGES + (core - OPTIONAL_PACKAGES)
+        }
+
+        internal fun removalSet(simulation: String): Set<String> {
+            val out = HashSet<String>()
+            var listing = false
+            for (line in simulation.lines()) {
+                if (line.startsWith("The following packages will be REMOVED:")) {
+                    listing = true
+                    continue
+                }
+                if (!listing) continue
+                if (line.isBlank() || line.startsWith("WARNING") || line.startsWith("The following") || Regex("""^\d+ upgraded""").containsMatchIn(line)) {
+                    listing = false
+                    continue
+                }
+                for (token in line.trim().split(Regex("\\s+"))) {
+                    val name = token.substringBefore(':')
+                    if (Regex("""^[a-z0-9][a-z0-9+.-]*$""").matches(name)) out.add(name)
+                }
+            }
+            return out
+        }
+
         internal fun parseDpkgStatus(text: String): List<Package> =
             text
                 .split("\n\n")
@@ -104,6 +177,9 @@ class Apt(
                     }
                     name?.let { Package(it, version, description, null, installed) }
                 }.filter { it.installed }
+                .associateBy { it.name }
+                .values
+                .toList()
 
         internal fun installedNames(status: String): Set<String> = parseDpkgStatus(status).mapTo(HashSet()) { it.name }
 

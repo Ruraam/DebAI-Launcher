@@ -144,7 +144,12 @@ internal val SINCE =
         mapOf("launcher(\"lock\")" to 30) +
         listOf("screenRadius", RADIUS_SCREEN).associateWith { 31 } +
         listOf("pickImage", PICK_INTO_STATE).associateWith { 31 } +
+        mapOf(STORE_ACTION to 32, WALLPAPER_FILE to 32) +
         mapOf(REQUIRES_APT to 33)
+
+const val STORE_APP = "launcher:store"
+
+internal const val STORE_ACTION = "appAction(…, \"$STORE_APP\")"
 
 internal const val RTL_LEVEL = 27
 
@@ -187,6 +192,8 @@ internal const val PANEL_KEYBOARD = "panel keyboard"
 internal const val KEYBAR_FILE = "keybar \"…\" { }"
 
 internal const val STRIP_FILE = "strip \"…\" { }"
+
+internal const val WALLPAPER_FILE = "wallpaper \"…\" { }"
 
 internal const val QUERY = "query"
 

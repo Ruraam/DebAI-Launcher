@@ -28,9 +28,9 @@ a module folder; the OWL language is under
 
 - the package root: the `Application`, `Runtime` (the one object that holds
   the launcher's services and wires them together), and the activities and
-  services the manifest names (but `theme/OmarchyWallpaperService` and
-  `widgets/runtime/MediaListener`). Their class names are public (the home-screen
-  choice, pinned shortcuts, `am start`), so they stay where they are
+  services the manifest names (but `theme/OmarchyWallpaperService`
+  and `widgets/runtime/MediaListener`). Their class names are public (the home-screen
+  choice, the wallpaper set in Android, pinned shortcuts, `am start`), so they stay where they are
 - `app/src/main/cpp/wlbridge.c`: JNI for unix sockets with fd passing, shm
   mapping, per-surface pixel stores, and compositing them into a window's
   `ANativeWindow`
@@ -216,7 +216,7 @@ The app writes into the rootfs and keeps state of its own, so an update must
 reach existing installs without breaking them. There are four mechanisms:
 
 - **Rootfs steps** (`linux/Bootstrap.kt`): an ordered list of idempotent steps
-  (`/etc` configuration, packages, the keymap, cliamp).
+  (`/etc` configuration, packages, the keymap).
   Each one's id is recorded once it succeeds (`files/rootfs-steps.json`). To
   change what a step does on existing installs, give it a new id, for example
   `packages-1` → `packages-2` after changing the package list. A fresh install
@@ -244,6 +244,16 @@ reach existing installs without breaking them. There are four mechanisms:
   failing. Bump the level with every addition a widget could depend on. The
   store's `index.json` format number only changes for incompatible changes.
 
+DebAI specifics on top of upstream: Android Time is the seeded default
+experience (`docs/ANDROID-TIME.md`), upstream changes land through the
+selective sync audited in `docs/UPSTREAM-1.21.0-AUDIT.md`, Linux
+dependencies follow the matrix in `docs/DEPENDENCY-MATRIX.md` (Debian
+packages first, then Debup-tracked GitHub `.deb`s), and
+`docs/COMPATIBILITY-MATRIX.md` pins the launcher↔guest contracts a
+package update must not break. Essential/Protected Debian packages
+cannot be removed from the drawer or the packages screen
+(`linux/Apt.kt`, `docs/SECURITY.md`).
+
 **System updates** (`linux/SystemUpdates.kt`) are the user's own: apt
 packages and the tools mise installed (the coding agents). The launcher
 checks at most every 6 hours while it's on screen: `apt-get update` in place
@@ -267,15 +277,13 @@ F-Droid client never ask; F-Droid updates them.
 
 Pinned versions: `ThemeStore.OMARCHY_REF` (the Omarchy commit) with
 `ThemeStore.BACKGROUNDS_REF` (the omarchy-themes-backgrounds commit, where the
-themes' backgrounds live since Omarchy 4.6), and `CLIAMP_VERSION` in
-`Bootstrap.kt`. Changing either of the first two makes every install
+themes' backgrounds live since Omarchy 4.6). Changing either makes every install
 download the new themes on its next start (`ThemeStore.ensureRelease`, with or
 without Linux); rerun `scripts/fetch-theme-colors.sh` with it, since first run
 fetches only the picked theme's colors and first background by the names that
 script bundles, and the download fetches the files it lists in
 `assets/omarchy-files.txt` one by one (about 80 MB, where the repo's tarball
-is 180), keeping what arrived across interrupted attempts. Changing `CLIAMP_VERSION` updates Linux installs through the steps
-above.
+is 180), keeping what arrived across interrupted attempts.
 
 Guest processes die with the app, so the Wayland protocol, the socket and the
 guest environment carry no state across an update. A guest command's leftover
