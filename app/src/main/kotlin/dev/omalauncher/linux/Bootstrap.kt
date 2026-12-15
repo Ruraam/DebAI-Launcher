@@ -35,7 +35,7 @@ import kotlin.concurrent.thread
 private const val TAG = "bootstrap"
 private const val ROOTFS_URL = "https://github.com/Ruraam/DebAI-Launcher/releases/download/rootfs-v1.0.0/debian-trixie-arm64.tar.gz"
 private const val TARBALL = "debian-trixie-arm64.tar.gz"
-private const val ROOTFS_SHA256 = "REPLACE_WITH_ROOTFS_SHA256"
+private const val ROOTFS_SHA256 = "ecf853df42d6bea4bd7ee727b942d56729a76c8e6dcc7a67cf291f897f26ebd9"
 
 private const val NETWORK_TRIES = 3
 

@@ -21,8 +21,8 @@ Base upstream préservée : `f63c53227095b58a3174246a8a152aa3c92a61ed`
 | `ac7f18b4` | Docs Mode Desktop + chantier Xclipse (indépendant, hors Phase 1) |
 
 Dépôt : `Ruraam/DebAI-Launcher` (public, requis pour que l'app télécharge
-le rootfs sans authentification). À compléter après CI : SHA-256 final et
-commit d'épinglage (voir §4).
+le rootfs sans authentification). SHA-256 final épinglé dans le commit
+suivant la première CI rootfs verte (voir §3/§4).
 
 ## 2. Fichiers créés / modifiés
 
@@ -36,8 +36,9 @@ Modifiés (Phase 1 fonctionnelle) :
 - `app/build.gradle.kts` : `applicationId = "dev.debailauncher"`
   (namespace/package `dev.omalauncher` conservés jusqu'à la Phase 6 —
   les noms JNI en dépendent ; la coexistence est assurée par l'id).
-- `linux/Bootstrap.kt` : URL HTTPS versionnée + `ROOTFS_SHA256` (fail-closed
-  tant qu'il vaut `REPLACE_WITH_ROOTFS_SHA256`), vérification avant
+- `linux/Bootstrap.kt` : URL HTTPS versionnée + `ROOTFS_SHA256` épinglé sur
+  l'artefact validé par la CI (`ecf853…`, run 49448852024 ; fail-closed tant
+  qu'il vaut `REPLACE_WITH_ROOTFS_SHA256`), vérification avant
   extraction (download, cache et tarball externe), extracteur durci
   (`..` rejeté, chemin canonique doit rester sous `files/debian/`),
   étapes `deb-rootfs-1/deb-etc-1/deb-packages-1/deb-debup-1`, journal
@@ -63,20 +64,25 @@ pacman absente et resteront vides — à ne pas utiliser avant la Phase 2).
 
 ## 3. Rootfs : construction et mesures
 
-À compléter avec les résultats du run CI `Build and validate Debian
-rootfs` (runner `ubuntu-24.04-arm`, natif — pas de QEMU) :
+Runs CI `Build and validate Debian rootfs` **verts** sur `e88f1391`
+(runner `ubuntu-24.04-arm`, natif — pas de QEMU) : push 49448661652 et
+dispatch 49448852024 (jobs build 1m29s + validation chroot 32s). Artefact
+`debian-rootfs-1.0.0` **re-téléchargé et re-vérifié sur le S24+**
+(`sha256sum -c` OK, 2026-12-15) :
 
-- SHA-256 du tarball : **TODO (run CI)**
-- Taille compressée / décompressée / nombre de paquets : **TODO (`sizes.txt` de l'artefact)**
-- Temps de construction : **TODO**
+- SHA-256 du tarball : `ecf853df42d6bea4bd7ee727b942d56729a76c8e6dcc7a67cf291f897f26ebd9`
+- Taille : 237 548 786 octets compressée (/ 638 605 478 décompressée), 315 paquets (`sizes.txt` de l'artefact)
+- Temps de construction : `build_seconds: 29` dans `sizes.txt` (job CI build complet : 1m29s)
 
 Build hôte local de la Phase 0 : **BLOCKED** (QEMU trop lente, voir
 `docs/phase0/ROOTFS-DESIGN.md §9`) — le script est le même, exercé par la CI.
 
 ## 4. Publication du rootfs (contrôlée, en deux temps)
 
-1. Run CI vert → relever le SHA-256 de l'artefact.
-2. Commit qui épingle `ROOTFS_SHA256` et l'URL `rootfs-v1.0.0`.
+1. Run CI vert → relever le SHA-256 de l'artefact. **Fait** (runs
+   49448661652 / 49448852024, SHA `ecf853…` ci-dessus, re-vérifié sur S24+).
+2. Commit qui épingle `ROOTFS_SHA256` et l'URL `rootfs-v1.0.0`. **Fait**
+   (commit d'épinglage suivant ce rapport, URL déjà en `rootfs-v1.0.0`).
 3. Workflow `Publish validated rootfs release` (manuel, `run_id` du run
    vert) → release GitHub `rootfs-v1.0.0` avec exactement les octets
    validés. Aucune release stable n'est publiée automatiquement.
@@ -161,8 +167,9 @@ rouvrant l'autre launcher.
 
 - **Aucune régression constatée** sur les parties inchangées (revue de diff ;
   tests hérités : voir §6/§3 selon résultats CI).
-- **BLOCKED** : validation appareil (aucun appareil), APK local (NDK absent),
-  SHA-256 du rootfs tant que le run CI n'a pas produit l'artefact.
+- **BLOCKED** : validation appareil via l'app (voir §7), APK local (NDK
+  `linux-x86_64` inexécutable sous PRoot ARM64 — APK à produire en CI).
+  Le SHA-256 du rootfs est épinglé depuis le run CI vert (§3/§4).
 - **Assumé Phase 1** : écran Paquets/`Pacman` non fonctionnel sous Debian
   (Phase 2), strings `linux_arch` des locales autres que en/fr/de encore
   « arch linux », `openHttp` rootfs refusé tant que `ROOTFS_SHA256` n'est
