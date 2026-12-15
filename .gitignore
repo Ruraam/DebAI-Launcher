@@ -25,3 +25,6 @@ store/collage/raw/
 .claude/skills/*/evals/
 .claude/skills/*-workspace/
 .claude/worktrees/
+
+# Clones daudit Phase 0 (ne jamais modifier les dépôts de référence)
+references/
