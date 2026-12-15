@@ -40,6 +40,7 @@ COMPATIBILITY-MATRIX.md).
 |---|---|---|---|---|
 | `/usr/local/bin/omalauncher` (+ `-link`, `-sync`) | Phone bridge CLI used by widgets/agents | ~52 KB scripts | CUSTOM_REQUIRED → REPLACEABLE | Bridge protocol is ours; target: `debai-guest` .deb via Debup |
 | `owl-check`, `owl-send` | Widget compile/preview and widget state from the guest | ~5 KB | CUSTOM_REQUIRED → REPLACEABLE | Same `.deb` plan |
+| `debup-updates` | Unified APT+Debup update check (TSV for the launcher, `--drawer` protocol for the drawer widget) | ~3 KB | CUSTOM_REQUIRED → REPLACEABLE | Seeded `Owned` from `assets/debup-updates.sh`; included in the `debai-guest` build; contract in COMPATIBILITY-MATRIX |
 | `omarchy-files`, `omarchy-edit`, `omarchy-voice`, `xdg-open`, `x-www-browser`, `phone` | Android intents from Linux apps | <2 KB | REPLACEABLE | Thin shims over Android intents; same `.deb` plan |
 | `btop` wrapper | Narrow-terminal layout for Debian btop 1.3 | 4 KB | CUSTOM_REQUIRED | Stays generated until the guest `.deb` exists; fixed for `-c` |
 | `bwrap` shim | bubblewrap compatibility shim | 4 KB | CUSTOM_REQUIRED | Launcher-specific glue |
