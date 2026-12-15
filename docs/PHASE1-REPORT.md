@@ -397,3 +397,16 @@ copies conformes aux logs CI) :
   passe la vérification. APK artifact déposé en
   `Download/debai-launcher-foss-debug-fdec4de3.apk`
   (SHA-256 `11307a07…`).
+- Migration unique préparée le 15/12 avant désinstallation :
+  sauvegarde complète du guest déjà vérifiée deux fois
+  (`Download/debai-backup-20261215/rootfs.tar.zst`, SHA-256
+  `28ebff83…`, 63 307 entrées, contenu audité : Debian, dpkg 732,
+  mise/node/OpenCode, gh, widgets/thèmes/style, clone du dépôt) et
+  script de restauration audité (`restore-rootfs.sh`, exclusion du
+  bind fichier CJK). Le document de reprise complet vit à côté de
+  la sauvegarde (`REPRISE.md`, indépendant de l'app) : procédure,
+  branches d'échec, vérifications post-restauration, hygiène des
+  secrets. La désinstallation et l'installation du nouvel APK sont
+  manuelles côté utilisateur ; après restauration, reprise des
+  vérifications (Debian, Debup, Omnish, OpenCode, GitHub, Geany/Kate)
+  puis du chantier Firefox (§10).
