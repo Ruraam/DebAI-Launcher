@@ -155,6 +155,11 @@
     <string name="packages_intro">Balíčky Arch Linux ARM přes pacman a AUR přes yay. Při instalaci se aktualizuje i systém, takže to může chvíli trvat. Balíčky z AUR nahrávají uživatelé a sestavují se v zařízení: nejdřív si na aur.archlinux.org zkontrolujte jejich PKGBUILD.</string>
     <string name="packages_loading">načítá se…</string>
     <string name="packages_searching">hledá se…</string>
+    <string name="packages_tab_all">Vše</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed">nainstalované (%1$d)</string>
     <string name="packages_none">neodpovídá žádný balíček</string>
     <plurals name="packages_results">

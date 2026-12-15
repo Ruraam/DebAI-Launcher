@@ -1,6 +1,10 @@
 package dev.omalauncher.ui.settings
 
 import dev.omalauncher.ui.LocalPanelScrollEnd
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
@@ -33,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.JobLog
+import dev.omalauncher.ui.LauncherStyle
 import dev.omalauncher.ui.Mono
 import dev.omalauncher.ui.OverlayPanel
 import dev.omalauncher.ui.Palette
@@ -43,6 +50,12 @@ import dev.omalauncher.ui.home.SearchField
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
 
+private enum class PackageTab {
+    All,
+    Apt,
+    Debup,
+}
+
 @Composable
 fun PackagesScreen(
     runtime: Runtime,
@@ -51,6 +64,7 @@ fun PackagesScreen(
     val apt = runtime.apt
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
+    var tab by remember { mutableStateOf(PackageTab.All) }
     val revision = apt.revision.intValue
     val loaded by produceState<Pair<String, List<Package>>?>(null, query, revision) {
         val q = query.trim()
@@ -65,6 +79,28 @@ fun PackagesScreen(
 
     OverlayPanel(stringResource(R.string.packages_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
         SearchField(query, onChange = { query = it }, onGo = {}, placeholder = stringResource(R.string.packages_search))
+        if (query.isNotBlank()) {
+            val all = loaded?.second.orEmpty()
+            val aptCount = all.count { it.debupRepo == null }
+            Row(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PackageTabPill(
+                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_tab_all), all.size),
+                    tab == PackageTab.All,
+                ) { tab = PackageTab.All }
+                PackageTabPill(
+                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_tab_apt), aptCount),
+                    tab == PackageTab.Apt,
+                ) { tab = PackageTab.Apt }
+                PackageTabPill(
+                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_tab_debup), all.size - aptCount),
+                    tab == PackageTab.Debup,
+                ) { tab = PackageTab.Debup }
+            }
+        }
         BasicText(
             stringResource(R.string.packages_intro),
             Modifier.padding(vertical = 8.dp),
@@ -243,17 +279,27 @@ fun PackagesScreen(
             Spacer(Modifier.padding(bottom = 8.dp))
         }
         val list = loaded?.second.orEmpty()
+        val shown =
+            if (query.isBlank()) {
+                list
+            } else {
+                when (tab) {
+                    PackageTab.All -> list
+                    PackageTab.Apt -> list.filter { it.debupRepo == null }
+                    PackageTab.Debup -> list.filter { it.debupRepo != null }
+                }
+            }
         val status =
             when {
                 searching -> stringResource(if (query.isBlank()) R.string.packages_loading else R.string.packages_searching)
                 query.isBlank() -> stringResource(R.string.packages_installed, list.size)
-                list.isEmpty() -> stringResource(R.string.packages_none)
-                else -> pluralStringResource(R.plurals.packages_results, list.size, list.size)
+                shown.isEmpty() -> stringResource(R.string.packages_none)
+                else -> pluralStringResource(R.plurals.packages_results, shown.size, shown.size)
             }
         BasicText(status, Modifier.padding(bottom = 6.dp), style = Mono.copy(color = Palette.muted))
         LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Linux apt lists a package in two repos (one the user added) twice.
-            items(list, key = { "${it.repo}/${it.name}" }) { pkg ->
+            items(shown, key = { "${it.repo}/${it.name}" }) { pkg ->
                 val update = updates?.all?.firstOrNull { it.name == pkg.name }
                 PackageRow(
                     pkg = pkg,
@@ -272,6 +318,28 @@ fun PackagesScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PackageTabPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val background by animateColorAsState(if (selected) Palette.surface else Color.Transparent, tween(220), label = "packageTabBackground")
+    val foreground by animateColorAsState(if (selected) Palette.accent else Palette.muted, tween(220), label = "packageTabForeground")
+    BasicText(
+        label,
+        Modifier
+            .clip(LauncherStyle.shape(18.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+            .takesPassedKeys()
+            .passesKeys()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        style = Mono.copy(color = foreground),
+        maxLines = 1,
+    )
 }
 
 @Composable
@@ -306,6 +374,7 @@ private fun PackageRow(
             val confirm = remember { FocusRequester() }
             when {
                 state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
+                pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
                 pkg.installed && update != null && !confirming -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && confirming -> BracketAction(stringResource(R.string.packages_confirm), Palette.red, Modifier.focusRequester(confirm).passesKeys(), onRemove)

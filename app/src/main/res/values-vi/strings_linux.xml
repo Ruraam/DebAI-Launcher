@@ -175,6 +175,11 @@
     <string name="packages_intro">Gói Debian 13 qua APT, và bản phát hành GitHub qua Debup. Cài đặt cũng cập nhật hệ thống, nên có thể mất một lúc. Gói Debup đến từ bản phát hành GitHub của dự án: hãy kiểm tra dự án trước.</string>
     <string name="packages_loading">đang tải…</string>
     <string name="packages_searching">đang tìm…</string>
+    <string name="packages_tab_all">Tất cả</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed">đã cài đặt (%1$d)</string>
     <string name="packages_none">không có gói nào khớp</string>
     <plurals name="packages_results">

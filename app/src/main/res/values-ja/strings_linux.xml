@@ -161,6 +161,11 @@
     <string name="packages_intro">Debian 13 パッケージは APT から、GitHub リリースは Debup から。インストールするとシステムも更新されるため、しばらくかかることがあります。Debup パッケージは各プロジェクトの GitHub リリースから提供されます。先にプロジェクトを確認してください。</string>
     <string name="packages_loading">読み込み中…</string>
     <string name="packages_searching">検索中…</string>
+    <string name="packages_tab_all">すべて</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed">インストール済み（%1$d）</string>
     <string name="packages_none">一致するパッケージがありません</string>
     <plurals name="packages_results">

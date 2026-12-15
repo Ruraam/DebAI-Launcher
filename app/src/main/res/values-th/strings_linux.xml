@@ -149,6 +149,11 @@
     <string name="packages_intro">แพ็กเกจ Arch Linux ARM ผ่าน pacman และ AUR ผ่าน yay การติดตั้งจะอัปเดตระบบด้วย จึงอาจใช้เวลาสักครู่ แพ็กเกจ AUR มาจากผู้ใช้และบิลด์บนเครื่อง ตรวจสอบ PKGBUILD ที่ aur.archlinux.org ก่อน</string>
     <string name="packages_loading">กำลังโหลด…</string>
     <string name="packages_searching">กำลังค้นหา…</string>
+    <string name="packages_tab_all">ทั้งหมด</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed">ติดตั้งแล้ว (%1$d)</string>
     <string name="packages_none">ไม่พบแพ็กเกจที่ตรงกัน</string>
     <plurals name="packages_results">

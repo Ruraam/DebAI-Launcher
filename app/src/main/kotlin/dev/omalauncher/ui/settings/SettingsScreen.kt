@@ -336,7 +336,7 @@ private fun LinuxUpdatesRows(runtime: Runtime) {
                     out.add(pluralStringResource(R.plurals.settings_updates_debup_count, pending.debup.size, pending.debup.size))
                 }
                 if (pending.toolsError) out.add(stringResource(R.string.linux_updates_unreachable))
-                if (pending.complete) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
+                if (pending.complete && pending.count > 0) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
                 if (pending.complete && pending.count == 0) out.add(stringResource(R.string.settings_up_to_date, ago(pending.checkedAt)))
                 out.addAll(pending.tools.map { "${it.name} ${it.current} → ${it.latest}" })
                 out.addAll(pending.packages)

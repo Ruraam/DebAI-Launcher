@@ -69,6 +69,17 @@ class AptTest {
         assertEquals("Mozilla Firefox web browser - Extended Support Release (ESR)", ranked[1].description)
     }
 
+    @Test fun searchRanksDescriptionMatchesBeforeUnrelatedNames() {
+        val out =
+            """
+            zzz-unrelated - nothing relevant here
+            mid-tool - a wonderful firefox helper
+            firefox-esr - browser
+            """.trimIndent()
+        val ranked = Apt.rankSearch(Apt.parseSearch(out, emptySet()), "firefox")
+        assertEquals(listOf("firefox-esr", "mid-tool", "zzz-unrelated"), ranked.map { it.name })
+    }
+
     @Test fun protectedCoversEssentialProtectedCriticalAndCoreExceptOptional() {
         val status =
             """
@@ -189,7 +200,7 @@ class AptTest {
                 "     \u001B[0;90mCurated package: fastfetch\u001B[0m\n" +
                 "     \u001B[0;36mRelease 2.72.0 — fastfetch-linux-aarch64-polyfilled.deb\u001B[0m\n"
         assertEquals(
-            listOf(Package("fastfetch", "2.72.0", "", "Debup", false, "fastfetch-cli/fastfetch")),
+            listOf(Package("fastfetch", "2.72.0", "", "fastfetch-cli/fastfetch", false, "fastfetch-cli/fastfetch")),
             Apt.parseDebupSearch(fastfetch),
         )
         val ulpm =
@@ -197,7 +208,7 @@ class AptTest {
                 "     \u001B[0;90mLightweight, rootless, zero-daemon, sandboxed applications/read-only O\u001B[0m\n" +
                 "     \u001B[0;36mRelease v6.0.0 — ulpm_6.0.0-1_all.deb\u001B[0m\n"
         assertEquals(
-            listOf(Package("ulpm", "6.0.0", "", "Debup", false, "Ruraam/ulpm")),
+            listOf(Package("ulpm", "6.0.0", "Lightweight, rootless, zero-daemon, sandboxed applications/read-only O", "Ruraam/ulpm", false, "Ruraam/ulpm")),
             Apt.parseDebupSearch(ulpm),
         )
     }
@@ -208,14 +219,14 @@ class AptTest {
                 "     =\u001B[0;90mCurated package: fastfetch=\u001B[0m\n" +
                 "     =\u001B[0;36mRelease 2.72.0 — fastfetch-linux-aarch64-polyfilled.deb=\u001B[0m\n"
         assertEquals(
-            listOf(Package("fastfetch", "2.72.0", "", "Debup", false, "fastfetch-cli/fastfetch")),
+            listOf(Package("fastfetch", "2.72.0", "", "fastfetch-cli/fastfetch", false, "fastfetch-cli/fastfetch")),
             Apt.parseDebupSearch(fastfetch),
         )
         val ulpm =
             " =\u001B[1;33m[1]=\u001B[0m =\u001B[1mRuraam/ulpm =\u001B[0m =\u001B[1;33m★ 2 =\u001B[0m\n" +
                 "     =\u001B[0;36mRelease v6.0.0 — ulpm_6.0.0-1_all.deb=\u001B[0m\n"
         assertEquals(
-            listOf(Package("ulpm", "6.0.0", "", "Debup", false, "Ruraam/ulpm")),
+            listOf(Package("ulpm", "6.0.0", "", "Ruraam/ulpm", false, "Ruraam/ulpm")),
             Apt.parseDebupSearch(ulpm),
         )
     }

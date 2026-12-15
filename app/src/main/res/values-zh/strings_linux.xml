@@ -162,6 +162,11 @@
     <string name="packages_intro">通过 APT 安装 Debian 13 软件包，通过 Debup 安装 GitHub 发布。安装时也会更新系统，所以可能要等一会儿。Debup 软件包来自其项目的 GitHub 发布：请先查看该项目。</string>
     <string name="packages_loading">正在加载…</string>
     <string name="packages_searching">正在搜索…</string>
+    <string name="packages_tab_all">全部</string>
+    <string name="packages_tab_apt">APT</string>
+    <string name="packages_tab_debup">Debup</string>
+    <!-- %1$s: source name, %2$d: result count. -->
+    <string name="packages_tab_count">%1$s · %2$d</string>
     <string name="packages_installed">已安装（%1$d）</string>
     <string name="packages_none">没有匹配的软件包</string>
     <plurals name="packages_results">

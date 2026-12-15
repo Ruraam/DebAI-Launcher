@@ -4,6 +4,18 @@ The most important changes in each release. The Play Store notes for a release
 are in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Dates are when the build was uploaded to Play.
 
+## 1.21.3 (versionCode 61) – 2026-12-15
+
+- Package search gains All, APT and Debup tabs with per-source counts (All selected by default) that
+  filter the already-loaded results instantly, with no new queries; ranking puts exact name matches
+  first, then partial name matches, then description matches.
+- A GitHub candidate newer than the APT-installed package now offers a source-switch update instead of
+  the "required" label, GitHub rows show their repository and description, and the settings update
+  section no longer repeats the check time.
+- The drawer checks tool availability in one guest shell instead of nine, and package actions reuse
+  the tracked-package map until the next job; see docs/PERFORMANCE.md for the drawer audit and the
+  measurements behind these changes.
+
 ## 1.21.2 (versionCode 60) – 2026-12-15
 
 - Every package surface now shares one APT + Debup backend: the settings system-updates section and the

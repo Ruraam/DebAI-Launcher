@@ -2,7 +2,7 @@ panel "app drawer" {
   // The app drawer: swiping up on home opens it, above the prompt bar. It's a panel like any other, so it's yours to
   // change: ask your agent to edit it, or pick another panel in settings › gestures. .stock-drawer.owl next to it is
   // this file as the launcher ships it, kept up to date: compare the two to see what changed in a newer launcher.
-  meta { description: "Le tiroir d'applis du lanceur, écrit en owl : vos applis par type, recherche en tapant dans la barre de saisie, et menu d'appui long pour chaque appli"; version: "1.6"; license: "MIT"; category: "system"; owl: 32 }
+  meta { description: "Le tiroir d'applis du lanceur, écrit en owl : vos applis par type, recherche en tapant dans la barre de saisie, et menu d'appui long pour chaque appli"; version: "1.7"; license: "MIT"; category: "system"; owl: 32 }
   // The launcher's gear, as its settings buttons draw it; currentColor takes the accent.
   asset gear = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTkuMTQsMTIuOTRjMC4wNCwtMC4zIDAuMDYsLTAuNjEgMC4wNiwtMC45NGMwLC0wLjMyIC0wLjAyLC0wLjY0IC0wLjA3LC0wLjk0bDIuMDMsLTEuNThjMC4xOCwtMC4xNCAwLjIzLC0wLjQxIDAuMTIsLTAuNjFsLTEuOTIsLTMuMzJjLTAuMTIsLTAuMjIgLTAuMzcsLTAuMjkgLTAuNTksLTAuMjJsLTIuMzksMC45NmMtMC41LC0wLjM4IC0xLjAzLC0wLjcgLTEuNjIsLTAuOTRMMTQuNCwyLjgxYy0wLjA0LC0wLjI0IC0wLjI0LC0wLjQxIC0wLjQ4LC0wLjQxaC0zLjg0Yy0wLjI0LDAgLTAuNDMsMC4xNyAtMC40NywwLjQxTDkuMjUsNS4zNUM4LjY2LDUuNTkgOC4xMiw1LjkyIDcuNjMsNi4yOUw1LjI0LDUuMzNjLTAuMjIsLTAuMDggLTAuNDcsMCAtMC41OSwwLjIyTDIuNzQsOC44N0MyLjYyLDkuMDggMi42Niw5LjM0IDIuODYsOS40OGwyLjAzLDEuNThDNC44NCwxMS4zNiA0LjgsMTEuNjkgNC44LDEyczAuMDIsMC42NCAwLjA3LDAuOTRsLTIuMDMsMS41OGMtMC4xOCwwLjE0IC0wLjIzLDAuNDEgLTAuMTIsMC42MWwxLjkyLDMuMzJjMC4xMiwwLjIyIDAuMzcsMC4yOSAwLjU5LDAuMjJsMi4zOSwtMC45NmMwLjUsMC4zOCAxLjAzLDAuNyAxLjYyLDAuOTRsMC4zNiwyLjU0YzAuMDUsMC4yNCAwLjI0LDAuNDEgMC40OCwwLjQxaDMuODRjMC4yNCwwIDAuNDQsLTAuMTcgMC40NywtMC40MWwwLjM2LC0yLjU0YzAuNTksLTAuMjQgMS4xMywtMC41NiAxLjYyLC0wLjk0bDIuMzksMC45NmMwLjIyLDAuMDggMC40NywwIDAuNTksLTAuMjJsMS45MiwtMy4zMmMwLjEyLC0wLjIyIDAuMDcsLTAuNDcgLTAuMTIsLTAuNjFMMTkuMTQsMTIuOTR6TTEyLDE1LjZjLTEuOTgsMCAtMy42LC0xLjYyIC0zLjYsLTMuNnMxLjYyLC0zLjYgMy42LC0zLjZzMy42LDEuNjIgMy42LDMuNlMxMy45OCwxNS42IDEyLDE1LjZ6Ii8+PC9zdmc+"
   // A shopping bag with a sparkle cut out of it, the app store tile's icon; currentColor takes the tint.
@@ -135,15 +135,19 @@ panel "app drawer" {
   source d = android.drawer
   source ag = android.agents
   source r = android.recent
-  // Real availability checks (no install, no system change).
-  source hasUraam = cmd("command -v uraam >/dev/null 2>&1 && echo yes || echo no") every 60s optional
-  source hasOmnish = cmd("command -v omnish >/dev/null 2>&1 && echo yes || echo no") every 60s optional
-  source hasDebup = cmd("command -v dbp >/dev/null 2>&1 && echo yes || echo no") every 60s optional
-  source hasGit = cmd("command -v git >/dev/null 2>&1 && echo yes || echo no") every 60s optional
-  source hasFastfetch = cmd("command -v fastfetch >/dev/null 2>&1 && echo yes || echo no") every 60s optional
-  source hasTm = cmd("test -x /root/.local/share/omalauncher-timemachine/tm && echo yes || echo no") every 120s optional
-  source hasOmarchyFiles = cmd("command -v omarchy-files >/dev/null 2>&1 && echo yes || echo no") every 120s optional
-  source hasOmarchyEdit = cmd("command -v omarchy-edit >/dev/null 2>&1 && echo yes || echo no") every 120s optional
+  // Real availability checks (no install, no system change), in one guest
+  // shell instead of nine: every line is yes or no, in this order --
+  // uraam, omnish, dbp, git, fastfetch, timemachine, omarchy-files, omarchy-edit.
+  source caps = cmd("for c in uraam omnish dbp git fastfetch; do command -v $c >/dev/null 2>&1 && echo yes || echo no; done; test -x /root/.local/share/omalauncher-timemachine/tm && echo yes || echo no; command -v omarchy-files >/dev/null 2>&1 && echo yes || echo no; command -v omarchy-edit >/dev/null 2>&1 && echo yes || echo no") every 60s optional
+  let capLines = split(caps ?? "", "\n")
+  let hasUraam = len(capLines) > 0 ? trim(capLines[0]) : ""
+  let hasOmnish = len(capLines) > 1 ? trim(capLines[1]) : ""
+  let hasDebup = len(capLines) > 2 ? trim(capLines[2]) : ""
+  let hasGit = len(capLines) > 3 ? trim(capLines[3]) : ""
+  let hasFastfetch = len(capLines) > 4 ? trim(capLines[4]) : ""
+  let hasTm = len(capLines) > 5 ? trim(capLines[5]) : ""
+  let hasOmarchyFiles = len(capLines) > 6 ? trim(capLines[6]) : ""
+  let hasOmarchyEdit = len(capLines) > 7 ? trim(capLines[7]) : ""
   // The app whose long-press menu is open, by key, and the shortcuts it offers: null while they load, and the menu
   // waits for them, so it opens whole rather than growing.
   state menu = ""
