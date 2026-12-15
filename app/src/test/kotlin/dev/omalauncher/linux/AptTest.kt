@@ -31,6 +31,24 @@ class AptTest {
         assertEquals(setOf("bash", "firefox-esr"), Apt.installedNames(status))
     }
 
+    @Test fun duplicateStatusStanzasListOnceWithTheLastVersion() {
+        val dup =
+            """
+            Package: bash
+            Status: install ok installed
+            Version: 5.2.0-1
+            Description: old
+
+            Package: bash
+            Status: install ok installed
+            Version: 5.2.37-2+b10
+            Description: GNU Bourne Again SHell
+            """.trimIndent() + "\n"
+        val packages = Apt.parseDpkgStatus(dup)
+        assertEquals(listOf("bash"), packages.map { it.name })
+        assertEquals("5.2.37-2+b10", packages[0].version)
+    }
+
     @Test fun searchRanksExactAndPrefixNamesFirst() {
         val out =
             """

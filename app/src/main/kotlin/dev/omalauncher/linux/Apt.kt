@@ -104,6 +104,9 @@ class Apt(
                     }
                     name?.let { Package(it, version, description, null, installed) }
                 }.filter { it.installed }
+                .associateBy { it.name }
+                .values
+                .toList()
 
         internal fun installedNames(status: String): Set<String> = parseDpkgStatus(status).mapTo(HashSet()) { it.name }
 
