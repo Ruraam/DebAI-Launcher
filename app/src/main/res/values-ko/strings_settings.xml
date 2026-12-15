@@ -110,6 +110,11 @@
     <string name="settings_not_checked">아직 확인하지 않음</string>
     <!-- %1$s is how long ago, like "5m ago". -->
     <string name="settings_up_to_date">최신 상태 · %1$s 확인함</string>
+    <string name="settings_updates_apt_failed">APT 확인 실패</string>
+    <string name="settings_updates_debup_failed">Debup 확인 실패</string>
+    <string name="settings_checked_at">확인됨 %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d개의 APT 업데이트 사용 가능</item><item quantity="other">%1$d개의 APT 업데이트 사용 가능</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d개의 Debup 업데이트 사용 가능</item><item quantity="other">%1$d개의 Debup 업데이트 사용 가능</item></plurals>
     <string name="settings_store_unreachable">스토어에 연결할 수 없습니다</string>
     <!-- %1$s lists the edited widgets with their versions. -->
     <string name="settings_updates_held">수정된 위젯이라 여기에서 업데이트하지 않음: %1$s · 스토어에서 업데이트하면 변경사항이 대체됩니다</string>

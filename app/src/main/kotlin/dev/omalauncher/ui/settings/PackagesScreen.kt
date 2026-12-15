@@ -27,6 +27,7 @@ import dev.omalauncher.Runtime
 import dev.omalauncher.R
 import dev.omalauncher.linux.JobState
 import dev.omalauncher.linux.LinuxUpdate
+import dev.omalauncher.linux.LinuxUpdates
 import dev.omalauncher.linux.Package
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -69,11 +70,11 @@ fun PackagesScreen(
             Modifier.padding(vertical = 8.dp),
             style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
         )
+        var updates by remember { mutableStateOf<LinuxUpdates?>(null) }
+        var checking by remember { mutableStateOf(false) }
+        var updating by remember { mutableStateOf(false) }
+        var blocked by remember { mutableStateOf(false) }
         if (query.isBlank()) {
-            var updates by remember { mutableStateOf<List<LinuxUpdate>?>(null) }
-            var checking by remember { mutableStateOf(false) }
-            var updating by remember { mutableStateOf(false) }
-            var blocked by remember { mutableStateOf(false) }
             Column(
                 Modifier
                     .card(10.dp)
@@ -106,18 +107,94 @@ fun PackagesScreen(
                         Modifier.padding(top = 6.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
-                    currentUpdates != null && currentUpdates.isEmpty() -> BasicText(
-                        stringResource(R.string.linux_updates_none),
-                        Modifier.padding(top = 6.dp),
-                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                    )
-                    !currentUpdates.isNullOrEmpty() -> {
-                        val list = currentUpdates.orEmpty()
+                    currentUpdates != null && !currentUpdates.complete -> {
+                        if (currentUpdates.aptError != null) {
+                            BasicText(
+                                stringResource(R.string.settings_updates_apt_failed),
+                                Modifier.padding(top = 6.dp),
+                                style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                            )
+                        } else {
+                            BasicText(
+                                pluralStringResource(R.plurals.settings_updates_apt_count, currentUpdates.apt.size, currentUpdates.apt.size),
+                                Modifier.padding(top = 6.dp),
+                                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                            )
+                        }
+                        if (currentUpdates.debupError != null) {
+                            BasicText(
+                                stringResource(R.string.settings_updates_debup_failed),
+                                Modifier.padding(top = 2.dp),
+                                style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                            )
+                        } else {
+                            BasicText(
+                                pluralStringResource(R.plurals.settings_updates_debup_count, currentUpdates.debup.size, currentUpdates.debup.size),
+                                Modifier.padding(top = 2.dp),
+                                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                            )
+                        }
+                        for (u in currentUpdates.all) {
+                            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
+                                BasicText(u.name, style = Mono.copy(fontSize = TextSize.Small))
+                                Spacer(Modifier.padding(start = 8.dp))
+                                BasicText(
+                                    "${u.installed} → ${u.available} · ${u.repo ?: stringResource(R.string.linux_updates_apt)}",
+                                    style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (blocked) {
+                            BasicText(
+                                stringResource(R.string.linux_updates_blocked),
+                                Modifier.padding(top = 6.dp),
+                                style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                            )
+                        }
+                        if (currentUpdates.total > 0 && !updating) {
+                            BracketAction(
+                                stringResource(R.string.linux_updates_all),
+                                Palette.accent,
+                                Modifier
+                                    .padding(top = 6.dp)
+                                    .takesPassedKeys()
+                                    .passesKeys(),
+                            ) {
+                                scope.launch {
+                                    updating = true
+                                    blocked = false
+                                    val ok = apt.debupUpgrade()
+                                    updating = false
+                                    if (ok) {
+                                        updates = currentUpdates.copy(apt = emptyList(), debup = emptyList(), checkedAt = System.currentTimeMillis())
+                                        runtime.refreshApps()
+                                    } else {
+                                        blocked = apt.upgradeBlocked
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    currentUpdates != null -> {
+                        val list = currentUpdates.all
                         BasicText(
-                            pluralStringResource(R.plurals.linux_updates_count, list.size, list.size),
+                            pluralStringResource(R.plurals.settings_updates_apt_count, currentUpdates.apt.size, currentUpdates.apt.size),
                             Modifier.padding(top = 6.dp),
-                            style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                         )
+                        BasicText(
+                            pluralStringResource(R.plurals.settings_updates_debup_count, currentUpdates.debup.size, currentUpdates.debup.size),
+                            Modifier.padding(top = 2.dp),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                        if (list.isEmpty()) {
+                            BasicText(
+                                stringResource(R.string.linux_updates_none),
+                                Modifier.padding(top = 6.dp),
+                                style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small),
+                            )
+                        }
                         for (u in list) {
                             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Bottom) {
                                 BasicText(u.name, style = Mono.copy(fontSize = TextSize.Small))
@@ -136,7 +213,7 @@ fun PackagesScreen(
                                 style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
                             )
                         }
-                        if (!updating) {
+                        if (!updating && list.isNotEmpty()) {
                             BracketAction(
                                 stringResource(R.string.linux_updates_all),
                                 Palette.accent,
@@ -151,7 +228,7 @@ fun PackagesScreen(
                                     val ok = apt.debupUpgrade()
                                     updating = false
                                     if (ok) {
-                                        updates = emptyList()
+                                        updates = currentUpdates.copy(apt = emptyList(), debup = emptyList(), checkedAt = System.currentTimeMillis())
                                         runtime.refreshApps()
                                     } else {
                                         blocked = apt.upgradeBlocked
@@ -177,12 +254,20 @@ fun PackagesScreen(
         LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Linux apt lists a package in two repos (one the user added) twice.
             items(list, key = { "${it.repo}/${it.name}" }) { pkg ->
+                val update = updates?.all?.firstOrNull { it.name == pkg.name }
                 PackageRow(
                     pkg = pkg,
                     core = pkg.name in apt.core || pkg.name in apt.protectedPkgs,
                     state = apt.states[pkg.name] ?: JobState.Idle,
+                    update = update,
                     onInstall = { act { apt.install(pkg) } },
                     onRemove = { act { apt.remove(pkg.name) } },
+                    onUpdate = {
+                        act {
+                            val repo = update?.repo ?: pkg.debupRepo
+                            if (repo != null) apt.debupInstall(pkg.name, repo) else apt.install(pkg)
+                        }
+                    },
                 )
             }
         }
@@ -194,8 +279,10 @@ private fun PackageRow(
     pkg: Package,
     core: Boolean,
     state: JobState,
+    update: LinuxUpdate?,
     onInstall: () -> Unit,
     onRemove: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     var confirming by remember(pkg.name, pkg.installed) { mutableStateOf(false) }
     Column(
@@ -220,6 +307,7 @@ private fun PackageRow(
             when {
                 state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
                 pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
+                pkg.installed && update != null && !confirming -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && confirming -> BracketAction(stringResource(R.string.packages_confirm), Palette.red, Modifier.focusRequester(confirm).passesKeys(), onRemove)
                 pkg.installed -> BracketAction(stringResource(R.string.packages_remove), Palette.red, Modifier.takesPassedKeys().passesKeys(confirm)) { confirming = true }
                 else -> BracketAction(stringResource(R.string.packages_install), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onInstall)

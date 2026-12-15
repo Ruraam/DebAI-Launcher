@@ -110,6 +110,11 @@
     <string name="settings_not_checked">هنوز بررسی نشده</string>
     <!-- %1$s is how long ago, like "5m ago". -->
     <string name="settings_up_to_date">به‌روز است · آخرین بررسی: %1$s</string>
+    <string name="settings_updates_apt_failed">بررسی APT ناموفق بود</string>
+    <string name="settings_updates_debup_failed">بررسی Debup ناموفق بود</string>
+    <string name="settings_checked_at">بررسی شد %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d به‌روزرسانی APT موجود است</item><item quantity="other">%1$d به‌روزرسانی APT موجود است</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d به‌روزرسانی Debup موجود است</item><item quantity="other">%1$d به‌روزرسانی Debup موجود است</item></plurals>
     <string name="settings_store_unreachable">دسترسی به فروشگاه ممکن نشد</string>
     <!-- %1$s lists the edited widgets with their versions. -->
     <string name="settings_updates_held">ویرایش شده‌اند و اینجا به‌روز نمی‌شوند: ⁨%1$s⁩ · به‌روزرسانی از فروشگاه تغییرهای شما را جایگزین می‌کند</string>

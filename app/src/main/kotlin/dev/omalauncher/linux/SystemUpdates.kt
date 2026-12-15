@@ -1,7 +1,6 @@
 package dev.omalauncher.linux
 
 import android.util.Log
-import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,11 +30,15 @@ data class ToolUpdate(
 data class PendingUpdates(
     /** Each as "name old → new"; a result saved before versions were kept has just names. */
     val packages: List<String>,
+    val debup: List<LinuxUpdate>,
     val tools: List<ToolUpdate>,
     val checkedAt: Long,
-    @StringRes val error: Int? = null,
+    val aptError: Boolean = false,
+    val debupError: Boolean = false,
+    val toolsError: Boolean = false,
 ) {
-    val count get() = packages.size + tools.size
+    val count get() = packages.size + debup.size + tools.size
+    val complete get() = !aptError && !debupError && !toolsError
 }
 
 /** Updating is one job the user starts, never automatic: Debian upgrades are big and now and then need attention. */
@@ -55,14 +58,29 @@ class SystemUpdates(
     var job by mutableStateOf<JobState>(JobState.Idle)
         private set
 
+    var updateBlocked by mutableStateOf(false)
+        private set
+
     fun load() {
         val data = Versioned.readFile(file, VERSION) ?: return
         pending =
             PendingUpdates(
                 packages = data.optJSONArray("packages")?.strings().orEmpty(),
+                debup =
+                    data.optJSONArray("debup")?.mapObjects {
+                        LinuxUpdate(
+                            it.getString("name"),
+                            it.optString("installed"),
+                            it.optString("available"),
+                            it.optString("repo").ifEmpty { null },
+                        )
+                    }.orEmpty(),
                 tools =
                     data.optJSONArray("tools")?.mapObjects { ToolUpdate(it.getString("name"), it.getString("current"), it.getString("latest")) }.orEmpty(),
                 checkedAt = data.optLong("checkedAt"),
+                aptError = data.optBoolean("aptError"),
+                debupError = data.optBoolean("debupError"),
+                toolsError = data.optBoolean("toolsError"),
             )
     }
 
@@ -84,28 +102,35 @@ class SystemUpdates(
         try {
             val result = withContext(Dispatchers.IO) { runCheck() }
             pending = result
-            if (result.error == null) withContext(Dispatchers.IO) { save(result) }
+            if (result.complete) withContext(Dispatchers.IO) { save(result) }
         } finally {
             checking = false
         }
     }
 
-    private fun runCheck(): PendingUpdates {
-        val out = StringBuilder()
-        val code = runCatching { proot.run(CHECK_SCRIPT) { out.appendLine(it) } }.getOrElse { -1 }
-        val text = out.toString()
-        val now = System.currentTimeMillis()
-        if (code != 0 || "#apt-error" in text) {
-            Log.w(TAG, "check failed ($code): ${text.takeLast(300)}")
-            return PendingUpdates(pending?.packages.orEmpty(), pending?.tools.orEmpty(), pending?.checkedAt ?: 0L, error = R.string.linux_updates_unreachable)
+    private suspend fun runCheck(): PendingUpdates {
+        val unified = apt.linuxUpdates()
+        val miseOut = StringBuilder()
+        val miseCode = runCatching { proot.run(MISE_SCRIPT) { miseOut.appendLine(it) } }.getOrElse { -1 }
+        val miseOk = miseCode == 0
+        if (!unified.complete) {
+            Log.w(TAG, "check incomplete: apt=${unified.aptError} debup=${unified.debupError} mise=$miseOk")
         }
-        val packages =
-            text
-                .substringAfter("#apt\n")
-                .substringBefore("#mise")
-                .lines()
-                .mapNotNull { parseUpgradableLine(it) }
-        return PendingUpdates(packages, parseMise(text.substringAfter("#mise\n", "")), now)
+        val complete = unified.complete && miseOk
+        return PendingUpdates(
+            packages =
+                if (unified.aptError != null) {
+                    pending?.packages.orEmpty()
+                } else {
+                    unified.apt.map { "${it.name} ${it.installed} → ${it.available}" }
+                },
+            debup = if (unified.debupError != null) pending?.debup.orEmpty() else unified.debup,
+            tools = if (miseOk) parseMise(miseOut.toString()) else pending?.tools.orEmpty(),
+            checkedAt = if (complete) unified.checkedAt else pending?.checkedAt ?: 0L,
+            aptError = unified.aptError != null,
+            debupError = unified.debupError != null,
+            toolsError = !miseOk,
+        )
     }
 
     /** `mise outdated --json`: `{tool: {current, latest, ...}}`, named after the agent it is. */
@@ -123,13 +148,30 @@ class SystemUpdates(
         val data =
             JSONObject()
                 .put("packages", JSONArray(p.packages))
+                .put(
+                    "debup",
+                    JSONArray(
+                        p.debup.map {
+                            JSONObject().put("name", it.name).put("installed", it.installed).put("available", it.available).put("repo", it.repo ?: "")
+                        },
+                    ),
+                )
                 .put("tools", JSONArray(p.tools.map { JSONObject().put("name", it.name).put("current", it.current).put("latest", it.latest) }))
                 .put("checkedAt", p.checkedAt)
+                .put("aptError", p.aptError)
+                .put("debupError", p.debupError)
+                .put("toolsError", p.toolsError)
         runCatching { Versioned.writeFile(file, VERSION, data) }
     }
 
     suspend fun updateAll(): Boolean {
         if (job is JobState.Working) return false
+        updateBlocked = false
+        if (apt.distUpgradeThreatensProtected()) {
+            Log.w(TAG, "refusing system update: it would remove a protected package")
+            updateBlocked = true
+            return false
+        }
         // mise's too, as agents install and remove with it: mise's first, as agent jobs never take apt's.
         job = JobState.Working(R.string.linux_job_waiting, emptyList())
         val (ok, _) = agents.lock.withLock { proot.trackedJob(R.string.linux_job_updating, UPDATE_SCRIPT, apt.lock) { job = it } }
@@ -141,30 +183,7 @@ class SystemUpdates(
     internal companion object {
         private const val VERSION = 1
 
-        internal fun parseUpgradableLine(line: String): String? {
-            val from = Regex("""\[upgradable from: ([^\]]+)\]""").find(line)?.groupValues?.get(1) ?: return null
-            val parts = line.substringBefore(" [upgradable").trim().split(" ")
-            val name = parts.firstOrNull()?.substringBefore('/')?.takeIf { it.isNotEmpty() } ?: return null
-            val version = parts.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
-            return "$name $from → $version"
-        }
-
-        /**
-         * apt-get update in place (apt takes its own lock and serializes), then apt list
-         * --upgradable reports what an upgrade would move, without changing any package.
-         * Then mise, if it's installed. A check Android killed mid-update leaves apt's
-         * lists partly refreshed, which the next update simply refreshes again (#322).
-         * Nothing here installs or removes a package.
-         */
-        val CHECK_SCRIPT =
-            """
-            apt-get update -qq >/dev/null 2>&1 || echo '#apt-error'
-            echo '#apt'
-            apt list --upgradable 2>/dev/null
-            echo '#mise'
-            if command -v mise >/dev/null; then mise outdated --json 2>/dev/null; fi
-            true
-            """.trimIndent()
+        val MISE_SCRIPT = "if command -v mise >/dev/null; then mise outdated --json 2>/dev/null; fi; true"
 
         /**
          * Lists refreshed (apt-get update) even if apt thinks they're current: mirrors lag each other. The old
@@ -172,7 +191,7 @@ class SystemUpdates(
          * (1.1 GB); the tool that failed keeps its old version, since its config still selects it.
          */
         val UPDATE_SCRIPT =
-            "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y dist-upgrade && rm -rf /var/cache/apt/archives/*.deb && " +
+            "apt-get update && dbp -u -y && rm -rf /var/cache/apt/archives/*.deb && " +
                 "if command -v mise >/dev/null; then $MISE_SELF_UPDATE && $MISE_NODE_FOR_AGENTS && mise upgrade; " +
                 "ok=\$?; $MISE_PRUNE; $MISE_CLEANUP; [ \$ok -eq 0 ]; fi && $OWN_UPDATES"
     }

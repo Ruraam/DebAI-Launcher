@@ -113,6 +113,11 @@
     <string name="settings_not_checked">jeszcze nie sprawdzono</string>
     <!-- %1$s is how long ago, like "5m ago". -->
     <string name="settings_up_to_date">aktualne · sprawdzono %1$s</string>
+    <string name="settings_updates_apt_failed">sprawdzanie APT nie powiodło się</string>
+    <string name="settings_updates_debup_failed">sprawdzanie Debup nie powiodło się</string>
+    <string name="settings_checked_at">sprawdzono %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d aktualizacja APT dostępna</item><item quantity="few">%1$d aktualizacje APT są dostępne</item><item quantity="many">%1$d aktualizacji APT jest dostępnych</item><item quantity="other">%1$d aktualizacji APT dostępnych</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d aktualizacja Debup dostępna</item><item quantity="few">%1$d aktualizacje Debup są dostępne</item><item quantity="many">%1$d aktualizacji Debup jest dostępnych</item><item quantity="other">%1$d aktualizacji Debup dostępnych</item></plurals>
     <string name="settings_store_unreachable">nie udało się połączyć ze sklepem</string>
     <!-- %1$s lists the edited widgets with their versions. -->
     <string name="settings_updates_held">edytowane, więc nie zaktualizowane tutaj: %1$s · aktualizacja w sklepie zastąpi twoje zmiany</string>

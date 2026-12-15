@@ -96,6 +96,11 @@
     <string name="settings_checking">memeriksa…</string>
     <string name="settings_not_checked">belum diperiksa</string>
     <string name="settings_up_to_date">terbaru · diperiksa %1$s</string>
+    <string name="settings_updates_apt_failed">pemeriksaan APT gagal</string>
+    <string name="settings_updates_debup_failed">pemeriksaan Debup gagal</string>
+    <string name="settings_checked_at">diperiksa %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d pembaruan APT tersedia</item><item quantity="other">%1$d pembaruan APT tersedia</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d pembaruan Debup tersedia</item><item quantity="other">%1$d pembaruan Debup tersedia</item></plurals>
     <string name="settings_store_unreachable">tidak dapat terhubung ke toko</string>
     <string name="settings_updates_held">sudah diedit, jadi tidak diperbarui di sini: %1$s · memperbarui di toko akan menimpa perubahanmu</string>
     <string name="settings_more_lines">+%1$d lagi</string>

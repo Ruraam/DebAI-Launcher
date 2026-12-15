@@ -98,6 +98,11 @@
     <string name="settings_checking">vérification…</string>
     <string name="settings_not_checked">pas encore vérifié</string>
     <string name="settings_up_to_date">à jour · vérifié %1$s</string>
+    <string name="settings_updates_apt_failed">échec de la vérification APT</string>
+    <string name="settings_updates_debup_failed">échec de la vérification Debup</string>
+    <string name="settings_checked_at">vérifié %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d mise à jour APT disponible</item><item quantity="other">%1$d mises à jour APT disponibles</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d mise à jour Debup disponible</item><item quantity="other">%1$d mises à jour Debup disponibles</item></plurals>
     <string name="settings_store_unreachable">impossible de joindre la boutique</string>
     <string name="settings_updates_held">modifiés, donc pas mis à jour ici : %1$s · en mettre un à jour dans la boutique remplace tes changements</string>
     <string name="settings_more_lines">+%1$d de plus</string>

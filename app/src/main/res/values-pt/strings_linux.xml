@@ -37,6 +37,7 @@
     <string name="linux_error_kernel">o kernel deste telefone impede que programas Linux iniciem outros programas, então a instalação não pode continuar. ROMs personalizadas com kernel 4.14 precisam do commit 05b289263772 do kernel, a pedir ao mantenedor; veja a issue #105 no github</string>
     <string name="linux_error_command">`%1$s` falhou (saída %2$d)</string>
     <string name="linux_updates_title">atualizações do linux</string>
+    <string name="linux_updates_update_one">atualizar</string>
     <string name="linux_updates_check">verificar</string>
     <string name="linux_updates_none">tudo está atualizado</string>
     <string name="linux_updates_all">atualizar tudo</string>

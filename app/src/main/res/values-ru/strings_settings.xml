@@ -99,6 +99,11 @@
     <string name="settings_checking">проверка…</string>
     <string name="settings_not_checked">ещё не проверялось</string>
     <string name="settings_up_to_date">всё актуально · проверено %1$s</string>
+    <string name="settings_updates_apt_failed">проверка APT не удалась</string>
+    <string name="settings_updates_debup_failed">проверка Debup не удалась</string>
+    <string name="settings_checked_at">проверено %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d обновление APT доступно</item><item quantity="few">%1$d обновления APT доступны</item><item quantity="many">%1$d обновлений APT доступно</item><item quantity="other">%1$d обновлений APT доступно</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d обновление Debup доступно</item><item quantity="few">%1$d обновления Debup доступны</item><item quantity="many">%1$d обновлений Debup доступно</item><item quantity="other">%1$d обновлений Debup доступно</item></plurals>
     <string name="settings_store_unreachable">не удалось связаться с магазином</string>
     <string name="settings_updates_held">изменены, поэтому здесь не обновляются: %1$s · обновление через магазин заменит ваши правки</string>
     <string name="settings_more_lines">и ещё %1$d</string>

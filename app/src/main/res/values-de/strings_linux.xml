@@ -36,6 +36,7 @@
     <string name="linux_error_kernel">der kernel dieses smartphones lässt Linux-programme keine anderen programme starten, deshalb geht\'s mit der einrichtung nicht weiter. custom ROMs mit 4.14-kernel brauchen von ihrem maintainer den kernel-commit 05b289263772; siehe github issue #105</string>
     <string name="linux_error_command">`%1$s` ist schiefgegangen (exit %2$d)</string>
     <string name="linux_updates_title">linux-aktualisierungen</string>
+    <string name="linux_updates_update_one">aktualisieren</string>
     <string name="linux_updates_check">prüfen</string>
     <string name="linux_updates_none">alles ist auf dem neuesten stand</string>
     <string name="linux_updates_all">alle aktualisieren</string>

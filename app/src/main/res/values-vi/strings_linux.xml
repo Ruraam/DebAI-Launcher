@@ -41,6 +41,7 @@
     <string name="linux_error_kernel">kernel của điện thoại này không cho chương trình Linux khởi chạy chương trình khác, nên không thể tiếp tục cài đặt. ROM tùy chỉnh dùng kernel 4.14 cần commit kernel 05b289263772 từ người bảo trì ROM; xem github issue #105</string>
     <string name="linux_error_command">`%1$s` bị lỗi (mã thoát %2$d)</string>
     <string name="linux_updates_title">cập nhật linux</string>
+    <string name="linux_updates_update_one">cập nhật</string>
     <string name="linux_updates_check">kiểm tra</string>
     <string name="linux_updates_none">mọi thứ đã cập nhật</string>
     <string name="linux_updates_all">cập nhật tất cả</string>

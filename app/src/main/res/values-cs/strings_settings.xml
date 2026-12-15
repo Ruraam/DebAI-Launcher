@@ -95,6 +95,11 @@
     <string name="settings_checking">kontroluje se…</string>
     <string name="settings_not_checked">zatím nezkontrolováno</string>
     <string name="settings_up_to_date">aktuální · zkontrolováno %1$s</string>
+    <string name="settings_updates_apt_failed">kontrola APT se nezdařila</string>
+    <string name="settings_updates_debup_failed">kontrola Debup se nezdařila</string>
+    <string name="settings_checked_at">zkontrolováno %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d aktualizace APT je k dispozici</item><item quantity="few">%1$d aktualizace APT jsou k dispozici</item><item quantity="many">%1$d aktualizací APT je k dispozici</item><item quantity="other">%1$d aktualizací APT je k dispozici</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d aktualizace Debup je k dispozici</item><item quantity="few">%1$d aktualizace Debup jsou k dispozici</item><item quantity="many">%1$d aktualizací Debup je k dispozici</item><item quantity="other">%1$d aktualizací Debup je k dispozici</item></plurals>
     <string name="settings_store_unreachable">obchod není dostupný</string>
     <string name="settings_updates_held">upraveno, proto se tu neaktualizuje: %1$s · aktualizace v obchodě přepíše vaše změny</string>
     <string name="settings_more_lines">+%1$d dalších</string>

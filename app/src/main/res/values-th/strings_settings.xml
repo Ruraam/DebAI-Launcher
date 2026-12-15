@@ -92,6 +92,11 @@
     <string name="settings_checking">กำลังตรวจสอบ…</string>
     <string name="settings_not_checked">ยังไม่ได้ตรวจสอบ</string>
     <string name="settings_up_to_date">เป็นเวอร์ชันล่าสุด · ตรวจสอบ%1$s</string>
+    <string name="settings_updates_apt_failed">การตรวจสอบ APT ล้มเหลว</string>
+    <string name="settings_updates_debup_failed">การตรวจสอบ Debup ล้มเหลว</string>
+    <string name="settings_checked_at">ตรวจสอบเมื่อ %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d รายการอัปเดต APT พร้อมใช้งาน</item><item quantity="other">%1$d รายการอัปเดต APT พร้อมใช้งาน</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d รายการอัปเดต Debup พร้อมใช้งาน</item><item quantity="other">%1$d รายการอัปเดต Debup พร้อมใช้งาน</item></plurals>
     <string name="settings_store_unreachable">เชื่อมต่อร้านไม่ได้</string>
     <string name="settings_updates_held">แก้ไขแล้ว จึงไม่อัปเดตที่นี่: %1$s · หากอัปเดตในร้าน สิ่งที่คุณแก้ไขจะถูกแทนที่</string>
     <string name="settings_more_lines">อีก %1$d รายการ</string>

@@ -114,6 +114,11 @@
     <string name="settings_not_checked">لم يتم التحقق بعد</string>
     <!-- %1$s is how long ago, like "5m ago". -->
     <string name="settings_up_to_date">محدّث · آخر تحقق ⁨%1$s⁩</string>
+    <string name="settings_updates_apt_failed">فشل التحقق من APT</string>
+    <string name="settings_updates_debup_failed">فشل التحقق من Debup</string>
+    <string name="settings_checked_at">تم التحقق %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="zero">لا تحديثات APT</item><item quantity="one">تحديث APT واحد</item><item quantity="two">تحديثا APT</item><item quantity="few">%1$d تحديثات APT</item><item quantity="many">%1$d تحديثًا APT</item><item quantity="other">%1$d تحديث APT</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="zero">لا تحديثات Debup</item><item quantity="one">تحديث Debup واحد</item><item quantity="two">تحديثا Debup</item><item quantity="few">%1$d تحديثات Debup</item><item quantity="many">%1$d تحديثًا Debup</item><item quantity="other">%1$d تحديث Debup</item></plurals>
     <string name="settings_store_unreachable">تعذر الوصول إلى المتجر</string>
     <!-- %1$s lists the edited widgets with their versions. -->
     <string name="settings_updates_held">معدّلة، لذلك لا يتم تحديثها هنا: ⁨%1$s⁩ · تحديث إحداها من المتجر يستبدل تعديلاتك</string>

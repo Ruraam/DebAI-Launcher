@@ -96,6 +96,11 @@
     <string name="settings_checking">確認中…</string>
     <string name="settings_not_checked">まだ確認していません</string>
     <string name="settings_up_to_date">最新です · 確認：%1$s</string>
+    <string name="settings_updates_apt_failed">APTの確認に失敗しました</string>
+    <string name="settings_updates_debup_failed">Debupの確認に失敗しました</string>
+    <string name="settings_checked_at">確認済み %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d件のAPTアップデート</item><item quantity="other">%1$d件のAPTアップデート</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d件のDebupアップデート</item><item quantity="other">%1$d件のDebupアップデート</item></plurals>
     <string name="settings_store_unreachable">ストアに接続できませんでした</string>
     <string name="settings_updates_held">編集済みのため、ここでは更新されません：%1$s · ストアで更新すると、加えた変更は上書きされます</string>
     <string name="settings_more_lines">ほか %1$d 件</string>

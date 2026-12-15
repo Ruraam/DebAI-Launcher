@@ -54,6 +54,7 @@
     <!-- %1$s: the start of a shell command, %2$d: its exit code. -->
     <string name="linux_error_command">`%1$s` 실패(종료 코드 %2$d)</string>
     <string name="linux_updates_title">Linux 업데이트</string>
+    <string name="linux_updates_update_one">업데이트</string>
     <string name="linux_updates_check">확인</string>
     <string name="linux_updates_none">모두 최신 버전입니다</string>
     <string name="linux_updates_all">모두 업데이트</string>

@@ -96,6 +96,11 @@
     <string name="settings_checking">正在检查…</string>
     <string name="settings_not_checked">尚未检查</string>
     <string name="settings_up_to_date">已是最新 · %1$s检查</string>
+    <string name="settings_updates_apt_failed">APT 检查失败</string>
+    <string name="settings_updates_debup_failed">Debup 检查失败</string>
+    <string name="settings_checked_at">已检查 %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d 个 APT 更新可用</item><item quantity="other">%1$d 个 APT 更新可用</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d 个 Debup 更新可用</item><item quantity="other">%1$d 个 Debup 更新可用</item></plurals>
     <string name="settings_store_unreachable">无法连接商店</string>
     <string name="settings_updates_held">已修改，因此这里不更新：%1$s · 在商店里更新会覆盖你的修改</string>
     <string name="settings_more_lines">还有 %1$d 条</string>

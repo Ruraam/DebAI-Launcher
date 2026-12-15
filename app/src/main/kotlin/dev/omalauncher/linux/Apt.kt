@@ -20,6 +20,7 @@ data class Package(
     val description: String,
     val repo: String?,
     val installed: Boolean,
+    val debupRepo: String? = null,
 )
 
 data class LinuxUpdate(
@@ -28,6 +29,18 @@ data class LinuxUpdate(
     val available: String,
     val repo: String?,
 )
+
+data class LinuxUpdates(
+    val apt: List<LinuxUpdate>,
+    val debup: List<LinuxUpdate>,
+    val aptError: String?,
+    val debupError: String?,
+    val checkedAt: Long,
+) {
+    val total get() = apt.size + debup.size
+    val complete get() = aptError == null && debupError == null
+    val all get() = apt + debup
+}
 
 class Apt(
     private val context: Context,
@@ -58,19 +71,37 @@ class Apt(
             }
         val out = output("apt-cache search -- ${shellQuote(q)}")
         val found = rankSearch(parseSearch(out, installed), q).take(MAX_RESULTS)
-        if (found.isEmpty()) return found
-        val versions = parsePolicy(output("apt-cache policy ${found.joinToString(" ") { shellQuote(it.name) }}"))
-        return found.map { pkg -> pkg.copy(version = versions[pkg.name].orEmpty()) }
+        val withVersions =
+            if (found.isEmpty()) {
+                found
+            } else {
+                val versions = parsePolicy(output("apt-cache policy ${found.joinToString(" ") { shellQuote(it.name) }}"))
+                found.map { pkg -> pkg.copy(version = versions[pkg.name].orEmpty()) }
+            }
+        if (q.length < 3) return withVersions
+        val tracked = debupTracked()
+        val byRepo = tracked.entries.associateBy({ it.value }, { it.key })
+        val curated = parseDebupSearch(output("dbp -s ${shellQuote(q)}", timeoutSeconds = 90))
+        val extra =
+            curated
+                .filter { c -> withVersions.none { it.name == c.name } }
+                .map { c ->
+                    c.copy(installed = c.name in installed || c.debupRepo?.let { byRepo[it] } in installed)
+                }
+        return withVersions + extra
     }
+
+    suspend fun debupTracked(): Map<String, String> = parseDebupList(output("dbp -l", timeoutSeconds = 60))
 
     suspend fun installed(): List<Package> {
         val manual = output("apt-mark showmanual").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         if (manual.isEmpty()) return emptyList()
+        val tracked = debupTracked().keys
         return withContext(Dispatchers.IO) {
             val status = runCatching { statusFile.readText() }.getOrDefault("")
             protectedPkgs = protectedFromStatus(status, core)
             parseDpkgStatus(status)
-                .filter { it.name in manual }
+                .filter { it.name in manual || it.name in tracked }
                 .sortedBy { it.name }
         }
     }
@@ -80,7 +111,13 @@ class Apt(
         return protectedFromStatus(status, core).also { protectedPkgs = it }
     }
 
-    suspend fun install(pkg: Package) = run(pkg.name, R.string.linux_job_installing, aptInstall(listOf(pkg.name)))
+    suspend fun install(pkg: Package): Boolean =
+        pkg.debupRepo?.let { debupInstall(pkg.name, it) } ?: run(pkg.name, R.string.linux_job_installing, aptInstall(listOf(pkg.name)))
+
+    suspend fun debupInstall(
+        name: String,
+        repo: String,
+    ): Boolean = run(name, R.string.linux_job_installing, "dbp -i -y ${shellQuote(repo)}")
 
     suspend fun remove(name: String): Boolean {
         val prot = protectedNames()
@@ -94,23 +131,46 @@ class Apt(
             Log.w(TAG, "refusing to remove $name: it would also remove $threatened")
             return false
         }
-        return run(name, R.string.linux_job_removing, "DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove ${shellQuote(name)} && rm -rf /var/cache/apt/archives/*.deb")
+        return if (name in debupTracked()) {
+            run(name, R.string.linux_job_removing, "dbp -r -y ${shellQuote(name)}")
+        } else {
+            run(name, R.string.linux_job_removing, "DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove ${shellQuote(name)} && rm -rf /var/cache/apt/archives/*.deb")
+        }
     }
 
     private val shell = GuestShell(proot)
 
-    suspend fun linuxUpdates(): List<LinuxUpdate> {
-        val apt = parseUpgradable(output("apt list --upgradable 2>/dev/null"))
-        val debup = parseDebupDryUpgrade(output("dbp -d -u 2>/dev/null", timeoutSeconds = 180))
-        return (apt + debup).distinctBy { it.name }.sortedBy { it.name }
+    suspend fun linuxUpdates(): LinuxUpdates {
+        val now = System.currentTimeMillis()
+        val scripted = runCatching { shell.run("debup-updates", timeoutSeconds = 240) }.getOrNull()
+        if (scripted != null && scripted.code != 127) {
+            return parseScriptUpdates(scripted.out, now)
+        }
+        val aptRun = runCatching { shell.run("apt-get update -qq >/dev/null 2>&1 && apt list --upgradable 2>/dev/null", timeoutSeconds = 180) }.getOrNull()
+        val aptError = if (aptRun == null || aptRun.code != 0) "apt-get update failed" else null
+        val apt = if (aptRun == null) emptyList() else parseUpgradable(aptRun.out)
+        val debupRun = runCatching { shell.run("dbp -d -u 2>/dev/null", timeoutSeconds = 180) }.getOrNull()
+        val tracked = debupTracked().size
+        val blocks = debupRun?.let { debupBlocks(it.out) } ?: 0
+        val debupError =
+            when {
+                debupRun == null || debupRun.code != 0 -> "dbp dry-run failed"
+                tracked > 0 && blocks < tracked -> "verification incomplete"
+                else -> null
+            }
+        val debup = if (debupRun == null) emptyList() else parseDebupDryUpgrade(debupRun.out)
+        return LinuxUpdates(apt, debup, aptError, debupError, now)
+    }
+
+    suspend fun distUpgradeThreatensProtected(): Boolean {
+        val prot = protectedNames()
+        return removalSet(output("apt-get -s dist-upgrade")).intersect(prot).isNotEmpty()
     }
 
     suspend fun debupUpgrade(): Boolean {
         upgradeBlocked = false
-        val prot = protectedNames()
-        val threatened = removalSet(output("apt-get -s dist-upgrade")).intersect(prot)
-        if (threatened.isNotEmpty()) {
-            Log.w(TAG, "refusing dist-upgrade: it would remove $threatened")
+        if (distUpgradeThreatensProtected()) {
+            Log.w(TAG, "refusing dist-upgrade: it would remove a protected package")
             upgradeBlocked = true
             return false
         }
@@ -212,8 +272,9 @@ class Apt(
                 repo = null
                 latest = null
             }
-            for (line in clean.lines()) {
-                val head = Regex("""^(\S+) =(\S+)= =\((.+)\)=$""").find(line.trim())
+            for (raw in clean.lines()) {
+                val line = raw.trim().trimStart('=').trim()
+                val head = Regex("""^(\S+) =(\S+)= =\((.+)\)=$""").find(line)
                 if (head != null) {
                     flush()
                     name = head.groupValues[1]
@@ -221,14 +282,87 @@ class Apt(
                     repo = head.groupValues[3]
                     continue
                 }
-                if (line.trim().startsWith("Latest version: ")) latest = line.trim().removePrefix("Latest version: ").trim()
-                if (line.trim() == "Already up to date.") {
+                if (line.startsWith("Latest version: ")) latest = line.removePrefix("Latest version: ").trim().removeSuffix("=")
+                if (line.startsWith("Already up to date.")) {
                     name = null
                     latest = null
                 }
             }
             flush()
             return updates
+        }
+
+        internal fun parseScriptUpdates(
+            out: String,
+            checkedAt: Long,
+        ): LinuxUpdates {
+            val apt = ArrayList<LinuxUpdate>()
+            val debup = ArrayList<LinuxUpdate>()
+            var aptError: String? = null
+            var debupError: String? = null
+            for (line in out.lines()) {
+                val parts = line.split("\t")
+                when (parts.firstOrNull()) {
+                    "APT" -> if (parts.size >= 4) apt.add(LinuxUpdate(parts[1], parts[2], parts[3], null))
+                    "DEBUP" -> if (parts.size >= 4) debup.add(LinuxUpdate(parts[1], parts[2], parts[3], parts.getOrNull(4)))
+                    "ERROR" -> {
+                        val msg = parts.getOrNull(2).orEmpty()
+                        if (parts.getOrNull(1) == "apt") aptError = msg.ifEmpty { "apt-get update failed" }
+                        if (parts.getOrNull(1) == "debup") debupError = msg.ifEmpty { "dbp dry-run failed" }
+                    }
+                }
+            }
+            return LinuxUpdates(apt, debup, aptError, debupError, checkedAt)
+        }
+
+        internal fun debupBlocks(out: String): Int {
+            val clean = out.replace(Regex("\u001B\\[[0-9;]*m"), "")
+            return clean.lines().count { it.trim().trimStart('=').trim().startsWith("Latest version:") }
+        }
+
+        internal fun parseDebupList(out: String): Map<String, String> {
+            val clean = out.replace(Regex("\u001B\\[[0-9;]*m"), "")
+            val result = LinkedHashMap<String, String>()
+            for (line in clean.lines()) {
+                val parts = line.split("=").map { it.trim() }.filter { it.isNotEmpty() }
+                if (parts.size >= 3 && parts[2] == "active") result[parts[0]] = parts[1]
+            }
+            return result
+        }
+
+        internal fun parseDebupSearch(out: String): List<Package> {
+            val clean = out.replace(Regex("\u001B\\[[0-9;]*m"), "")
+            val results = ArrayList<Package>()
+            var repo: String? = null
+            var name: String? = null
+            var version: String? = null
+            fun flush() {
+                val r = repo
+                val n = name
+                val v = version
+                if (r != null && n != null && v != null) {
+                    results.add(Package(n, v, "", "Debup", installed = false, debupRepo = r))
+                }
+                repo = null
+                name = null
+                version = null
+            }
+            val head = Regex("""^\[\d+\]\s+(\S+)\s+\(curated\)$""")
+            val pkgLine = Regex("""^Curated package: (\S+)""")
+            val relLine = Regex("""^Release (\S+) — \S+\.deb$""")
+            for (raw in clean.lines()) {
+                val line = raw.trim().trimStart('=').trim()
+                val h = head.find(line)
+                if (h != null) {
+                    flush()
+                    repo = if (h.groupValues[1].contains('/')) h.groupValues[1] else null
+                    continue
+                }
+                pkgLine.find(line)?.let { name = it.groupValues[1] }
+                relLine.find(line)?.let { version = it.groupValues[1].removePrefix("v") }
+            }
+            flush()
+            return results.filter { it.debupRepo != null }
         }
 
         internal fun parseDpkgStatus(text: String): List<Package> =

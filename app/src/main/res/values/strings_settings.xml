@@ -111,6 +111,11 @@
     <string name="settings_not_checked">not checked yet</string>
     <!-- %1$s is how long ago, like "5m ago". -->
     <string name="settings_up_to_date">up to date · checked %1$s</string>
+    <string name="settings_updates_apt_failed">APT check failed</string>
+    <string name="settings_updates_debup_failed">Debup check failed</string>
+    <string name="settings_checked_at">checked %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d APT update</item><item quantity="other">%1$d APT updates</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d Debup update</item><item quantity="other">%1$d Debup updates</item></plurals>
     <string name="settings_store_unreachable">couldn\'t reach the store</string>
     <!-- %1$s lists the edited widgets with their versions. -->
     <string name="settings_updates_held">edited, so not updated here: %1$s · updating one in the store replaces your changes</string>

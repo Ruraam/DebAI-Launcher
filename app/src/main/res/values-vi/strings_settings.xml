@@ -109,6 +109,11 @@
     <string name="settings_not_checked">chưa kiểm tra</string>
     <!-- %1$s is how long ago, like "5m ago". -->
     <string name="settings_up_to_date">mới nhất · đã kiểm tra %1$s</string>
+    <string name="settings_updates_apt_failed">kiểm tra APT thất bại</string>
+    <string name="settings_updates_debup_failed">kiểm tra Debup thất bại</string>
+    <string name="settings_checked_at">đã kiểm tra %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d bản cập nhật APT</item><item quantity="other">%1$d bản cập nhật APT</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d bản cập nhật Debup</item><item quantity="other">%1$d bản cập nhật Debup</item></plurals>
     <string name="settings_store_unreachable">không kết nối được cửa hàng</string>
     <!-- %1$s lists the edited widgets with their versions. -->
     <string name="settings_updates_held">đã chỉnh sửa nên không cập nhật ở đây: %1$s · cập nhật trong cửa hàng sẽ thay thế thay đổi của bạn</string>
