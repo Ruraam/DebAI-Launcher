@@ -130,7 +130,7 @@
     <string name="style_keyboard_button">키보드 버튼</string>
     <string name="style_keyboard_button_hint">터미널과 Linux 앱 모서리의 ⌨ · 버튼이 없으면 커서가 있는 줄을 탭하여 키보드를 엽니다</string>
     <string name="style_terminal_opens_in">열 위치</string>
-    <string name="style_terminal_built_in_hint">omaterminal: Omalauncher 자체 터미널로, 다른 앱처럼 휴대전화 키보드를 사용합니다 · 지금부터 여는 터미널에 적용</string>
+    <string name="style_terminal_built_in_hint">omaterminal: DebAI-Launcher 자체 터미널로, 다른 앱처럼 휴대전화 키보드를 사용합니다 · 지금부터 여는 터미널에 적용</string>
     <!-- %1$s is the terminal's font size in points, like "10.5"; %2$d how many characters fit across the phone in portrait. -->
     <plurals name="style_terminal_size">
         <item quantity="other">%1$s pt · 세로 모드에서 %2$d열</item>
@@ -177,7 +177,7 @@
     <string name="gestures_lock_settings">설정</string>
     <string name="gestures_lock_on">화면 잠금이 사용 중입니다</string>
     <string name="gestures_lock_off">화면 잠금이 사용 중지되었습니다</string>
-    <string name="gestures_lock_why">Android에서 런처가 화면을 잠그려면 접근성 서비스가 필요합니다. Omalauncher의 서비스는 이벤트를 받지 않고 화면의 내용도 읽지 않으며, 화면을 잠그기만 합니다. 열리는 목록에서 사용 설정하세요</string>
+    <string name="gestures_lock_why">Android에서 런처가 화면을 잠그려면 접근성 서비스가 필요합니다. DebAI-Launcher의 서비스는 이벤트를 받지 않고 화면의 내용도 읽지 않으며, 화면을 잠그기만 합니다. 열리는 목록에서 사용 설정하세요</string>
     <string name="gestures_lock_restricted">Android에서 제한된 설정이라고 표시되면 앱 정보 › ⋮ › 제한된 설정 허용을 선택한 후 사용 설정하세요</string>
     <string name="gestures_hint">패널은 owl 파일이며 앱 서랍도 그중 하나입니다. 위젯처럼 수정하거나, 홈 메뉴에서 에이전트로 새로 만들 수 있습니다. 위로 스와이프가 \'없음\'이어도 바를 탭하면 앱 서랍이 열립니다</string>
     <!-- Home's error banner, for a panel that doesn't compile. -->

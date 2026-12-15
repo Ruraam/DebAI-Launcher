@@ -33,7 +33,7 @@
     <string name="settings_packages_subtitle">برنامه‌ها و ابزارهای لینوکس را با APT و Debup نصب کن</string>
     <!-- Shown while Omalauncher isn't the default home app; tapping asks Android to make it one. -->
     <string name="settings_home_app">برنامه صفحه اصلی پیش‌فرض</string>
-    <string name="settings_home_app_subtitle">استفاده از Omalauncher به‌عنوان صفحه اصلی</string>
+    <string name="settings_home_app_subtitle">استفاده از DebAI-Launcher به‌عنوان صفحه اصلی</string>
     <string name="settings_local_network">شبکه محلی</string>
     <string name="settings_local_network_subtitle">دسترسی ابزارک‌ها و linux به چاپگر، home assistant، …</string>
     <string name="settings_permissions">مجوزها</string>
@@ -66,7 +66,7 @@
     <string name="permissions_sms_uses">پیامک‌های شما، و ارسال آن‌هایی که می‌نویسید · برنامه‌ها و ویجت‌های پیام</string>
     <string name="permissions_screen_lock">قفل صفحه</string>
     <string name="permissions_screen_lock_uses">سرویس دسترس‌پذیری که فقط صفحه را قفل می‌کند · دو ضربه روی صفحه اصلی و ابزارک‌ها</string>
-    <string name="screen_lock_description">به Omalauncher اجازه می‌دهد وقتی روی صفحه اصلی دو ضربه می‌زنید یا ابزارکی درخواست می‌کند، صفحه را قفل کند. هیچ رویدادی دریافت نمی‌کند و چیزی از صفحه نمی‌خواند.</string>
+    <string name="screen_lock_description">به DebAI-Launcher اجازه می‌دهد وقتی روی صفحه اصلی دو ضربه می‌زنید یا ابزارکی درخواست می‌کند، صفحه را قفل کند. هیچ رویدادی دریافت نمی‌کند و چیزی از صفحه نمی‌خواند.</string>
     <string name="permissions_restricted_settings">روی ⋮ › اجازه دادن به تنظیمات محدودشده بزن و دوباره امتحان کن</string>
     <string name="permissions_contacts">مخاطبین</string>
     <string name="permissions_contacts_uses">نام‌ها و شماره‌ها، فقط خواندن · برنامه‌های تلفن</string>
@@ -84,7 +84,7 @@
     <string name="settings_android">تنظیمات android</string>
     <string name="settings_android_subtitle">تنظیمات سیستم تلفن</string>
     <string name="settings_licenses">پروانه‌ها</string>
-    <string name="settings_licenses_subtitle">نرم‌افزارهای متن‌باز در Omalauncher</string>
+    <string name="settings_licenses_subtitle">نرم‌افزارهای متن‌باز در DebAI-Launcher</string>
     <string name="settings_hall_of_fame">تالار مشاهیر</string>
     <string name="hall_of_fame_empty">هنوز پستی نیست</string>
     <string name="hall_of_fame_offline">بارگیری پست‌ها از X ممکن نشد</string>
@@ -98,10 +98,10 @@
     <string name="settings_widget_updates">ابزارک‌ها</string>
     <!-- The updates box's section for a newer launcher, on Google Play (Play builds) or GitHub releases (GitHub builds). -->
     <string name="settings_launcher_updates">لانچر</string>
-    <string name="settings_launcher_update_available">نسخه جدید Omalauncher در Google Play هست</string>
-    <string name="settings_launcher_update_failed">به‌روزرسانی Omalauncher با Google Play انجام نشد</string>
+    <string name="settings_launcher_update_available">نسخه جدید DebAI-Launcher در Google Play هست</string>
+    <string name="settings_launcher_update_failed">به‌روزرسانی DebAI-Launcher با Google Play انجام نشد</string>
     <!-- The running version and the newer one on GitHub releases (GitHub builds). -->
-    <string name="settings_launcher_update_github">در GitHub: ⁨Omalauncher %1$s → %2$s⁩</string>
+    <string name="settings_launcher_update_github">در GitHub: ⁨DebAI-Launcher %1$s → %2$s⁩</string>
     <string name="settings_update_all">به‌روزرسانی همه</string>
     <string name="settings_check">بررسی</string>
     <string name="settings_update">به‌روزرسانی</string>

@@ -182,7 +182,7 @@
     <string name="packages_install">установить</string>
 
     <string name="licenses_title">лицензии</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nВ него входит открытое ПО, перечисленное ниже.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nВ него входит открытое ПО, перечисленное ниже.</string>
     <string name="licenses_website">сайт</string>
     <string name="licenses_source">исходный код</string>
     <string name="licenses_use_proot">запускает необязательную систему Linux</string>

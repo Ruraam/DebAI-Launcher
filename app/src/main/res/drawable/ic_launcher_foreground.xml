@@ -1,24 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An O in Hyprland's cyan-to-green border, open at the corner where a block cursor sits.
-     Master copy: art/app-icon.svg. -->
+<!-- DebAI mark: a D whose counter holds a terminal chevron. Master copy: art/debai-logo.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M75,57V44a11,11 0,0 0,-11 -11H44a11,11 0,0 0,-11 11V64a11,11 0,0 0,11 11H57"
-        android:strokeWidth="6"
-        android:strokeLineCap="round">
-        <aapt:attr name="android:strokeColor">
-            <gradient android:type="linear" android:startX="30" android:startY="30" android:endX="78" android:endY="78">
-                <item android:offset="0" android:color="#FF33CCFF" />
-                <item android:offset="1" android:color="#FF00FF99" />
-            </gradient>
-        </aapt:attr>
-    </path>
+        android:fillColor="#FF8FC4D6"
+        android:fillType="evenOdd"
+        android:pathData="M28,26H44C64,26 80,38 80,54C80,70 64,82 44,82H28zM40,38H44C56,38 68,45 68,54C68,63 56,70 44,70H40z" />
     <path
-        android:fillColor="#FFC0CAF5"
-        android:pathData="M67.5,65h5a2.5,2.5 0,0 1,2.5 2.5v5a2.5,2.5 0,0 1,-2.5 2.5h-5a2.5,2.5 0,0 1,-2.5 -2.5v-5a2.5,2.5 0,0 1,2.5 -2.5z" />
+        android:pathData="M46,46L56,54L46,62"
+        android:strokeColor="#FFF0E2D4"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

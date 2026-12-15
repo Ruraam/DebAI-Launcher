@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Omalauncher</string>
+    <string name="app_name">DebAI-Launcher</string>
     <string name="wallpaper_label">Omarchy</string>
     <string name="wallpaper_description">Az aktuális Omarchy-téma háttere. A rendszerszínek a témát követik.</string>
     <string name="activity_linux">Linux</string>
@@ -9,5 +9,5 @@
     <string name="activity_files">Fájlok</string>
     <string name="activity_voice">Hang</string>
     <string name="activity_settings">Beállítások</string>
-    <string name="notification_listener">Omalauncher-widgetek</string>
+    <string name="notification_listener">DebAI-Launcher-widgetek</string>
 </resources>

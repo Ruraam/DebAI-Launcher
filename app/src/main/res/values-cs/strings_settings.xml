@@ -29,7 +29,7 @@
     <string name="settings_packages">balíčky</string>
     <string name="settings_packages_subtitle">instalace linuxových aplikací a nástrojů přes pacman a AUR</string>
     <string name="settings_home_app">výchozí aplikace plochy</string>
-    <string name="settings_home_app_subtitle">nastavit Omalauncher jako plochu</string>
+    <string name="settings_home_app_subtitle">nastavit DebAI-Launcher jako plochu</string>
     <string name="settings_local_network">místní síť</string>
     <string name="settings_local_network_subtitle">povolit widgetům a linuxu přístup k tiskárně, home assistantu, …</string>
     <string name="settings_permissions">oprávnění</string>
@@ -57,7 +57,7 @@
     <string name="permissions_sms_uses">vaše zprávy a odesílání těch, které napíšete · aplikace a widgety pro zprávy</string>
     <string name="permissions_screen_lock">zámek obrazovky</string>
     <string name="permissions_screen_lock_uses">služba přístupnosti, která jen zamyká obrazovku · dvojité klepnutí na plochu a widgety</string>
-    <string name="screen_lock_description">Umožní Omalauncheru zamknout obrazovku, když dvakrát klepnete na plochu nebo o to požádá widget. Nevidí žádné události a z obrazovky nic nečte.</string>
+    <string name="screen_lock_description">Umožní DebAI-Launcheru zamknout obrazovku, když dvakrát klepnete na plochu nebo o to požádá widget. Nevidí žádné události a z obrazovky nic nečte.</string>
     <string name="permissions_restricted_settings">klepněte na ⋮ › povolit omezená nastavení a zkuste to znovu</string>
     <string name="permissions_contacts">kontakty</string>
     <string name="permissions_contacts_uses">jména a čísla, jen ke čtení · telefonní aplikace</string>
@@ -74,7 +74,7 @@
     <string name="settings_android">nastavení androidu</string>
     <string name="settings_android_subtitle">systémové nastavení telefonu</string>
     <string name="settings_licenses">licence</string>
-    <string name="settings_licenses_subtitle">open source software v Omalauncheru</string>
+    <string name="settings_licenses_subtitle">open source software v DebAI-Launcheru</string>
     <string name="settings_hall_of_fame">síň slávy</string>
     <string name="hall_of_fame_empty">zatím žádné příspěvky</string>
     <string name="hall_of_fame_offline">příspěvky z X se nepodařilo načíst</string>
@@ -85,9 +85,9 @@
     <string name="settings_system_updates">aktualizace systému</string>
     <string name="settings_widget_updates">widgety</string>
     <string name="settings_launcher_updates">launcher</string>
-    <string name="settings_launcher_update_available">na Google Play je nový Omalauncher</string>
-    <string name="settings_launcher_update_failed">Google Play nedokázal Omalauncher aktualizovat</string>
-    <string name="settings_launcher_update_github">Omalauncher %1$s → %2$s na GitHubu</string>
+    <string name="settings_launcher_update_available">na Google Play je nový DebAI-Launcher</string>
+    <string name="settings_launcher_update_failed">Google Play nedokázal DebAI-Launcher aktualizovat</string>
+    <string name="settings_launcher_update_github">DebAI-Launcher %1$s → %2$s na GitHubu</string>
     <string name="settings_update_all">aktualizovat vše</string>
     <string name="settings_check">zkontrolovat</string>
     <string name="settings_update">aktualizovat</string>

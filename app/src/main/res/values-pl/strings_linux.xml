@@ -231,7 +231,7 @@
     <!-- Settings › licenses. -->
     <string name="licenses_title">licencje</string>
     <!-- %1$s: the app's version. -->
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nZawiera poniższe oprogramowanie open source.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nZawiera poniższe oprogramowanie open source.</string>
     <string name="licenses_website">strona internetowa</string>
     <string name="licenses_source">kod źródłowy</string>
     <!-- What each open source component does in the app, after its license. -->

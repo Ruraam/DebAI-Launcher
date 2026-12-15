@@ -30,7 +30,7 @@
     <string name="settings_packages">пакети</string>
     <string name="settings_packages_subtitle">встановлюй застосунки та інструменти Linux через APT і Debup</string>
     <string name="settings_home_app">типовий головний екран</string>
-    <string name="settings_home_app_subtitle">зробіть Omalauncher своїм головним екраном</string>
+    <string name="settings_home_app_subtitle">зробіть DebAI-Launcher своїм головним екраном</string>
     <string name="settings_local_network">локальна мережа</string>
     <string name="settings_local_network_subtitle">віджети й linux бачать ваш принтер, home assistant, …</string>
     <string name="settings_permissions">дозволи</string>
@@ -59,7 +59,7 @@
     <string name="permissions_sms_uses">ваші SMS та надсилання написаних · застосунки й віджети повідомлень</string>
     <string name="permissions_screen_lock">блокування екрана</string>
     <string name="permissions_screen_lock_uses">служба спеціальних можливостей, яка лише блокує екран · подвійний дотик на головному екрані й віджети</string>
-    <string name="screen_lock_description">Дозволяє Omalauncher блокувати екран, коли ви двічі торкаєтеся головного екрана або про це просить віджет. Не отримує подій і нічого не читає з екрана.</string>
+    <string name="screen_lock_description">Дозволяє DebAI-Launcher блокувати екран, коли ви двічі торкаєтеся головного екрана або про це просить віджет. Не отримує подій і нічого не читає з екрана.</string>
     <string name="permissions_restricted_settings">торкніться ⋮ › дозволити обмежені налаштування й спробуйте ще раз</string>
     <string name="permissions_contacts">контакти</string>
     <string name="permissions_contacts_uses">імена й номери, лише читання · застосунки-телефони</string>
@@ -77,7 +77,7 @@
     <string name="settings_android">налаштування android</string>
     <string name="settings_android_subtitle">системні налаштування телефона</string>
     <string name="settings_licenses">ліцензії</string>
-    <string name="settings_licenses_subtitle">програми з відкритим кодом в Omalauncher</string>
+    <string name="settings_licenses_subtitle">програми з відкритим кодом в DebAI-Launcher</string>
     <string name="settings_hall_of_fame">зала слави</string>
     <string name="hall_of_fame_empty">поки немає дописів</string>
     <string name="hall_of_fame_offline">не вдалося завантажити дописи з X</string>
@@ -89,9 +89,9 @@
     <string name="settings_system_updates">оновлення системи</string>
     <string name="settings_widget_updates">віджети</string>
     <string name="settings_launcher_updates">лаунчер</string>
-    <string name="settings_launcher_update_available">у Google Play є новий Omalauncher</string>
-    <string name="settings_launcher_update_failed">Google Play не зміг оновити Omalauncher</string>
-    <string name="settings_launcher_update_github">Omalauncher %1$s → %2$s на GitHub</string>
+    <string name="settings_launcher_update_available">у Google Play є новий DebAI-Launcher</string>
+    <string name="settings_launcher_update_failed">Google Play не зміг оновити DebAI-Launcher</string>
+    <string name="settings_launcher_update_github">DebAI-Launcher %1$s → %2$s на GitHub</string>
     <string name="settings_update_all">оновити все</string>
     <string name="settings_check">перевірити</string>
     <string name="settings_update">оновити</string>

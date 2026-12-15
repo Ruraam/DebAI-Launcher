@@ -225,7 +225,7 @@
     <!-- Settings › licenses. -->
     <string name="licenses_title">پروانه‌ها</string>
     <!-- %1$s: the app's version. -->
-    <string name="licenses_header">\u200fOmalauncher ⁨%1$s⁩ · © 2026 Simon Schubert\n\nاین برنامه نرم‌افزارهای متن‌باز زیر را در خود دارد.</string>
+    <string name="licenses_header">\u200fDebAI-Launcher ⁨%1$s⁩ · © 2026 Simon Schubert\n\nاین برنامه نرم‌افزارهای متن‌باز زیر را در خود دارد.</string>
     <string name="licenses_website">وب‌سایت</string>
     <string name="licenses_source">کد منبع</string>
     <!-- What each open source component does in the app, after its license. -->

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tokyo Night base. -->
+<!-- Android Time dark backgrounds, as a diagonal ramp. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -9,8 +9,8 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
-                <item android:offset="0" android:color="#FF24283B" />
-                <item android:offset="1" android:color="#FF16161E" />
+                <item android:offset="0" android:color="#FF2A1F20" />
+                <item android:offset="1" android:color="#FF1E1516" />
             </gradient>
         </aapt:attr>
     </path>

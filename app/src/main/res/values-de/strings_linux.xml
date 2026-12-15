@@ -176,7 +176,7 @@
     <string name="packages_install">installieren</string>
 
     <string name="licenses_title">lizenzen</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nEnthalten ist die folgende Open-Source-Software.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nEnthalten ist die folgende Open-Source-Software.</string>
     <string name="licenses_website">website</string>
     <string name="licenses_source">quellcode</string>
     <string name="licenses_use_proot">führt das optionale Linux-system aus</string>

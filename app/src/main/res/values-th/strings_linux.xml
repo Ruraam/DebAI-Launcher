@@ -159,7 +159,7 @@
     <string name="packages_remove">นำออก</string>
     <string name="packages_install">ติดตั้ง</string>
     <string name="licenses_title">ใบอนุญาต</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nมีซอฟต์แวร์โอเพนซอร์สด้านล่างนี้รวมอยู่ด้วย</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nมีซอฟต์แวร์โอเพนซอร์สด้านล่างนี้รวมอยู่ด้วย</string>
     <string name="licenses_website">เว็บไซต์</string>
     <string name="licenses_source">ซอร์สโค้ด</string>
     <string name="licenses_use_proot">เรียกใช้ระบบ Linux ซึ่งเป็นส่วนเสริม</string>

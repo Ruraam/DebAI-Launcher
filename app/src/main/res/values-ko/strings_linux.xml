@@ -222,7 +222,7 @@
     <!-- Settings › licenses. -->
     <string name="licenses_title">라이선스</string>
     <!-- %1$s: the app's version. -->
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\n아래의 오픈소스 소프트웨어가 포함되어 있습니다.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\n아래의 오픈소스 소프트웨어가 포함되어 있습니다.</string>
     <string name="licenses_website">웹사이트</string>
     <string name="licenses_source">소스 코드</string>
     <!-- What each open source component does in the app, after its license. -->

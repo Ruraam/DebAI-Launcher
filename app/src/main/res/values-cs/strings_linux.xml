@@ -168,7 +168,7 @@
     <string name="packages_remove">odebrat</string>
     <string name="packages_install">nainstalovat</string>
     <string name="licenses_title">licence</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nObsahuje níže uvedený open source software.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nObsahuje níže uvedený open source software.</string>
     <string name="licenses_website">web</string>
     <string name="licenses_source">zdrojový kód</string>
     <string name="licenses_use_proot">spouští volitelný linuxový systém</string>

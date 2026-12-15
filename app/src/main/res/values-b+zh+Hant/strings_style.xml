@@ -109,7 +109,7 @@
     <string name="style_keyboard_button">鍵盤按鈕</string>
     <string name="style_keyboard_button_hint">終端機和 Linux 應用程式角落的 ⌨ · 隱藏後，輕觸游標所在的行即可開啟鍵盤</string>
     <string name="style_terminal_opens_in">開啟方式</string>
-    <string name="style_terminal_built_in_hint">omaterminal：Omalauncher 內建的終端機，像在其他應用程式中一樣使用手機鍵盤 · 對之後開啟的終端機生效</string>
+    <string name="style_terminal_built_in_hint">omaterminal：DebAI-Launcher 內建的終端機，像在其他應用程式中一樣使用手機鍵盤 · 對之後開啟的終端機生效</string>
     <plurals name="style_terminal_size">
         <item quantity="other">%1$s pt · 直向 %2$d 欄</item>
     </plurals>
@@ -145,7 +145,7 @@
     <string name="gestures_lock_settings">設定</string>
     <string name="gestures_lock_on">螢幕鎖定服務已開啟</string>
     <string name="gestures_lock_off">螢幕鎖定服務已關閉</string>
-    <string name="gestures_lock_why">android 只允許啟動器透過無障礙服務鎖定螢幕。omalauncher 的服務不接收任何事件，也不讀取螢幕內容：它只負責螢幕鎖定。請在開啟的清單中開啟它</string>
+    <string name="gestures_lock_why">android 只允許啟動器透過無障礙服務鎖定螢幕。DebAI-Launcher 的服務不接收任何事件，也不讀取螢幕內容：它只負責螢幕鎖定。請在開啟的清單中開啟它</string>
     <string name="gestures_lock_restricted">如果 android 提示這是受限設定：應用程式資訊 › ⋮ › 允許受限設定，然後再開啟</string>
     <string name="gestures_hint">面板是 owl 檔案，應用程式抽屜也是其中之一：可以像小工具一樣編輯，也可以在主畫面選單裡讓 AI 代理新增一個。上滑未設定時，輕觸輸入列仍會開啟應用程式抽屜</string>
     <string name="gestures_stock_drawer">預設抽屜</string>

@@ -29,7 +29,7 @@
     <string name="settings_packages">pacotes</string>
     <string name="settings_packages_subtitle">instalar apps e ferramentas Linux com APT e Debup</string>
     <string name="settings_home_app">app de início padrão</string>
-    <string name="settings_home_app_subtitle">faça do Omalauncher sua tela inicial</string>
+    <string name="settings_home_app_subtitle">faça do DebAI-Launcher sua tela inicial</string>
     <string name="settings_local_network">rede local</string>
     <string name="settings_local_network_subtitle">deixar widgets e linux acessarem a impressora, o home assistant, …</string>
     <string name="settings_permissions">permissões</string>
@@ -58,7 +58,7 @@
     <string name="permissions_sms_uses">seus SMS, e enviar os que você escreve · apps e widgets de mensagens</string>
     <string name="permissions_screen_lock">bloqueio de tela</string>
     <string name="permissions_screen_lock_uses">um serviço de acessibilidade que só bloqueia a tela · toque duplo na tela inicial e widgets</string>
-    <string name="screen_lock_description">Permite que o Omalauncher bloqueie a tela quando você toca duas vezes na tela inicial ou um widget pede. Não recebe eventos nem lê nada da tela.</string>
+    <string name="screen_lock_description">Permite que o DebAI-Launcher bloqueie a tela quando você toca duas vezes na tela inicial ou um widget pede. Não recebe eventos nem lê nada da tela.</string>
     <string name="permissions_restricted_settings">toque em ⋮ › permitir configurações restritas e tente de novo</string>
     <string name="permissions_contacts">contatos</string>
     <string name="permissions_contacts_uses">nomes e números, só leitura · apps de telefone</string>
@@ -76,7 +76,7 @@
     <string name="settings_android">configurações do android</string>
     <string name="settings_android_subtitle">as configurações do sistema do telefone</string>
     <string name="settings_licenses">licenças</string>
-    <string name="settings_licenses_subtitle">software de código aberto no Omalauncher</string>
+    <string name="settings_licenses_subtitle">software de código aberto no DebAI-Launcher</string>
     <string name="settings_hall_of_fame">hall da fama</string>
     <string name="hall_of_fame_empty">ainda não há posts</string>
     <string name="hall_of_fame_offline">não foi possível carregar os posts do X</string>
@@ -88,9 +88,9 @@
     <string name="settings_system_updates">atualizações do sistema</string>
     <string name="settings_widget_updates">widgets</string>
     <string name="settings_launcher_updates">launcher</string>
-    <string name="settings_launcher_update_available">há um Omalauncher novo no Google Play</string>
-    <string name="settings_launcher_update_failed">o Google Play não conseguiu atualizar o Omalauncher</string>
-    <string name="settings_launcher_update_github">Omalauncher %1$s → %2$s no GitHub</string>
+    <string name="settings_launcher_update_available">há um DebAI-Launcher novo no Google Play</string>
+    <string name="settings_launcher_update_failed">o Google Play não conseguiu atualizar o DebAI-Launcher</string>
+    <string name="settings_launcher_update_github">DebAI-Launcher %1$s → %2$s no GitHub</string>
     <string name="settings_update_all">atualizar tudo</string>
     <string name="settings_check">verificar</string>
     <string name="settings_update">atualizar</string>

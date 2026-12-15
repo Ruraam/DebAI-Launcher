@@ -162,7 +162,7 @@
     <string name="packages_remove">eltávolítás</string>
     <string name="packages_install">telepítés</string>
     <string name="licenses_title">licencek</string>
-    <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nAz alábbi nyílt forráskódú szoftvereket tartalmazza.</string>
+    <string name="licenses_header">DebAI-Launcher %1$s · © 2026 Simon Schubert\n\nAz alábbi nyílt forráskódú szoftvereket tartalmazza.</string>
     <string name="licenses_website">webhely</string>
     <string name="licenses_source">forráskód</string>
     <string name="licenses_use_proot">az opcionális Linux-rendszert futtatja</string>
