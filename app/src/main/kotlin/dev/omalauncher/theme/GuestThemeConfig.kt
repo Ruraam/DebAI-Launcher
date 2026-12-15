@@ -89,7 +89,7 @@ class GuestThemeConfig(
         }
         // btop rewrites its config on exit; from then on it's the user's.
         copy("config/btop/btop.conf", ".config/btop/btop.conf")
-        files.add(Managed.text(File(proot.rootfs, "usr/local/bin/btop"), Policy.Owned, executable = true) { BTOP })
+        files.add(Managed.text(File(proot.rootfs, "usr/local/bin/btop"), Policy.Owned, executable = true) { BTOP_WRAPPER })
         copy("icon.txt", ".config/omarchy/branding/about.txt")
         copy("config/starship.toml", ".config/starship.toml")
         copy("config/lazygit/config.yml", ".config/lazygit/config.yml")
@@ -174,28 +174,6 @@ class GuestThemeConfig(
             clipboard-paste=Shift+Insert Control+Shift+v XF86Paste
             """.trimIndent() + "\n"
 
-        /**
-         * btop's full layout needs 80 columns, more than a terminal on a phone in
-         * portrait has at a readable size, and btop then draws nothing: it opens
-         * with less instead. Its first preset, cpu and processes, needs 60; under
-         * that only the process list fits (44), from a copy of the config.
-         * /usr/local/bin precedes /usr/bin.
-         */
-        val BTOP =
-            """
-            #!/bin/sh
-            # omalauncher: btop with fewer boxes in a narrow terminal (see GuestThemeConfig.kt)
-            [ ${'$'}# -eq 0 ] || exec /usr/bin/btop "${'$'}@"
-            cols=${'$'}(stty size 2>/dev/null | cut -d' ' -f2)
-            cols=${'$'}{cols:-80}
-            [ "${'$'}cols" -ge 80 ] && exec /usr/bin/btop
-            [ "${'$'}cols" -ge 60 ] && exec /usr/bin/btop -p 1
-            conf=${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}/btop/btop.conf
-            narrow=/tmp/omalauncher-btop-narrow.conf
-            { grep -v -e '^shown_boxes' -e '^presets' "${'$'}conf" 2>/dev/null; echo 'shown_boxes = "proc"'; echo 'presets = "proc:0:default"'; } > "${'$'}narrow"
-            exec /usr/bin/btop -c "${'$'}narrow"
-            """.trimIndent() + "\n"
-
         /** OpenCode's updates come through mise with the other agents, as on Omarchy. */
         val OPENCODE_JSON =
             """
@@ -240,6 +218,30 @@ private const val INSTALLED_DPKG = "\$(date -d \\\"\$(head -n1 /var/log/dpkg.log
 private val ABOUT_LOGO_SOURCE = Regex("""(?m)^[ \t]*"source": "~/.config/omarchy/branding/about\.txt",?\n""")
 
 private val COLOR_CURSOR = Regex("""cursor\s*=\s*(\S+)(?:\s+(\S+))?""")
+
+/**
+ * btop's full layout needs 80 columns, more than a terminal on a phone in
+ * portrait has at a readable size, and btop then draws nothing: it opens
+ * with less instead. Its first preset needs 60; under that only the process
+ * list fits (44), from a copy of the config. Debian btop 1.3 has no -c.
+ */
+internal val BTOP_WRAPPER =
+    """
+    #!/bin/sh
+    # omalauncher: btop with fewer boxes in a narrow terminal (see GuestThemeConfig.kt)
+    bin=${'$'}{OMALAUNCHER_BTOP_BIN:-/usr/bin/btop}
+    [ ${'$'}# -eq 0 ] || exec "${'$'}bin" "${'$'}@"
+    cols=${'$'}(stty size 2>/dev/null | cut -d' ' -f2)
+    cols=${'$'}{cols:-80}
+    [ "${'$'}cols" -ge 80 ] && exec "${'$'}bin"
+    [ "${'$'}cols" -ge 60 ] && exec "${'$'}bin" -p 1
+    conf=${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}/btop/btop.conf
+    narrowdir=/tmp/omalauncher-btop-narrow
+    mkdir -p "${'$'}narrowdir/btop/themes"
+    { grep -v -e '^shown_boxes' -e '^presets' "${'$'}conf" 2>/dev/null; echo 'shown_boxes = "proc"'; echo 'presets = "proc:0:default"'; } > "${'$'}narrowdir/btop/btop.conf"
+    for t in "${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}"/btop/themes/*; do [ -e "${'$'}t" ] && ln -sf "${'$'}t" "${'$'}narrowdir/btop/themes/" 2>/dev/null; done
+    exec env XDG_CONFIG_HOME="${'$'}narrowdir" "${'$'}bin"
+    """.trimIndent() + "\n"
 
 internal fun footIniDebian(text: String): String {
     val out = ArrayList<String>()

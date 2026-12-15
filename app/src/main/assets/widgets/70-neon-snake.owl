@@ -1,0 +1,230 @@
+widget "neon snake" {
+  meta { owl: 21; description: "Snake néon rétro : glisse pour diriger le serpent, mange, grandis, bats ton record"; version: "1.0"; license: "MIT"; category: "games" }
+  page: 3
+  order: 10
+  size: 2x4
+  minSize: 2x3
+  padding: 8
+  fps: playing && !paused ? 24 : 2
+  lock: playing && !paused
+
+  state playing = false
+  state paused = false
+  state over = false
+  state score = 0
+  state best = 0 persist
+  state snake = [{x: 6, y: 6}, {x: 5, y: 6}, {x: 4, y: 6}]
+  state dir = "r"
+  state nextDir = "r"
+  state food = {x: 9, y: 6}
+  state acc = 0
+  state flash = 0
+  state ddx = 0
+  state ddy = 0
+
+  let cols = 12
+  let rows = 12
+  let step = max(0.07, 0.16 - score * 0.0025)
+  let head = snake[0]
+  let teal = cyan
+  let mint = green
+  let copper = orange
+
+  every frame {
+    if flash > 0 { flash = max(0, flash - dt * 2.5) }
+    if playing && !paused && !over {
+      acc = acc + dt
+      if acc >= step {
+        acc = acc - step
+        dir = nextDir
+        let nx = dir == "r" ? head.x + 1 : (dir == "l" ? head.x - 1 : head.x)
+        let ny = dir == "d" ? head.y + 1 : (dir == "u" ? head.y - 1 : head.y)
+        let hitWall = nx < 0 || nx >= cols || ny < 0 || ny >= rows
+        let hitSelf = any(snake, s => s.x == nx && s.y == ny)
+        if hitWall || hitSelf {
+          over = true
+          playing = false
+          paused = false
+          best = max(best, score)
+          flash = 1
+        } else {
+          let ate = nx == food.x && ny == food.y
+          let grown = [{x: nx, y: ny}] + snake
+          snake = ate ? grown : take(grown, len(grown) - 1)
+          if ate {
+            score = score + 1
+            best = max(best, score)
+            let empties = flatten(range(cols).map(x => range(rows).map(y => {x: x, y: y}))).filter(c => !any(snake, s => s.x == c.x && s.y == c.y))
+            if len(empties) > 0 { food = empties[random(len(empties))] }
+            flash = 0.35
+          }
+        }
+      }
+    }
+  }
+
+  Box {
+    fill: true
+    radius: 10 * corners
+    background: alpha(background, 0.18)
+
+    Column {
+      fill: true
+      padding: 8
+      gap: 4
+
+      Row {
+        fill: width
+        gap: 6
+        align: center
+        Column {
+          weight: 1
+          gap: 0
+          Text { text: "NEON SNAKE"; style: small; font: mono; bold: true; color: alpha(teal, 0.85); maxLines: 1 }
+          Text { text: "record ${best}"; style: muted; font: mono; maxLines: 1 }
+        }
+        Text { text: "${score}"; style: small; font: mono; bold: true; color: teal; maxLines: 1 }
+      }
+
+      Box {
+        weight: 1
+        fill: width
+        radius: 8 * corners
+        background: alpha(foreground, 0.03)
+        clip: true
+
+        Canvas {
+          fill: true
+          let pad = 2
+          let gw = width - pad * 2
+          let gh = height - pad * 2
+          let cs = min(gw / cols, gh / rows)
+          let ox = (width - cs * cols) / 2
+          let oy = (height - cs * rows) / 2
+
+          // grid
+          for i in range(cols + 1) {
+            line(ox + i * cs, oy, ox + i * cs, oy + rows * cs, stroke: alpha(foreground, 0.05), width: 1)
+          }
+          for j in range(rows + 1) {
+            line(ox, oy + j * cs, ox + cols * cs, oy + j * cs, stroke: alpha(foreground, 0.05), width: 1)
+          }
+
+          // food glow
+          let fx = ox + food.x * cs + cs / 2
+          let fy = oy + food.y * cs + cs / 2
+          circle(fx, fy, cs * 0.75, fill: alpha(copper, 0.12))
+          circle(fx, fy, cs * 0.32, fill: alpha(#f5c56a, 0.95))
+          circle(fx, fy, cs * 0.18, fill: alpha(foreground, 0.35))
+
+          // snake
+          for seg, i in snake {
+            let sx = ox + seg.x * cs + cs / 2
+            let sy = oy + seg.y * cs + cs / 2
+            let t = i / max(1, len(snake))
+            let c = mix(teal, mint, t * 0.6)
+            let r = cs * (i == 0 ? 0.46 : 0.40)
+            circle(sx, sy, r + 3, fill: alpha(c, 0.10))
+            rect(sx - r, sy - r, r * 2, r * 2, radius: 3 * corners, fill: alpha(c, 0.85))
+            if i == 0 {
+              circle(sx, sy, r * 0.35, fill: alpha(background, 0.45))
+            }
+          }
+
+          // crash flash
+          if flash > 0 {
+            rect(0, 0, width, height, fill: alpha(red, flash * 0.18))
+          }
+        }
+
+        // Touch layer only while actively playing: paused/inactive lets launcher gestures pass.
+        if playing && !paused {
+          Box {
+            fill: true
+            onDrag: {
+              ddx = ddx + dx
+              ddy = ddy + dy
+              if abs(ddx) > 12 || abs(ddy) > 12 {
+                if abs(ddx) > abs(ddy) {
+                  if ddx > 0 && dir != "l" { nextDir = "r" }
+                  if ddx < 0 && dir != "r" { nextDir = "l" }
+                } else {
+                  if ddy > 0 && dir != "u" { nextDir = "d" }
+                  if ddy < 0 && dir != "d" { nextDir = "u" }
+                }
+                ddx = 0
+                ddy = 0
+              }
+            }
+            onDragEnd: { ddx = 0; ddy = 0 }
+          }
+        }
+
+        if !playing {
+          Column {
+            fill: true
+            align: center
+            justify: center
+            gap: 4
+            padding: 8
+            if over {
+              Text { text: "score ${score} · record ${best}"; style: small; font: mono; bold: true; color: copper; align: center; maxLines: 1 }
+            } else {
+              Text { text: "glisse pour jouer"; style: muted; font: mono; align: center; maxLines: 1 }
+            }
+          }
+        }
+      }
+
+      Row {
+        fill: width
+        gap: 8
+        Box {
+          weight: 1
+          background: alpha(accent, 0.18)
+          radius: 10 * corners
+          padding: [8, 18]
+          onTap: {
+            if !playing {
+              snake = [{x: 6, y: 6}, {x: 5, y: 6}, {x: 4, y: 6}]
+              dir = "r"
+              nextDir = "r"
+              food = {x: 9, y: 6}
+              score = 0
+              over = false
+              paused = false
+              acc = 0
+              ddx = 0
+              ddy = 0
+              playing = true
+            } else {
+              paused = !paused
+            }
+          }
+          Text { text: playing ? (paused ? "SUITE" : "PAUSE") : (over ? "REJOUER" : "JOUER"); style: small; font: mono; bold: true; color: accent; align: center; maxLines: 1 }
+        }
+        if playing || over {
+          Box {
+            background: alpha(foreground, 0.06)
+            radius: 10 * corners
+            padding: [8, 12]
+            onTap: {
+              snake = [{x: 6, y: 6}, {x: 5, y: 6}, {x: 4, y: 6}]
+              dir = "r"
+              nextDir = "r"
+              food = {x: 9, y: 6}
+              score = 0
+              over = false
+              paused = false
+              playing = false
+              acc = 0
+              ddx = 0
+              ddy = 0
+            }
+            Text { text: "RESET"; style: small; font: mono; bold: true; color: alpha(foreground, 0.72); align: center; maxLines: 1 }
+          }
+        }
+      }
+    }
+  }
+}

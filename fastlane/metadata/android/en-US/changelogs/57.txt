@@ -1,0 +1,1 @@
+Android Time is now the first-launch experience (theme, three home pages and its widgets), the Fetch widget shows the official Debian swirl, and btop opens correctly in narrow terminals on Debian.

@@ -1,0 +1,162 @@
+widget "cyber system" {
+  meta { owl: 23; description: "Moniteur système : CPU, RAM, disque et activité réseau"; version: "1.3"; license: "MIT"; category: "system" }
+
+  page: 1
+  order: 3
+  size: 3x3
+  minSize: 3x2
+
+  fps: 30
+  source bat = android.battery
+  source sys = android.system every 5s
+  source net = android.network every 2s
+
+  state down = null
+  state up = null
+  on net {
+    let dt = old != null && value.uptime > old.uptime ? value.uptime - old.uptime : null
+    down = dt != null && old.rx != null && value.rx != null && value.rx >= old.rx ? (value.rx - old.rx) / dt : null
+    up = dt != null && old.tx != null && value.tx != null && value.tx >= old.tx ? (value.tx - old.tx) / dt : null
+  }
+
+  let downHist = history(down, 30)
+  let upHist = history(up, 30)
+
+  let teal = cyan
+  let ice = foreground
+  let mint = green
+  let rose = red
+  let temp = bat != null && bat.temp != null ? num(bat.temp, null) : null
+  let memPct = sys.memory != null ? num(sys.memory.used, 0) / max(num(sys.memory.total, 1), 1) * 100 : null
+  let dskPct = sys.storage != null ? num(sys.storage.used, 0) / max(num(sys.storage.total, 1), 1) * 100 : null
+  let tempColor = temp == null ? muted : temp >= 42 ? rose : temp >= 36 ? yellow : teal
+  let memColor = memPct == null ? muted : memPct > 85 ? rose : teal
+  let dskColor = dskPct == null ? muted : dskPct > 90 ? rose : mint
+  let netMax = max(downHist.reduce((a, b) => max(a, b ?? 0), 1024), upHist.reduce((a, b) => max(a, b ?? 0), 1024))
+
+  state pressed = false
+  state gaugeMotion = null
+  let gaugeTargets = [temp, memPct, dskPct]
+  let gaugePhase = gaugeMotion == null ? 1 : clamp((time - gaugeMotion.at) / 0.24, 0, 1)
+  let easedGauge = 1 - (1 - gaugePhase) * (1 - gaugePhase)
+  let shownGauges = gaugeMotion == null ? gaugeTargets : range(3).map(i => gaugeTargets[i] == null ? null : lerp(gaugeMotion.from[i] ?? gaugeTargets[i], gaugeTargets[i], easedGauge))
+  on gaugeTargets {
+    let from = range(3).map(i => old[i] == null ? value[i] : lerp(gaugeMotion.from[i] ?? old[i], old[i], easedGauge))
+    gaugeMotion = {at: time, from: from}
+  }
+  when gaugeMotion != null && (time + 0.06 < gaugeMotion.at || gaugePhase >= 1) { gaugeMotion = null }
+  onTap: { haptic("light"); terminal("btop", "btop") }
+
+  Box {
+    onPress: pressed = true
+    onRelease: pressed = false
+    Column {
+      scale: pressed ? 0.975 : 1
+      animate scale: tween(160ms, "out")
+      padding: [8, 8]
+      gap: 0
+      fill: true
+
+      Row {
+        weight: 1
+        gap: 0
+        align: center
+        justify: center
+        fill: width
+
+        Column {
+          weight: 1
+          align: center
+          justify: center
+          gap: 3
+          Box {
+            width: 42
+            height: 42
+            Ring { value: shownGauges[0] ?? 0; max: 50; size: 42; thickness: 4; color: tempColor; track: alpha(ice, 0.1); animate color: tween(240ms, "ease") }
+            Column {
+              fill: true
+              align: center
+              justify: center
+              Text { text: temp == null ? "—" : "${round(shownGauges[0])}°"; style: label; color: tempColor; align: center; maxLines: 1 }
+            }
+          }
+          Text { text: "TEMP"; style: label; color: muted; align: center; maxLines: 1 }
+        }
+
+        Column {
+          weight: 1
+          align: center
+          justify: center
+          gap: 3
+          Box {
+            width: 42
+            height: 42
+            Ring { value: shownGauges[1] ?? 0; max: 100; size: 42; thickness: 4; color: memColor; track: alpha(ice, 0.1); animate color: tween(240ms, "ease") }
+            Column {
+              fill: true
+              align: center
+              justify: center
+              Text { text: memPct == null ? "—" : "${round(shownGauges[1])}%"; style: label; color: memColor; align: center; maxLines: 1 }
+            }
+          }
+          Text { text: "RAM"; style: label; color: muted; align: center; maxLines: 1 }
+        }
+
+        Column {
+          weight: 1
+          align: center
+          justify: center
+          gap: 3
+          Box {
+            width: 42
+            height: 42
+            Ring { value: shownGauges[2] ?? 0; max: 100; size: 42; thickness: 4; color: dskColor; track: alpha(ice, 0.1); animate color: tween(240ms, "ease") }
+            Column {
+              fill: true
+              align: center
+              justify: center
+              Text { text: dskPct == null ? "—" : "${round(shownGauges[2])}%"; style: label; color: dskColor; align: center; maxLines: 1 }
+            }
+          }
+          Text { text: "DISQUE"; style: label; color: muted; align: center; maxLines: 1 }
+        }
+      }
+
+      Spacer { height: 4 }
+
+      Canvas {
+        height: 32
+        fill: width
+        let pad = 4
+        let w = width
+        let h = height
+        let n = max(len(downHist), len(upHist))
+        if n > 1 {
+          let step = (w - pad * 2) / max(n - 1, 1)
+          let scale = (h - pad * 2) / netMax
+          for series in [{samples: downHist, color: alpha(teal, 0.9)}, {samples: upHist, color: alpha(mint, 0.8)}] {
+            let samples = series.samples
+            let start = w - pad - (len(samples) - 1) * step
+            for i in range(1, len(samples)) {
+              if samples[i - 1] != null && samples[i] != null {
+                line(start + (i - 1) * step, h - pad - samples[i - 1] * scale, start + i * step, h - pad - samples[i] * scale, stroke: series.color, width: 1.5, cap: round)
+              }
+            }
+          }
+        } else {
+          line(pad, h - pad, w - pad, h - pad, stroke: alpha(ice, 0.12), width: 1)
+        }
+      }
+
+      Spacer { height: 4 }
+
+      Row {
+        fill: width
+        align: center
+        justify: center
+        Text { text: down == null ? "RX —" : "RX ${fmtBytes(down)}/s"; style: label; color: teal; align: center; maxLines: 1; weight: 1 }
+        Text { text: up == null ? "TX —" : "TX ${fmtBytes(up)}/s"; style: label; color: mint; align: center; maxLines: 1; weight: 1 }
+      }
+    }
+  }
+}

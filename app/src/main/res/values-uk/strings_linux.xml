@@ -185,6 +185,7 @@
     <string name="licenses_use_kotlin">середовище виконання мови</string>
     <string name="licenses_use_commons_compress">розпаковує завантаження</string>
     <string name="licenses_use_androidsvg">малює значки SVG</string>
+    <string name="licenses_use_debian_logo">логотип дистрибутива у віджеті Fetch</string>
     <string name="licenses_use_zxing">малює QR-коди, якими діляться віджетами</string>
     <string name="licenses_use_json">читає й записує JSON</string>
     <string name="licenses_use_ghostty">рушій omaterminal</string>

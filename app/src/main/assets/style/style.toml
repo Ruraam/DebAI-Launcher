@@ -1,0 +1,43 @@
+# The launcher's style. The Style menu writes it too; settings left out have
+# their default, and defaults.toml next to this file lists them all.
+# Changes show on the phone within a second; errors.txt says what was ignored.
+
+version = 1
+theme = "android-time"
+
+[home]
+app-animation = true
+empty-page-left = false
+empty-page-right = false
+parallax = false
+columns = 5
+
+[widgets]
+gaps-in = 3
+gaps-out = 8
+opacity = 0.35
+frost = true
+border-width = 0
+
+[screens]
+border-width = 0
+
+[icons]
+monochrome = true
+pack = "com.italiano.simplyadaptive"
+
+[corners]
+scale = 1
+
+[status-bar]
+opacity = 0.68
+border-width = 0
+
+[navigation-bar]
+framed = true
+opacity = 0.68
+border-width = 0
+
+[gestures]
+swipe-down = "controls.owl"
+double-tap = "lock"

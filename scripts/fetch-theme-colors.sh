@@ -14,7 +14,10 @@ bgref=$(sed -n 's/.*const val BACKGROUNDS_REF = "\([0-9a-f]*\)".*/\1/p' "$store"
 out=app/src/main/assets/themes
 backgrounds=app/src/main/assets/theme-backgrounds.txt
 files=app/src/main/assets/omarchy-files.txt
+saved=$(mktemp)
+[ -f "$out/android-time.toml" ] && cp "$out/android-time.toml" "$saved" || : > "$saved"
 rm -rf "$out" && mkdir -p "$out"
+[ -s "$saved" ] && cp "$saved" "$out/android-time.toml" || true
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/omarchy" "$tmp/backgrounds"

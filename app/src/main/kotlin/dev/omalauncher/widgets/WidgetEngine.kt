@@ -1071,7 +1071,22 @@ class WidgetEngine(
             AGENT_GLOBAL_FILES.map { Managed.text(File(proot.home, it), Policy.Seeded) { AGENT_GLOBAL_POINTER } } +
             listOf("owl-check", "owl-send").map { bin ->
                 Managed.asset(context, "$bin.sh", File(proot.rootfs, "usr/local/bin/$bin"), Policy.Owned, executable = true)
-            }
+            } +
+            listOf(
+                Managed.asset(
+                    context,
+                    "debian-swirl.svg",
+                    File(proot.home, ".local/share/omalauncher/debian-swirl.svg"),
+                    Policy.Owned,
+                ),
+                Managed.asset(
+                    context,
+                    "timemachine",
+                    File(proot.home, ".local/share/omalauncher-timemachine/tm"),
+                    Policy.Seeded,
+                    executable = true,
+                ),
+            )
 
     companion object {
         private val SCREEN_STATE = Regex("""(\w+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]+)""")

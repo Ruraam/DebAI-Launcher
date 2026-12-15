@@ -230,4 +230,15 @@ class StyleTest {
     @Test fun aMigrationPerVersion() {
         assertEquals(StyleFile.VERSION - 1, StyleFile.MIGRATIONS.size)
     }
+
+    @Test fun seededStyleAppliesOnlyToAFreshInstall() {
+        val seeded = "version = 1\ntheme = \"android-time\"\n[home]\ncolumns = 5\n"
+        val fresh = StyleStore.initialStyle(Style(), seeded)
+        assertEquals("android-time", fresh[Style.THEME])
+        assertEquals(5, fresh[Style.COLUMNS])
+        val custom = Style().with(Style.THEME, "nord")
+        assertEquals(custom, StyleStore.initialStyle(custom, seeded))
+        assertEquals(Style(), StyleStore.initialStyle(Style(), null))
+        assertEquals(Style(), StyleStore.initialStyle(Style(), "theme = ["))
+    }
 }

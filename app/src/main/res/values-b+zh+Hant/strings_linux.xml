@@ -181,6 +181,7 @@
     <string name="licenses_use_kotlin">語言執行階段</string>
     <string name="licenses_use_commons_compress">解壓縮下載內容</string>
     <string name="licenses_use_androidsvg">繪製 SVG 圖示</string>
+    <string name="licenses_use_debian_logo">Fetch 小部件中显示的发行版标志</string>
     <string name="licenses_use_zxing">繪製分享小工具用的 QR 碼</string>
     <string name="licenses_use_json">讀寫 JSON</string>
     <string name="licenses_use_ghostty">omaterminal 的引擎</string>

@@ -1,0 +1,914 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DATA_DIR="${TM_DATA_DIR:-$HOME/.local/share/omalauncher-timemachine}"
+REPO="$DATA_DIR/repo"
+WORK="$REPO/config"
+CFG="$HOME/.config/omalauncher"
+PROFILES="$DATA_DIR/profiles"
+EXPORTS="$DATA_DIR/exports"
+mkdir -p "$DATA_DIR" "$PROFILES" "$EXPORTS"
+
+# How many automatic snapshots to keep (manual ones are never pruned).
+TM_KEEP_AUTO="${TM_KEEP_AUTO:-10}"
+TM_WIDGET_FILE="${TM_WIDGET_FILE:-98-timemachine.owl}"
+
+die(){ echo "error: $*" >&2; exit 1; }
+ts(){ date '+%Y-%m-%d %H:%M:%S'; }
+
+ensure_repo() {
+  if [ ! -d "$REPO/.git" ]; then
+    mkdir -p "$WORK"
+    git -C "$REPO" init -q
+    git -C "$REPO" config user.email "timemachine@omalauncher.local"
+    git -C "$REPO" config user.name "TimeMachine"
+    cat > "$REPO/.gitignore" << 'GI'
+# secrets / credentials (never version)
+*.pem
+*.key
+*.p12
+*.pfx
+*.env
+.env
+.env.*
+*secret*
+*secrets*
+*token*
+*tokens*
+*credential*
+*credentials*
+*password*
+*passwords*
+*auth*.json
+id_rsa*
+id_ed25519*
+id_dsa*
+*.sqlite
+*.db
+# generated / caches
+**/.check/
+**/.preview/
+**/.errors/
+**/.removed/
+**/__pycache__/
+**/.DS_Store
+# timemachine itself
+**/timemachine/
+GI
+    git -C "$REPO" add .gitignore
+    git -C "$REPO" commit -q -m "init timemachine" --allow-empty
+  fi
+}
+
+# Sync selected launcher config into repo work tree.
+sync_config() {
+  ensure_repo
+  mkdir -p "$WORK/style" "$WORK/home" "$WORK/widgets"
+  # clean managed mirror (only managed paths)
+  find "$WORK/style" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+  find "$WORK/home" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+  find "$WORK/widgets" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+
+  # style (config, not errors)
+  if [ -d "$CFG/style" ]; then
+    for f in "$CFG"/style/*; do
+      [ -e "$f" ] || continue
+      base=$(basename "$f")
+      case "$base" in
+        errors.txt|*.log) continue ;;
+      esac
+      cp -a "$f" "$WORK/style/"
+    done
+  fi
+
+  # home layout
+  if [ -f "$CFG/home/layout.toml" ]; then
+    cp -a "$CFG/home/layout.toml" "$WORK/home/layout.toml"
+  fi
+  # keep home errors out
+
+  # agent name (not a secret, but small) - only if it's a plain name file
+  if [ -f "$CFG/agent" ]; then
+    cp -a "$CFG/agent" "$WORK/agent"
+  fi
+
+  # widgets: top-level .owl files only, skip dotfiles, skip generated dirs
+  if [ -d "$CFG/widgets" ]; then
+    for f in "$CFG"/widgets/*.owl; do
+      [ -e "$f" ] || continue
+      base=$(basename "$f")
+      # skip secret-looking names
+      lbase=$(echo "$base" | tr '[:upper:]' '[:lower:]')
+      case "$lbase" in
+        *secret*|*token*|*credential*|*password*) continue ;;
+      esac
+      cp -a "$f" "$WORK/widgets/"
+    done
+  fi
+
+  # Remove any secret-looking files that might have slipped in
+  find "$WORK" -type f \( -iname '*secret*' -o -iname '*token*' -o -iname '*credential*' -o -iname '*password*' -o -name '*.pem' -o -name '*.key' -o -name '.env' -o -name '.env.*' -o -name 'id_rsa*' -o -name 'id_ed25519*' \) -delete 2>/dev/null || true
+}
+
+# ── History helpers ────────────────────────────────────────────────────────
+
+# Rebuild the linear history without the commits in TM_DROP. Keeps trees,
+# messages and author/committer dates of every remaining commit. Refuses to
+# leave a history without any configuration snapshot.
+rebuild_history() {
+  local drop="$1"
+  # Debian adaptation: no python3 in the DebAI rootfs, so this is bash/git
+  # with the same semantics (and refusals) as the original python version.
+  local -a drop_list=()
+  read -ra drop_list <<< "$drop"
+  [ "${#drop_list[@]}" -gt 0 ] || return 0
+  local -a commits=()
+  mapfile -t commits < <(git -C "$REPO" rev-list --reverse HEAD) || return 1
+  local c d found skip tree an ae ad cn ce cd msg
+  for d in "${drop_list[@]}"; do
+    found=0
+    for c in "${commits[@]}"; do [ "$c" = "$d" ] && found=1; done
+    [ "$found" = 1 ] || { echo "snapshot not found in history" >&2; return 1; }
+  done
+  [ "${#drop_list[@]}" -lt "${#commits[@]}" ] || { echo "refusing to remove every commit" >&2; return 1; }
+  local kept_has_config=0
+  for c in "${commits[@]}"; do
+    skip=0
+    for d in "${drop_list[@]}"; do [ "$c" = "$d" ] && skip=1; done
+    [ "$skip" = 1 ] && continue
+    tree=$(git -C "$REPO" rev-parse "${c}^{tree}") || return 1
+    [ -n "$(git -C "$REPO" ls-tree -r --name-only "$tree" -- config)" ] && kept_has_config=1
+  done
+  [ "$kept_has_config" = 1 ] || { echo "refusing to delete the last configuration snapshot" >&2; return 1; }
+  local new_parent=""
+  for c in "${commits[@]}"; do
+    skip=0
+    for d in "${drop_list[@]}"; do [ "$c" = "$d" ] && skip=1; done
+    [ "$skip" = 1 ] && continue
+    tree=$(git -C "$REPO" rev-parse "${c}^{tree}") || return 1
+    msg=$(git -C "$REPO" log -1 --format=%B "$c") || return 1
+    IFS=$'\n' read -r an ae ad cn ce cd < <(git -C "$REPO" log -1 --format='%an%n%ae%n%aI%n%cn%n%ce%n%cI' "$c")
+    local -a ct_args=(commit-tree "$tree")
+    [ -n "$new_parent" ] && ct_args+=(-p "$new_parent")
+    new_parent=$(printf '%s' "$msg" | GIT_AUTHOR_NAME="$an" GIT_AUTHOR_EMAIL="$ae" GIT_AUTHOR_DATE="$ad" GIT_COMMITTER_NAME="$cn" GIT_COMMITTER_EMAIL="$ce" GIT_COMMITTER_DATE="$cd" git -C "$REPO" "${ct_args[@]}") || return 1
+  done
+  git -C "$REPO" reset --hard "$new_parent" >/dev/null || return 1
+  git -C "$REPO" reflog expire --expire=now --all || return 1
+  git -C "$REPO" gc --prune=now --quiet || return 1
+  echo "REBUILT ${new_parent:0:8}"
+}
+
+# Keep only the newest TM_KEEP_AUTO automatic snapshots. Manual and imported
+# snapshots are never dropped. Rewrites history only when the cap is exceeded.
+prune_auto_snapshots() {
+  local keep="$TM_KEEP_AUTO"
+  [[ "$keep" =~ ^[0-9]+$ ]] || keep=10
+  (( keep >= 1 )) || keep=1
+  ensure_repo
+  local -a autos=()
+  mapfile -t autos < <(git -C "$REPO" log --format='%H%x09%s' -- config 2>/dev/null \
+    | awk -F '\t' '$2 ~ /^snapshot: auto-before-/ {print $1}')
+  (( ${#autos[@]} > keep )) || return 0
+  local drop="${autos[*]:$keep}"
+  rebuild_history "$drop" >/dev/null
+}
+
+# ── JSON / status ──────────────────────────────────────────────────────────
+
+json_escape() {
+  jq -Rs .
+}
+
+# 1 when the live managed config differs from the mirrored one. Reads only,
+# so polling status never writes to the repository.
+tm_collect_hashes() {
+  local root="$1" f base low
+  if [ -d "$root/style" ]; then
+    for f in "$root"/style/*; do
+      [ -f "$f" ] || continue
+      base=$(basename "$f"); low=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+      case "$low" in errors.txt|*.log) continue ;; esac
+      printf 'style/%s ' "$base"; sha256sum "$f" | awk '{print $1}'
+    done
+  fi
+  if [ -f "$root/home/layout.toml" ]; then
+    printf 'home/layout.toml '; sha256sum "$root/home/layout.toml" | awk '{print $1}'
+  fi
+  if [ -f "$root/agent" ]; then
+    printf 'agent '; sha256sum "$root/agent" | awk '{print $1}'
+  fi
+  if [ -d "$root/widgets" ]; then
+    for f in "$root"/widgets/*.owl; do
+      [ -f "$f" ] || continue
+      base=$(basename "$f")
+      case "$base" in .*) continue ;; esac
+      low=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+      case "$low" in *secret*|*token*|*credential*|*password*) continue ;; esac
+      printf 'widgets/%s ' "$base"; sha256sum "$f" | awk '{print $1}'
+    done
+  fi
+}
+
+config_changed() {
+  local live mirror=""
+  live=$(tm_collect_hashes "$CFG" | sort)
+  if [ -d "$WORK" ]; then mirror=$(tm_collect_hashes "$WORK" | sort); fi
+  if [ "$live" = "$mirror" ]; then echo 0; else echo 1; fi
+}
+
+cmd_status() {
+  ensure_repo
+  local changed=0 last="" last_date="" count=0
+  changed=$(config_changed || echo 1)
+  if git -C "$REPO" rev-parse HEAD >/dev/null 2>&1; then
+    count=$(git -C "$REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+    last=$(git -C "$REPO" log -1 --format=%s 2>/dev/null || echo "")
+    last_date=$(git -C "$REPO" log -1 --format=%cI 2>/dev/null || echo "")
+  fi
+  local changed_json=false
+  [ "$changed" = 1 ] && changed_json=true
+  jq -cn --argjson changed "$changed_json" --argjson snapshots "${count:-0}" \
+    --arg last "$last" --arg last_date "$last_date" --arg repo "$REPO" \
+    '{changed: $changed, snapshots: $snapshots, last: $last, last_date: $last_date, repo: $repo}'
+}
+
+# ── Snapshots ──────────────────────────────────────────────────────────────
+
+cmd_snapshot() {
+  local name="${1:-}"
+  ensure_repo
+  [ -n "$name" ] || name="$(ts)"
+  prune_auto_snapshots >/dev/null || die "could not prune automatic snapshots"
+  sync_config
+  git -C "$REPO" add -A -- config .gitignore
+  if git -C "$REPO" diff --cached --quiet; then
+    echo "NO_CHANGES"
+    return 0
+  fi
+  git -C "$REPO" commit -q -m "snapshot: $name"
+  git -C "$REPO" log -1 --format='%H%n%s%n%cI'
+}
+
+# Snapshot the current config and return the commit to roll back to, even
+# when nothing changed (HEAD then already holds that exact configuration).
+create_restore_point() {
+  local label="$1"
+  ensure_repo
+  sync_config
+  git -C "$REPO" add -A -- config .gitignore
+  if ! git -C "$REPO" diff --cached --quiet; then
+    git -C "$REPO" commit -q -m "snapshot: $label"
+  fi
+  git -C "$REPO" rev-parse HEAD
+}
+
+cmd_list() {
+  ensure_repo
+  local limit="${1:-30}"
+  git -C "$REPO" log --format='%H%x09%cI%x09%s' -n "$limit" -- config 2>/dev/null | jq -Rn '[inputs | select(length > 0) | split("\t") | select(length >= 3) | {id: .[0][0:8], full: .[0], date: .[1], msg: .[2], name: (if .[2] | startswith("snapshot: ") then .[2][10:] else .[2] end), kind: (if .[2] | contains("auto-before-") then "auto" elif .[2] | startswith("snapshot:") then "manual" else "other" end)}]'
+}
+
+cmd_changed() {
+  ensure_repo
+  local id="${1:-HEAD}"
+  git -C "$REPO" show --name-only --format= "$id" -- config 2>/dev/null | sed 's#^config/##' | awk 'NF'
+}
+
+cmd_diff() {
+  ensure_repo
+  local id="${1:-HEAD}"
+  git -C "$REPO" show --unified=3 --format= "$id" -- config 2>/dev/null | sed 's#^a/config/#a/#; s#^b/config/#b/#' | head -400
+}
+
+cmd_show() {
+  ensure_repo
+  local id="${1:?id required}"
+  local file="${2:?file required}"
+  [ -n "$file" ] || die "invalid file path"
+  case "$file" in *..*|/*|*:*) die "invalid file path" ;; esac
+  git -C "$REPO" show "$id:config/$file" 2>/dev/null || die "file not found in snapshot"
+}
+
+# ── Restore machinery ──────────────────────────────────────────────────────
+
+apply_snapshot() {
+  local full="$1"
+  (
+    set -e
+    rm -rf "$WORK"
+    mkdir -p "$REPO"
+    git -C "$REPO" archive "$full" -- config | tar -x -C "$REPO"
+    restore_copy_back
+  )
+}
+
+apply_work_tree() {
+  ( set -e; restore_copy_back )
+}
+
+restore_copy_back() {
+  # copy mirrored config back to real config (only managed paths)
+  mkdir -p "$CFG/style" "$CFG/home" "$CFG/widgets"
+  # style
+  if [ -d "$WORK/style" ]; then
+    for f in "$WORK"/style/*; do [ -e "$f" ] || continue; cp -a "$f" "$CFG/style/"; done
+  fi
+  # home
+  if [ -f "$WORK/home/layout.toml" ]; then
+    cp -a "$WORK/home/layout.toml" "$CFG/home/layout.toml"
+  fi
+  # agent
+  if [ -f "$WORK/agent" ]; then
+    cp -a "$WORK/agent" "$CFG/agent"
+  fi
+  # widgets: remove top-level .owl files that no longer exist in snapshot, then copy
+  # but DO NOT delete files that were excluded as secrets; only manage normal .owl files
+  for f in "$CFG"/widgets/*.owl; do
+    [ -e "$f" ] || continue
+    base=$(basename "$f")
+    lbase=$(echo "$base" | tr '[:upper:]' '[:lower:]')
+    case "$lbase" in *secret*|*token*|*credential*|*password*) continue ;; esac
+    if [ ! -e "$WORK/widgets/$base" ]; then
+      rm -f "$CFG/widgets/$base"
+    fi
+  done
+  for f in "$WORK"/widgets/*.owl; do
+    [ -e "$f" ] || continue
+    cp -a "$f" "$CFG/widgets/"
+  done
+}
+
+verify_snapshot() {
+  local full="$1"
+  git -C "$REPO" cat-file -e "${full}^{commit}" 2>/dev/null || die "snapshot not found: $full"
+  [ "$(git -C "$REPO" cat-file -t "$full" 2>/dev/null)" = "commit" ] || die "not a commit: $full"
+  [ -n "$(git -C "$REPO" ls-tree -r --name-only "$full" -- config 2>/dev/null)" ] || die "snapshot has no configuration: $full"
+  git -C "$REPO" fsck --no-progress --connectivity-only "$full" >/dev/null 2>&1 || die "snapshot is damaged (missing objects): $full"
+  git -C "$REPO" archive --format=tar "$full" -- config >/dev/null 2>&1 || die "snapshot archive is unreadable: $full"
+}
+
+rollback_to() {
+  local full="$1"
+  echo "rollback: restoring configuration from ${full:0:8}" >&2
+  if ! apply_snapshot "$full"; then
+    echo "rollback failed: could not apply ${full:0:8}" >&2
+    return 1
+  fi
+  sync_config || return 1
+  if [ ! -f "$CFG/widgets/$TM_WIDGET_FILE" ]; then
+    echo "rollback failed: TimeMachine widget is missing" >&2
+    return 1
+  fi
+  return 0
+}
+
+# Roll back if the launcher's run() stops us (owl-check can take a while).
+ROLLBACK_COMMIT=""
+ROLLBACK_ACTIVE=0
+rollback_guard_start() { ROLLBACK_COMMIT="$1"; ROLLBACK_ACTIVE=1; trap 'on_rollback_signal' TERM INT HUP; }
+rollback_guard_stop() { ROLLBACK_ACTIVE=0; ROLLBACK_COMMIT=""; trap - TERM INT HUP; }
+on_rollback_signal() {
+  trap - TERM INT HUP
+  echo "interrupted: rolling back the configuration" >&2
+  if [ "$ROLLBACK_ACTIVE" = 1 ] && [ -n "$ROLLBACK_COMMIT" ]; then
+    rollback_to "$ROLLBACK_COMMIT" || true
+  fi
+  exit 143
+}
+
+is_widget_file() {
+  grep -qE '^[[:space:]]*widget[[:space:]]+"' "$1" 2>/dev/null
+}
+
+owl_check_files() {
+  local log rc=1
+  [ $# -gt 0 ] || return 1
+  log=$(mktemp)
+  if owl-check "$@" >"$log" 2>&1; then
+    rm -f "$log"
+    return 0
+  fi
+  if grep -q "hasn't loaded this version yet" "$log"; then
+    sleep 1
+    if owl-check "$@" >"$log" 2>&1; then
+      rm -f "$log"
+      return 0
+    fi
+  fi
+  sed 's/^/  /' "$log" >&2
+  rm -f "$log"
+  return 1
+}
+
+# Names of widgets in the working tree that are new or changed vs a commit.
+tm_changed_widget_names() {
+  local base="$1" rel name work_file bh wh c found
+  local -a base_files=() changed=()
+  if git -C "$REPO" ls-tree -r --name-only "$base" -- config/widgets >/dev/null 2>&1; then
+    mapfile -t base_files < <(git -C "$REPO" ls-tree -r --name-only "$base" -- config/widgets 2>/dev/null)
+  fi
+  if [ -d "$REPO/config/widgets" ]; then
+    for work_file in "$REPO"/config/widgets/*.owl; do
+      [ -e "$work_file" ] || continue
+      name=$(basename "$work_file")
+      case "$name" in .*) continue ;; esac
+      rel="config/widgets/$name"
+      found=0
+      for c in "${base_files[@]}"; do [ "$c" = "$rel" ] && found=1; done
+      if [ "$found" != 1 ]; then changed+=("$name"); continue; fi
+      bh=$(git -C "$REPO" show "$base:$rel" 2>/dev/null | sha256sum | awk '{print $1}' || true)
+      wh=$(sha256sum "$work_file" | awk '{print $1}')
+      [ "$bh" != "$wh" ] && changed+=("$name")
+    done
+  fi
+  if [ "${#changed[@]}" -gt 0 ]; then printf '%s\n' "${changed[@]}" | sort -u; fi
+  return 0
+}
+
+# Validate the TimeMachine widget plus the widget files changed since the
+# restore point. Compares the working tree to the backup commit (not the git
+# index) so newly added files are caught too. Apps, panels and bars are not
+# previewed by owl-check here.
+validate_changed_widgets() {
+  local base="$1" name f tmfile
+  local -a files=()
+  tmfile="$CFG/widgets/$TM_WIDGET_FILE"
+  if [ ! -f "$tmfile" ]; then
+    echo "validation: TimeMachine widget is missing ($TM_WIDGET_FILE)" >&2
+    return 1
+  fi
+  files+=("$tmfile")
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    case "$name" in */*|.*) continue ;; esac
+    f="$CFG/widgets/$name"
+    [ -f "$f" ] || continue
+    is_widget_file "$f" || continue
+    [ "$f" = "$tmfile" ] && continue
+    files+=("$f")
+  done < <(tm_changed_widget_names "$base")
+  owl_check_files "${files[@]}"
+}
+
+restore_file_from_commit() {
+  local full="$1" file="$2" dest="$3" dir tmp
+  dir=$(dirname "$dest")
+  mkdir -p "$dir"
+  tmp=$(mktemp "$dir/.tm-restore.XXXXXX")
+  if git -C "$REPO" cat-file -e "${full}:config/${file}" 2>/dev/null; then
+    if ! git -C "$REPO" show "${full}:config/${file}" > "$tmp"; then
+      rm -f "$tmp"
+      return 1
+    fi
+    mv -f "$tmp" "$dest"
+  else
+    rm -f "$tmp" "$dest"
+  fi
+  return 0
+}
+
+cmd_restore_file() {
+  local full="$1" file="$2" backup dest tmpdir
+  [ -n "$file" ] || die "file required"
+  case "$file" in *..*|/*|*:*) die "invalid file path" ;; esac
+  git -C "$REPO" cat-file -e "${full}:config/${file}" 2>/dev/null || die "file not found in snapshot"
+  backup=$(create_restore_point "auto-before-restore $(ts)") || die "could not create a restore point"
+  rollback_guard_start "$backup"
+  dest="$CFG/$file"
+  tmpdir=$(dirname "$dest")
+  mkdir -p "$tmpdir"
+  local tmp
+  tmp=$(mktemp "$tmpdir/.tm-restore.XXXXXX")
+  if ! git -C "$REPO" show "${full}:config/${file}" > "$tmp"; then
+    rm -f "$tmp"
+    rollback_guard_stop
+    die "could not read file from snapshot"
+  fi
+  mv -f "$tmp" "$dest"
+  case "$file" in
+    *.owl)
+      if ! owl_check_files "$dest"; then
+        rollback_guard_stop
+        if ! restore_file_from_commit "$backup" "$file" "$dest"; then
+          die "restored file failed owl-check and rollback failed"
+        fi
+        die "restored file failed owl-check; file rolled back"
+      fi
+      ;;
+  esac
+  rollback_guard_stop
+  if ! commit_if_changed "snapshot: restored file $file from $full $(ts)"; then
+    echo "warning: restored file could not be recorded in history" >&2
+  fi
+  echo "RESTORED_FILE $file"
+}
+
+commit_if_changed() {
+  local msg="$1"
+  sync_config
+  git -C "$REPO" add -A -- config .gitignore
+  if git -C "$REPO" diff --cached --quiet; then
+    return 0
+  fi
+  git -C "$REPO" commit -q -m "$msg"
+}
+
+cmd_restore() {
+  ensure_repo
+  local id="${1:?snapshot id required}"
+  local mode="${2:-all}"
+  local file="${3:-}" full backup
+  full=$(git -C "$REPO" rev-parse --verify "${id}^{commit}" 2>/dev/null) || die "snapshot not found: $id"
+  verify_snapshot "$full"
+  if [ "$mode" = "file" ]; then
+    cmd_restore_file "$full" "$file"
+    return 0
+  fi
+  [ "$mode" = "all" ] || die "invalid restore mode: $mode"
+  backup=$(create_restore_point "auto-before-restore $(ts)") || die "could not create a restore point"
+  rollback_guard_start "$backup"
+  if ! apply_snapshot "$full"; then
+    rollback_guard_stop
+    rollback_to "$backup" || die "restore failed and rollback failed"
+    die "restore failed; configuration rolled back"
+  fi
+  if ! validate_changed_widgets "$backup"; then
+    rollback_guard_stop
+    rollback_to "$backup" || die "restore validation failed and rollback failed"
+    die "restore validation failed; configuration rolled back"
+  fi
+  rollback_guard_stop
+  if ! commit_if_changed "snapshot: restored $id $(ts)"; then
+    echo "warning: restored configuration could not be recorded in history" >&2
+  fi
+  prune_auto_snapshots >/dev/null 2>&1 || true
+  echo "RESTORED $id"
+}
+
+# ── Delete ─────────────────────────────────────────────────────────────────
+
+cmd_delete() {
+  ensure_repo
+  local assume_yes=0 id=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -y|--yes) assume_yes=1 ;;
+      -h|--help) echo "usage: tm delete [--yes] <snapshot id>"; return 0 ;;
+      *) id="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$id" ] || die "snapshot id required"
+  local full
+  full=$(git -C "$REPO" rev-parse --verify "${id}^{commit}" 2>/dev/null) || die "snapshot not found: $id"
+  [ -n "$(git -C "$REPO" ls-tree -r --name-only "$full" -- config 2>/dev/null)" ] || die "not a configuration snapshot: $id"
+  if [ "$assume_yes" != 1 ]; then
+    if [ -t 0 ]; then
+      local subject answer
+      subject=$(git -C "$REPO" log -1 --format=%s "$full")
+      printf 'Delete snapshot %s (%s)? [y/N] ' "${full:0:8}" "$subject" >&2
+      read -r answer
+      case "$answer" in
+        y|Y|yes|YES|o|O|oui|OUI) ;;
+        *) echo "cancelled" >&2; return 1 ;;
+      esac
+    else
+      die "refusing to delete without --yes (run: tm delete --yes <id>)"
+    fi
+  fi
+  if ! rebuild_history "$full" >/dev/null; then
+    die "snapshot was not deleted"
+  fi
+  echo "DELETED ${full:0:8}"
+}
+
+# ── Profiles ───────────────────────────────────────────────────────────────
+
+cmd_profiles() {
+  ensure_repo
+  local -a names=() mods=()
+  if [ -d "$PROFILES" ]; then
+    local d mt
+    while IFS= read -r d; do
+      [ -d "$d" ] || continue
+      names+=("$(basename "$d")")
+      mt=$(stat -c %Y "$d" 2>/dev/null || echo 0)
+      mods+=("$(date -d "@$mt" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "")")
+    done < <(find "$PROFILES" -mindepth 1 -maxdepth 1 -type d | sort)
+  fi
+  if [ "${#names[@]}" -gt 0 ]; then
+    local json="[]" i
+    for i in "${!names[@]}"; do
+      json=$(printf '%s' "$json" | jq -c --arg name "${names[$i]}" --arg modified "${mods[$i]}" '. + [{name: $name, modified: $modified}]')
+    done
+    printf '%s\n' "$json"
+  else
+    echo "[]"
+  fi
+}
+
+# Check a directory that should hold the managed configuration only:
+# style/*, home/layout.toml, widgets/*.owl, agent. No links or odd files.
+validate_managed_tree() {
+  local root="$1"
+  local -a tm_files=()
+  tm_walk() {
+    local rel="$1" path="$2" base low badbase entry erel
+    if [ -L "$path" ]; then echo "invalid profile: symbolic link $rel" >&2; return 1; fi
+    if [ -d "$path" ]; then
+      case "$rel" in ""|style|home|widgets) ;; *) echo "invalid profile: unexpected directory $rel" >&2; return 1 ;; esac
+      while IFS= read -r entry; do
+        base=$(basename "$entry")
+        if [ -n "$rel" ]; then erel="$rel/$base"; else erel="$base"; fi
+        tm_walk "$erel" "$entry" || return 1
+      done < <(find "$path" -mindepth 1 -maxdepth 1 | sort)
+      return 0
+    fi
+    if [ -f "$path" ]; then
+      base=$(basename "$rel"); low=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+      if [ "$rel" = "home/layout.toml" ] || [ "$rel" = "agent" ] || [[ "$rel" =~ ^style/[^/]+$ ]] || [[ "$rel" =~ ^widgets/[^/]+\.owl$ ]]; then
+        case "$low" in errors.txt|*.log) echo "invalid profile: generated file $rel" >&2; return 1 ;; esac
+        case "$base" in .*) echo "invalid profile: hidden file $rel" >&2; return 1 ;; esac
+        badbase=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+        case "$badbase" in *secret*|*token*|*credential*|*password*|*passwd*|*.pem|*.key|*.p12|*.pfx|*.env|*id_rsa*|*id_ed25519*|.env.*) echo "invalid profile: secret-looking file $rel" >&2; return 1 ;; esac
+        tm_files+=("$rel")
+        return 0
+      fi
+      echo "invalid profile: file outside the managed configuration: $rel" >&2; return 1
+    fi
+    echo "invalid profile: special file $rel" >&2; return 1
+  }
+  tm_walk "" "$root" || return 1
+  local f has_layout=0 has_widget=0
+  for f in "${tm_files[@]}"; do
+    [ "$f" = "home/layout.toml" ] && has_layout=1
+    case "$f" in widgets/*) has_widget=1 ;; esac
+  done
+  [ "$has_layout" = 1 ] || { echo "invalid profile: missing home/layout.toml" >&2; return 1; }
+  [ "$has_widget" = 1 ] || { echo "invalid profile: no widgets" >&2; return 1; }
+  return 0
+}
+
+cmd_profile_save() {
+  ensure_repo
+  local name="${1:?profile name required}"
+  [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || die "invalid profile name (use letters, numbers, . _ -)"
+  sync_config
+  local dest="$PROFILES/$name"
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  cp -a "$WORK/." "$dest/"
+  echo "PROFILE_SAVED $name"
+}
+
+apply_profile_dir() {
+  local src="$1"
+  (
+    set -e
+    rm -rf "$WORK"
+    mkdir -p "$WORK/style" "$WORK/home" "$WORK/widgets"
+    if [ -d "$src/style" ]; then cp -a "$src/style/." "$WORK/style/"; fi
+    if [ -f "$src/home/layout.toml" ]; then cp -a "$src/home/layout.toml" "$WORK/home/layout.toml"; fi
+    if [ -f "$src/agent" ]; then cp -a "$src/agent" "$WORK/agent"; fi
+    if [ -d "$src/widgets" ]; then
+      for f in "$src"/widgets/*.owl; do
+        [ -e "$f" ] || continue
+        cp -a "$f" "$WORK/widgets/"
+      done
+    fi
+    restore_copy_back
+  )
+}
+
+cmd_profile_apply() {
+  ensure_repo
+  local name="${1:?profile name required}"
+  [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || die "invalid profile name"
+  local src="$PROFILES/$name"
+  [ -d "$src" ] || die "profile not found"
+  validate_managed_tree "$src" || die "profile is invalid"
+  local backup
+  backup=$(create_restore_point "auto-before-profile-$name") || die "could not create a restore point"
+  rollback_guard_start "$backup"
+  if ! apply_profile_dir "$src"; then
+    rollback_guard_stop
+    rollback_to "$backup" || die "profile apply failed and rollback failed"
+    die "profile apply failed; configuration rolled back"
+  fi
+  if ! validate_changed_widgets "$backup"; then
+    rollback_guard_stop
+    rollback_to "$backup" || die "profile validation failed and rollback failed"
+    die "profile validation failed; configuration rolled back"
+  fi
+  rollback_guard_stop
+  if ! commit_if_changed "snapshot: applied profile $name $(ts)"; then
+    echo "warning: applied profile could not be recorded in history" >&2
+  fi
+  prune_auto_snapshots >/dev/null 2>&1 || true
+  echo "PROFILE_APPLIED $name"
+}
+
+cmd_profile_delete() {
+  local name="${1:?profile name required}"
+  [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || die "invalid profile name"
+  rm -rf "$PROFILES/$name"
+  echo "PROFILE_DELETED $name"
+}
+
+# ── Secrets ────────────────────────────────────────────────────────────────
+
+# Refuse to handle a tree that contains secret material in a managed file,
+# including a token written inside an otherwise allowed file.
+scan_secrets() {
+  local root="$1"
+  [ -d "$root" ] || return 0
+  local -a labels=(
+    "private key" "AWS access key" "GitHub token" "GitHub fine-grained token"
+    "Slack token" "OpenAI key" "Stripe key" "Google API key" "JWT"
+    "Bearer token" "assigned secret"
+  )
+  local -a patterns=(
+    '-----BEGIN ([A-Z0-9]+ )?PRIVATE KEY-----'
+    '\bAKIA[0-9A-Z]{16}\b'
+    '\bgh[pousr]_[A-Za-z0-9]{20,}\b'
+    '\bgithub_pat_[A-Za-z0-9_]{20,}\b'
+    '\bxox[baprs]-[A-Za-z0-9-]{10,}\b'
+    '\bsk-[A-Za-z0-9]{20,}\b'
+    '\bsk_live_[A-Za-z0-9]{20,}\b'
+    '\bAIza[0-9A-Za-z_-]{35}\b'
+    '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b'
+    '\bBearer[[:space:]]+[A-Za-z0-9._~+/=-]{20,}'
+    '\b(api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|token|password|passwd|pwd)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9_./+-]{12,}'
+  )
+  local -a iflags=("" "" "" "" "" "" "" "" "" "-i" "-i")
+  local hits=0 f rel i label_found
+  while IFS= read -r f; do
+    rel="${f#$root/}"
+    label_found=""
+    for i in "${!patterns[@]}"; do
+      if grep -a -q -E ${iflags[$i]} -- "${patterns[$i]}" "$f" 2>/dev/null; then label_found="${labels[$i]}"; break; fi
+    done
+    if [ -n "$label_found" ]; then
+      echo "secret: $rel ($label_found)" >&2
+      hits=1
+    fi
+  done < <(find "$root" -type f | sort)
+  [ "$hits" = 0 ] || return 1
+  return 0
+}
+
+# ── Export / import ────────────────────────────────────────────────────────
+
+cmd_export() {
+  ensure_repo
+  local name="${1:-config-export-$(date '+%Y%m%d-%H%M%S')}"
+  [[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]] || die "invalid export name"
+  sync_config
+  if ! scan_secrets "$WORK"; then
+    die "export refused: secrets found in the configuration"
+  fi
+  local out="$EXPORTS/${name}.tar.gz"
+  local tmp="$out.part"
+  rm -f "$tmp"
+  if ! tar -czf "$tmp" -C "$REPO" config; then
+    rm -f "$tmp"
+    die "could not create the archive"
+  fi
+  mv -f "$tmp" "$out"
+  echo "$out"
+}
+
+# Validate every tar member before anything is written to the config.
+extract_import_archive() {
+  local archive="$1" dest="$2"
+  # Debian adaptation: validate with tar listings (same rules as the
+  # original python version), extract only after every member passed.
+  local listing perms owner size datef timef name norm base badbase type
+  local count=0 total=0 has_layout=0 has_widget=0
+  if ! listing=$(tar -tvzf "$archive" 2>/dev/null); then
+    echo "invalid archive: not a gzip tar archive" >&2; return 1
+  fi
+  while read -r perms owner size datef timef name; do
+    [ -n "$name" ] || continue
+    count=$((count + 1))
+    [ "$count" -le 2000 ] || { echo "invalid archive: too many entries" >&2; return 1; }
+    case "$name" in /*|*\\*) echo "invalid archive: unsafe path '$name'" >&2; return 1 ;; esac
+    case "$name" in *//*|./*|*/./*|*/.|..|../*|*/..|*/../*) echo "invalid archive: unsafe path '$name'" >&2; return 1 ;; esac
+    type="${perms:0:1}"
+    norm="${name%/}"
+    if [ "$type" = "l" ] || [ "$type" = "h" ]; then echo "invalid archive: link '$name' is not allowed" >&2; return 1; fi
+    if [ "$type" = "d" ]; then
+      case "$norm" in config|config/style|config/home|config/widgets) continue ;; *) echo "invalid archive: unexpected directory '$name'" >&2; return 1 ;; esac
+    fi
+    [ "$type" = "-" ] || { echo "invalid archive: special file '$name' is not allowed" >&2; return 1; }
+    [[ "$norm" =~ ^config/(style/[^/]+|home/layout\.toml|widgets/[^/]+\.owl|agent)$ ]] || { echo "invalid archive: file outside the managed configuration: '$name'" >&2; return 1; }
+    base=$(basename "$norm")
+    case "$base" in .*) echo "invalid archive: hidden file '$name' is not allowed" >&2; return 1 ;; esac
+    badbase=$(printf '%s' "$base" | tr '[:upper:]' '[:lower:]')
+    case "$badbase" in *secret*|*token*|*credential*|*password*|*passwd*|*.pem|*.key|*.p12|*.pfx|*.env|*id_rsa*|*id_ed25519*|.env.*) echo "invalid archive: secret-looking file '$name'" >&2; return 1 ;; esac
+    if [ "$norm" = "config/style/errors.txt" ]; then echo "invalid archive: generated file '$name' is not allowed" >&2; return 1; fi
+    case "$norm" in *.log) echo "invalid archive: generated file '$name' is not allowed" >&2; return 1 ;; esac
+    case "$size" in ''|*[!0-9]*) size=0 ;; esac
+    total=$((total + size))
+    [ "$total" -le 67108864 ] || { echo "invalid archive: archive is too large" >&2; return 1; }
+    [ "$norm" = "config/home/layout.toml" ] && has_layout=1
+    case "$norm" in config/widgets/*.owl) has_widget=1 ;; esac
+  done <<< "$listing"
+  [ "$has_layout" = 1 ] || { echo "invalid archive: missing config/home/layout.toml" >&2; return 1; }
+  [ "$has_widget" = 1 ] || { echo "invalid archive: no widgets in the archive" >&2; return 1; }
+  mkdir -p "$dest"
+  tar -xzf "$archive" -C "$dest" || { echo "invalid archive: extraction failed" >&2; return 1; }
+  echo "ARCHIVE_OK"
+}
+
+cmd_import() {
+  ensure_repo
+  local path="${1:?archive path required}"
+  [ -f "$path" ] || die "file not found: $path"
+  local tmp
+  tmp=$(mktemp -d)
+  trap 'rm -rf "${tmp:-}"' RETURN
+  extract_import_archive "$path" "$tmp" >/dev/null || die "invalid archive: nothing was applied"
+  [ -d "$tmp/config" ] || die "invalid archive: missing config/"
+  validate_managed_tree "$tmp/config" || die "invalid archive: nothing was applied"
+  if ! scan_secrets "$tmp/config"; then
+    die "import refused: secrets found in the archive"
+  fi
+  local backup
+  backup=$(create_restore_point "auto-before-import $(ts)") || die "could not create a restore point"
+  rollback_guard_start "$backup"
+  if ! apply_profile_dir "$tmp/config"; then
+    rollback_guard_stop
+    rollback_to "$backup" || die "import failed and rollback failed"
+    die "import failed; configuration rolled back"
+  fi
+  if ! validate_changed_widgets "$backup"; then
+    rollback_guard_stop
+    rollback_to "$backup" || die "import validation failed and rollback failed"
+    die "import validation failed; configuration rolled back"
+  fi
+  rollback_guard_stop
+  if ! commit_if_changed "snapshot: imported $(basename "$path") $(ts)"; then
+    echo "warning: imported configuration could not be recorded in history" >&2
+  fi
+  prune_auto_snapshots >/dev/null 2>&1 || true
+  echo "IMPORTED $path"
+}
+
+# ── Package history (Debian/dpkg) ──────────────────────────────────────────
+# The widget still calls the commands pacman / pacman-summary; under DebAI
+# they read /var/log/dpkg.log and emit the same JSON shape. dpkg and
+# dpkg-summary are aliases with honest names.
+
+tm_dpkg_history_tsv() {
+  local log="/var/log/dpkg.log"
+  [ -f "$log" ] || return 0
+  awk '
+    $3 == "install" || $3 == "upgrade" || $3 == "remove" || $3 == "purge" {
+      act = $3
+      if (act == "install") act = "installed"
+      else if (act == "upgrade") act = "upgraded"
+      else act = "removed"
+      pkg = $4; sub(/:.*/, "", pkg)
+      printf "%sT%s\t%s\t%s\t%s\n", $1, $2, act, pkg, $NF
+    }' "$log"
+}
+
+cmd_pacman() {
+  local limit="${1:-40}"
+  case "$limit" in ''|*[!0-9]*) limit=40 ;; esac
+  tm_dpkg_history_tsv | jq -R -s --argjson limit "$limit" 'split("\n") | map(select(length > 0) | split("\t") | select(length >= 4) | {date: .[0], action: .[1], pkg: .[2], ver: .[3]}) | .[-500:] | reverse | .[0:$limit]'
+}
+
+cmd_pacman_summary() {
+  tm_dpkg_history_tsv | awk -F '\t' '
+    { if ($2 == "installed") ins++; else if ($2 == "upgraded") upg++; else if ($2 == "removed") rem++; last = $1 }
+    END { printf "{\"total\":%d,\"installed\":%d,\"upgraded\":%d,\"removed\":%d,\"last\":\"%s\"}\n", ins + upg + rem, ins, upg, rem, last }'
+}
+
+case "${1:-}" in
+  init) ensure_repo; echo "OK" ;;
+  status) cmd_status ;;
+  sync) sync_config; echo "OK" ;;
+  snapshot) shift; cmd_snapshot "${1:-}" ;;
+  list) shift; cmd_list "${1:-30}" ;;
+  changed) shift; cmd_changed "${1:-HEAD}" ;;
+  diff) shift; cmd_diff "${1:-HEAD}" ;;
+  show) shift; cmd_show "${1:?}" "${2:?}" ;;
+  restore) shift; cmd_restore "${1:?}" "${2:-all}" "${3:-}" ;;
+  delete) shift; cmd_delete "$@" ;;
+  profiles) cmd_profiles ;;
+  profile-save) shift; cmd_profile_save "${1:?}" ;;
+  profile-apply) shift; cmd_profile_apply "${1:?}" ;;
+  profile-delete) shift; cmd_profile_delete "${1:?}" ;;
+  export) shift; cmd_export "${1:-}" ;;
+  import) shift; cmd_import "${1:?}" ;;
+  pacman) shift; cmd_pacman "${1:-40}" ;;
+  pacman-summary) cmd_pacman_summary ;;
+  dpkg) shift; cmd_pacman "${1:-40}" ;;
+  dpkg-summary) cmd_pacman_summary ;;
+  *)
+    echo "usage: tm {init|status|snapshot [name]|list [n]|changed <id>|diff <id>|show <id> <file>|restore <id> [file <path>]|delete [--yes] <id>|profiles|profile-save <name>|profile-apply <name>|profile-delete <name>|export [name]|import <path>|pacman [n]|pacman-summary|dpkg [n]|dpkg-summary}" >&2
+    exit 2
+    ;;
+esac

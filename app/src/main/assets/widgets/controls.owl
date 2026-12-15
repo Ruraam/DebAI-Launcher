@@ -1,55 +1,543 @@
 panel "controls" {
-  // A control center for swiping down on home: the phone's switches, the volume, what's playing, the next alarm and
-  // the notifications. Pick it in settings › gestures, or set gestures.swipe-down = "controls.owl" in style.toml.
-  // Like the drawer it's yours to change: ask your agent to edit it.
-  meta { description: "Swipe down for the phone's switches, volume, media, the next alarm and your notifications"; version: "1.2"; license: "MIT"; category: "system"; owl: 19 }
-  fps: m.saver ? 15 : 30
+  meta { description: "Centre de contrôle Android Time, ouvert en balayant vers le bas"; version: "3.1"; license: "MIT"; category: "system"; owl: 29 }
+  opacity: 0.93
+  fps: m.saver ? 24 : 45
   asset gear = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTkuMTQsMTIuOTRjMC4wNCwtMC4zIDAuMDYsLTAuNjEgMC4wNiwtMC45NGMwLC0wLjMyIC0wLjAyLC0wLjY0IC0wLjA3LC0wLjk0bDIuMDMsLTEuNThjMC4xOCwtMC4xNCAwLjIzLC0wLjQxIDAuMTIsLTAuNjFsLTEuOTIsLTMuMzJjLTAuMTIsLTAuMjIgLTAuMzcsLTAuMjkgLTAuNTksLTAuMjJsLTIuMzksMC45NmMtMC41LC0wLjM4IC0xLjAzLC0wLjcgLTEuNjIsLTAuOTRMMTQuNCwyLjgxYy0wLjA0LC0wLjI0IC0wLjI0LC0wLjQxIC0wLjQ4LC0wLjQxaC0zLjg0Yy0wLjI0LDAgLTAuNDMsMC4xNyAtMC40NywwLjQxTDkuMjUsNS4zNUM4LjY2LDUuNTkgOC4xMiw1LjkyIDcuNjMsNi4yOUw1LjI0LDUuMzNjLTAuMjIsLTAuMDggLTAuNDcsMCAtMC41OSwwLjIyTDIuNzQsOC44N0MyLjYyLDkuMDggMi42Niw5LjM0IDIuODYsOS40OGwyLjAzLDEuNThDNC44NCwxMS4zNiA0LjgsMTEuNjkgNC44LDEyczAuMDIsMC42NCAwLjA3LDAuOTRsLTIuMDMsMS41OGMtMC4xOCwwLjE0IC0wLjIzLDAuNDEgLTAuMTIsMC42MWwxLjkyLDMuMzJjMC4xMiwwLjIyIDAuMzcsMC4yOSAwLjU5LDAuMjJsMi4zOSwtMC45NmMwLjUsMC4zOCAxLjAzLDAuNyAxLjYyLDAuOTRsMC4zNiwyLjU0YzAuMDUsMC4yNCAwLjI0LDAuNDEgMC40OCwwLjQxaDMuODRjMC4yNCwwIDAuNDQsLTAuMTcgMC40NywtMC40MWwwLjM2LC0yLjU0YzAuNTksLTAuMjQgMS4xMywtMC41NiAxLjYyLC0wLjk0bDIuMzksMC45NmMwLjIyLDAuMDggMC40NywwIDAuNTksLTAuMjJsMS45MiwtMy4zMmMwLjEyLC0wLjIyIDAuMDcsLTAuNDcgLTAuMTIsLTAuNjFMMTkuMTQsMTIuOTR6TTEyLDE1LjZjLTEuOTgsMCAtMy42LC0xLjYyIC0zLjYsLTMuNnMxLjYyLC0zLjYgMy42LC0zLjZzMy42LDEuNjIgMy42LDMuNlMxMy45OCwxNS42IDEyLDE1LjZ6Ii8+PC9zdmc+"
+  asset dismissIcon = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTYgNmwxMiAxMk0xOCA2TDYgMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iY3VycmVudENvbG9yIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg=="
+
+  asset noticeOptions = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGcgZmlsbD0iY3VycmVudENvbG9yIj48Y2lyY2xlIGN4PSI1IiBjeT0iMTIiIHI9IjEuOCIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjEuOCIvPjxjaXJjbGUgY3g9IjE5IiBjeT0iMTIiIHI9IjEuOCIvPjwvZz48L3N2Zz4="
+
+  asset editControls = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0ibTQgMTYgMTEuNi0xMS42YTIgMiAwIDAgMSAyLjggMGwxLjIgMS4yYTIgMiAwIDAgMSAwIDIuOEw4IDIwSDR6TTE0IDZsNCA0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg=="
+  asset editorArrow = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTEyIDV2MTNtLTUtNSA1IDUgNS01IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4="
+
   source m = android.modes
+  source sim = android.sim
   source v = android.volume
   source md = android.media
   source al = android.alarm
-  // For the dot on the settings button while system updates wait, as the drawer shows it.
   source d = android.drawer
   source n = android.notifications
+  source bat = android.battery
+  source power = android.power every 10s
+  source agenda = android.calendar
   source now = clock every 30s
 
-  // How much the panel covers home: 1 solid, 0 clear. Its sections have a background of their own, so they stay readable.
-  opacity: 0.97
-
-  // The notification being answered, by key: its reply field shows under it.
+  state savedTiles = null persist
+  state editing = false
+  state editorTab = "main"
+  state editorMenu = ""
+  state menu = ""
+  state pressedTile = ""
   state replying = ""
-  // The notification being swiped, by key, and how far; and the one let go of to dismiss, hidden until it's gone.
+  state meterMotion = null
+  state meterTouch = null
+  state meterSettled = ""
+  state more = false
+  state moreMotion = null
+  state noticeReflow = null
+  state groupNotices = false
+  state foldedGroups = []
+  state collapsedNotices = []
+  state noticeMenu = ""
+  state noticeMotion = null
+  state exiting = null
   state dragging = ""
   state dragX = 0
-  state swiped = ""
-  // The toggle whose popup a long-press opened: dnd lists its levels, torch has a brightness slider.
-  state menu = ""
-  // When what "snooze 1h" snoozed comes back, for the header to say; unsnooze brings them back sooner.
   state snoozedUntil = 0 persist
 
   let wide = screenWidth ?? 400
-  at snoozedUntil { snoozedUntil = 0 }
-  // Whole minutes, rounded up: now ticks every 30 s, so seconds would lag.
+  let glass = alpha(surface, 0.76)
+  let inactive = mix(muted, foreground, 0.44)
+  let secondary = mix(muted, foreground, 0.56)
+  let warm = mix(orange, foreground, 0.42)
+  let badgeTint = mix(surface, accent, 0.11)
+  let trackTint = alpha(background, 0.80)
+  let volumeLevel = v.muted == true ? 0 : v.level
+  let meterLevels = {
+    volume: volumeLevel,
+    ring: v.ring.muted == true ? 0 : v.ring.level,
+    notification: v.notification.muted == true ? 0 : v.notification.level,
+    alarm: v.alarm.muted == true ? 0 : v.alarm.level,
+    brightness: m.brightness,
+    torch: m.torchLevel
+  }
+  let trackedMeters = meterTouch != null ? set(meterLevels, meterTouch.key, meterTouch.baseline) : meterLevels
+  let meterPhase = meterMotion != null ? clamp((time - meterMotion.at) / 0.22, 0, 1) : 1
+  let mediaDuration = md.duration ?? 0
+  let mediaPosition = mediaDuration > 0 && md.position != null ? clamp(md.position, 0, mediaDuration) : null
+  let outputNames = {speaker: "Haut-parleur", bluetooth: "Bluetooth", wired: "Filaire", usb: "USB", hdmi: "HDMI", dock: "Station d’accueil"}
+  let outputName = v.output.name || outputNames[v.output.type] || v.output.type || "Indisponible"
+  let statusSample = len(outputName) > len("Alarmes seules") ? outputName : "Alarmes seules"
+  let dndNames = {all: "Désactivé", priority: "Prioritaires", alarms: "Alarmes seules", none: "Silence total"}
+  let notifications = n.items ?? []
+  let noticeKeys = notifications.map(i => i.key)
+  let clearable = count(notifications, i => i.clearable)
+  let visibleNotices = exiting != null && !contains(noticeKeys, exiting.item.key) ? take(notifications, exiting.index) + [exiting.item] + drop(notifications, exiting.index) : notifications
+  let groupedNotices = entries(groupBy(visibleNotices, i => "${i.package || i.app || i.key}@${i.profile ?? "personal"}"))
+  let canGroupNotices = any(groupedNotices, g => len(g.value) > 1)
+  let groupedRows = groupedNotices.map(g =>
+    (len(g.value) > 1 ? [{id: "group:" + g.key, group: g.key, item: first(g.value), members: g.value.map(i => i.key)}] : [])
+    + (len(g.value) > 1 && contains(foldedGroups, g.key) ? [] : g.value.map(i => {id: "notice:" + i.key, item: i}))
+  )
+  let noticeRows = groupNotices ? flatten(groupedRows, 1) : visibleNotices.map(i => {id: "notice:" + i.key, item: i})
+  let morePhase = moreMotion != null ? clamp((time - moreMotion.at) / 0.28, 0, 1) : 1
+  let moreVisual = moreMotion != null ? lerp(moreMotion.from, more ? 1 : 0, 1 - pow(1 - morePhase, 3)) : (more ? 1 : 0)
+  let reflowPhase = noticeReflow != null ? clamp((time - noticeReflow.at) / 0.26, 0, 1) : 1
+  let noticeShift = (noticeReflow.distance ?? 0) * (1 - reflowPhase) * (1 - reflowPhase)
+  let noticePhase = noticeMotion != null ? clamp((time - noticeMotion.at) / 0.23, 0, 1) : 1
   let snoozeLeft = ceil((snoozedUntil - now) / 60)
-  // Only switches a tap flips right here. Android lets a launcher read wifi, bluetooth, airplane mode and the rest but
-  // not switch them, and a tap that only opens Android's own panel for one isn't a switch.
-  let toggles = [
-      {name: "torch", on: m.torch == true, sub: m.torch == null ? "none" : (m.torch ? (m.torchLevel != null ? "${m.torchLevel}%" : "on") : "off"), act: m.torch == null ? null : "torch"},
-      {name: "dnd", on: m.dnd == true, sub: m.dndAllows == "all" ? "off" : (m.dndAllows == "none" ? "silence" : m.dndAllows), act: "dnd"},
-      {name: "sound", on: !v.muted, sub: v.muted ? "muted" : "${v.level}%", act: "sound"}
-    ]
-  // What long-pressing dnd offers, by what android.modes' dndAllows says gets through; dnd(...) takes the same words.
+  when moreMotion != null && (time + 0.06 < moreMotion.at || time - moreMotion.at >= 0.28) {
+    if !more && time + 0.06 >= moreMotion.at { noticeReflow = {at: time, distance: 9} }
+    moreMotion = null
+  }
+  when noticeReflow != null && (time + 0.06 < noticeReflow.at || time - noticeReflow.at >= 0.26) { noticeReflow = null }
+  on trackedMeters {
+    let fraction = 1 - (1 - meterPhase) * (1 - meterPhase)
+    let from = reduce(entries(value), (acc, pair) => set(acc, pair.key,
+      meterSettled == pair.key ? pair.value : lerp(meterMotion.from[pair.key] ?? old[pair.key] ?? pair.value, old[pair.key] ?? pair.value, fraction)
+    ), {})
+    meterSettled = ""
+    if from != value { meterMotion = {at: time, from: from} } else { meterMotion = null }
+  }
+  when meterMotion != null && (time + 0.06 < meterMotion.at || time - meterMotion.at >= 0.22) { meterMotion = null }
+  when meterTouch != null && (time + 0.06 < meterTouch.at || time - meterTouch.at >= 0.18) {
+    meterSettled = meterLevels[meterTouch.key] != meterTouch.baseline ? meterTouch.key : ""
+    meterTouch = null
+  }
+  at snoozedUntil { snoozedUntil = 0 }
+  on noticeKeys {
+    noticeMotion = {
+      at: time,
+      added: value.filter(k => !contains(old, k)),
+      moved: reduce(value.filter(k => contains(old, k)), (acc, k) => set(acc, k, sign(indexOf(old, k) - indexOf(value, k))), {})
+    }
+    collapsedNotices = collapsedNotices.filter(k => contains(value, k))
+    if !contains(value, replying) { replying = "" }
+    if !contains(value, noticeMenu) { noticeMenu = "" }
+  }
+  when noticeMotion != null && (time + 0.06 < noticeMotion.at || time - noticeMotion.at >= 0.23) { noticeMotion = null }
+  when exiting != null && (time + 0.06 < exiting.at || time - exiting.at >= 0.19) {
+    if time + 0.06 >= exiting.at && !contains(noticeKeys, exiting.item.key) {
+      noticeMotion = {at: time, moved: reduce(drop(noticeKeys, exiting.index), (acc, k) => set(acc, k, 1), {})}
+    }
+    exiting = null
+    dragging = ""
+    dragX = 0
+  }
+
+  // La valeur null représente un état que le système n’a pas fourni.
+  // Les raccourcis ouvrent les réglages Android prévus pour chaque fonction.
+  let tiles = [
+    {name: "Wi-Fi", icon: "wifi", on: m.wifi, target: "wifi"},
+    {name: "Bluetooth", icon: "bluetooth", on: m.bluetooth, target: "bluetooth"},
+    {name: "Données mobiles", icon: "data", on: sim.data, target: "data"},
+    {name: "Mode avion", icon: "airplane", on: m.airplane, target: "airplane"},
+    {name: "Lampe", icon: "torch", on: m.torch, toggle: true, detail: m.torch == null ? "Indisponible" : (m.torch == true && m.torchLevel != null ? "${m.torchLevel} %" : null)},
+    {name: "Ne pas déranger", icon: "dnd", on: m.dnd, toggle: true, detail: dndNames[m.dndAllows]},
+    {name: "Localisation", icon: "location", on: m.location, target: "location"},
+    {name: "Rotation", icon: "rotate", on: m.rotate, detail: m.rotate == null ? null : (m.rotate ? "Automatique" : "Verrouillée"), target: "display"},
+    {name: "Mode sombre", icon: "dark", on: m.dark, target: "dark"},
+    {name: "Éco batterie", icon: "battery", on: m.saver, target: "battery"},
+    {name: "Son", icon: "sound", on: v.muted == null ? null : !v.muted, toggle: true, detail: v.muted == true ? "Coupé" : null},
+    {name: "Sortie audio", icon: "output", detail: outputName, target: "output"}
+  ]
+  let energyLevel = bat.level != null ? clamp(bat.level, 0, 100) : null
+  let energyFull = energyLevel == 100
+  let energyCharging = bat.charging == true && !energyFull
+  let energyTone = energyFull ? mix(bright_green, #a2dfc0, 0.55)
+    : energyCharging ? mix(bright_green, #91f4be, 0.70)
+    : energyLevel == null ? inactive
+    : energyLevel < 10 ? bright_red
+    : energyLevel <= 20 ? mix(orange, yellow, 0.20) : cyan
+
+  // Même estimation et même moyenne de trois mesures qu’Energy Core.
+  let draw = bat.status == "on battery" && (power.currentAvg ?? 0) < 0 ? -power.currentAvg : 0
+  let recentDraw = history(draw, 3)
+  let smoothedDraw = draw > 0 && len(recentDraw) == 3 && all(recentDraw, sample => sample > 0) ? avg(recentDraw) : draw
+  let dischargeSeconds = smoothedDraw > 0 && (power.charge ?? 0) > 0 ? 3600 * power.charge / smoothedDraw : null
+  let chargeSeconds = (power.chargeTime ?? 0) > 0 ? power.chargeTime : null
+  let energySeconds = energyCharging ? chargeSeconds : (bat.status == "on battery" ? dischargeSeconds : null)
+  let energyMinutes = floor(energySeconds / 60)
+  let energyHours = floor(energyMinutes / 60)
+  let energyDuration = energySeconds == null ? null : (energyMinutes == 0 ? "< 1 min" : (energyHours > 0 ? "${energyHours} h ${pad(energyMinutes % 60, 2, "0")}" : "${energyMinutes} min"))
+  let batteryPlug = {ac: "Secteur", usb: "USB", wireless: "Sans fil", dock: "Station"}
+  let energyEstimate = energyFull ? "Charge complète"
+    : energyCharging ? (energyDuration == null ? "Estimation de charge indisponible" : "Recharge · ${energyDuration}")
+    : bat.status == "on battery" ? (energyDuration == null ? "Autonomie indisponible" : "Autonomie · ${energyDuration}")
+    : bat.status == "plugged in" ? "Branchée" : null
+  let batteryDetail = join(["${energyLevel} %", energyEstimate, batteryPlug[bat.plugged]].filter(x => x != null), " · ")
+  let batteryTileDetail = energyLevel == null ? "Réglages"
+    : energyFull ? "100 % · Pleine"
+    : energyDuration != null ? "${energyLevel} % · ${energyDuration}"
+    : energyCharging ? "${energyLevel} % · En charge" : "${energyLevel} %"
+  let mobileDetail = sim.present == true ? join([sim.carrier, sim.signal != null ? "Signal ${sim.signal}/4" : null, sim.roaming == true ? "Itinérance" : null].filter(x => x != null && x != ""), " · ") : (sim.present == false ? "SIM indisponible" : "Réglages Android")
+  let ringerNames = {normal: "Normale", vibrate: "Vibreur", silent: "Silencieuse"}
+  let extraTiles = [
+    {name: "NFC", icon: "nfc", detail: "Réglages", target: "nfc"},
+    {name: "Diffusion", icon: "cast", detail: "Réglages", target: "cast"},
+    {name: "Internet", icon: "internet", detail: "Réglages", target: "internet"},
+    {name: "Réseau mobile", icon: "mobile", detail: "Réglages", target: "data"},
+    {name: "Sonnerie", icon: "ringer", detail: ringerNames[m.ringer] ?? "Réglages Android", target: "sound"},
+    {name: "Luminosité auto", icon: "auto", on: m.autoBrightness, target: "display"},
+    {name: "État batterie", icon: "charge", on: bat.charging, tone: energyTone, detail: batteryTileDetail, target: "battery"},
+    {name: "Notifications", icon: "system-notices", detail: "Réglages", target: "notifications"}
+  ]
+  let tileCatalog = reduce(tiles + extraTiles, (acc, t) => set(acc, t.icon, t), {})
+  let defaultMain = tiles.map(t => t.icon)
+  let defaultExtra = extraTiles.map(t => t.icon)
+  let savedMain = unique((savedTiles.main ?? defaultMain).filter(k => tileCatalog[k] != null))
+  let savedExtra = unique((savedTiles.extra ?? defaultExtra).filter(k => tileCatalog[k] != null && !contains(savedMain, k)))
+  let savedHidden = unique((savedTiles.hidden ?? []).filter(k => tileCatalog[k] != null && !contains(savedMain, k) && !contains(savedExtra, k)))
+  let assignedTiles = savedMain + savedExtra + savedHidden
+  let tileLayout = {
+    main: savedMain + defaultMain.filter(k => !contains(assignedTiles, k)),
+    extra: savedExtra + defaultExtra.filter(k => !contains(assignedTiles, k)),
+    hidden: savedHidden
+  }
+  let primaryTiles = tileLayout.main.map(k => tileCatalog[k])
+  let secondaryTiles = tileLayout.extra.map(k => tileCatalog[k])
+  let editorKeys = tileLayout[editorTab] ?? []
+  let tilePositions = [
+    {id: "main", name: "Principale", action: "Vue principale"},
+    {id: "extra", name: "Secondaire", action: "Plus de contrôles"},
+    {id: "hidden", name: "Masquées", action: "Masquer la tuile"}
+  ]
+  let audioStreams = [
+    {id: "ring", name: "Sonnerie", level: meterLevels.ring, steps: v.ring.steps},
+    {id: "notification", name: "Notifications", level: meterLevels.notification, steps: v.notification.steps},
+    {id: "alarm", name: "Alarme", level: meterLevels.alarm, steps: v.alarm.steps}
+  ]
   let dndLevels = [
-      {level: "all", name: "off", about: "everything gets through"},
-      {level: "priority", name: "priority only", about: "only the calls, messages and apps your Do Not Disturb settings let through, and alarms"},
-      {level: "alarms", name: "alarms only", about: "alarms, and sound from what's playing; calls and messages stay quiet"},
-      {level: "none", name: "total silence", about: "nothing, alarms included"}
-    ]
-  let clearable = count(n.items ?? [], i => i.clearable)
-  // What's playing, as the now playing widget shows it: art, the app with a live equalizer and drawn buttons.
-  // Drawn, not glyphs: the launcher's icon font only carries weather symbols. Play/pause is a solid disc with the
-  // glyph in the background color.
+    {level: "all", name: "Désactivé", about: "Tous les sons sont autorisés."},
+    {level: "priority", name: "Prioritaires seulement", about: "Appels, messages et applis autorisés par vos réglages, ainsi que les alarmes."},
+    {level: "alarms", name: "Alarmes seulement", about: "Les alarmes et la lecture en cours restent audibles."},
+    {level: "none", name: "Silence total", about: "Tous les sons sont coupés, alarmes comprises."}
+  ]
+
+  component Glyph(kind, ink, d = 20) {
+    Canvas {
+      size: d
+      scale(width / 24, height / 24, 0, 0) {
+        if kind == "wifi" || kind == "internet" {
+          arc(12, 17, 11, -56, 112, stroke: ink, width: 1.8, cap: round)
+          arc(12, 17, 7, -56, 112, stroke: ink, width: 1.8, cap: round)
+          arc(12, 17, 3.5, -52, 104, stroke: ink, width: 1.8, cap: round)
+          circle(12, 18, 1.25, fill: ink)
+        } else if kind == "bluetooth" {
+          path([[6, 6], [17, 17], [12, 22], [12, 2], [17, 7], [6, 18]], stroke: ink, width: 1.7)
+        } else if kind == "data" || kind == "mobile" {
+          line(8, 20, 8, 4, stroke: ink, width: 1.8, cap: round)
+          path([[4, 8], [8, 4], [12, 8]], stroke: ink, width: 1.8)
+          line(16, 4, 16, 20, stroke: ink, width: 1.8, cap: round)
+          path([[12, 16], [16, 20], [20, 16]], stroke: ink, width: 1.8)
+        } else if kind == "airplane" {
+          path([[11, 3], [13, 3], [14, 9], [22, 14], [22, 16], [14, 13], [14, 18], [17, 20], [17, 21], [12, 20], [7, 21], [7, 20], [10, 18], [10, 13], [2, 16], [2, 14], [10, 9]], closed: true, fill: ink)
+        } else if kind == "torch" {
+          path([[7, 4], [17, 4], [17, 8], [15, 11], [15, 20], [9, 20], [9, 11], [7, 8]], closed: true, stroke: ink, width: 1.8)
+          line(7, 8, 17, 8, stroke: ink, width: 1.5)
+          circle(12, 14, 1, fill: ink)
+        } else if kind == "dnd" {
+          circle(12, 12, 8.5, stroke: ink, width: 1.8)
+          line(8, 12, 16, 12, stroke: ink, width: 1.8, cap: round)
+        } else if kind == "location" {
+          arc(12, 10, 5.5, 135, -270, stroke: ink, width: 1.7, cap: round)
+          path([[8.1, 13.9], [12, 20.5], [15.9, 13.9]], stroke: ink, width: 1.7)
+          circle(12, 10, 1.8, fill: ink)
+        } else if kind == "rotate" {
+          rotate(32, 12, 12) { rect(9, 7, 6, 10, radius: 1, stroke: ink, width: 1.5) }
+          arc(12, 12, 9, -92, 122, stroke: ink, width: 1.5, cap: round)
+          arc(12, 12, 9, 88, 122, stroke: ink, width: 1.5, cap: round)
+          path([[17, 3], [17, 5.2], [20, 4.7]], stroke: ink, width: 1.5)
+          path([[7, 21], [7, 18.8], [4, 19.3]], stroke: ink, width: 1.5)
+        } else if kind == "dark" {
+          arc(11, 12, 8, 100, 250, stroke: ink, width: 1.7, cap: round)
+          arc(18.88, 4.12, 9.27, 180, 90, stroke: ink, width: 1.7, cap: round)
+        } else if kind == "battery" || kind == "charge" {
+          rect(3, 7, 17, 10, radius: 2, stroke: ink, width: 1.7)
+          line(22, 10, 22, 14, stroke: ink, width: 1.6, cap: round)
+          path([[12.5, 8.5], [9.5, 12], [13, 12], [10.5, 15.5]], stroke: ink, width: 1.5)
+        } else if kind == "sound" || kind == "mute" {
+          path([[3, 9], [7, 9], [11, 5], [11, 19], [7, 15], [3, 15]], closed: true, stroke: ink, width: 1.7)
+          if kind == "mute" {
+            line(15, 9, 21, 15, stroke: ink, width: 1.7, cap: round)
+            line(21, 9, 15, 15, stroke: ink, width: 1.7, cap: round)
+          } else {
+            arc(11, 12, 5.5, 48, 84, stroke: ink, width: 1.6, cap: round)
+            arc(11, 12, 9.5, 48, 84, stroke: ink, width: 1.6, cap: round)
+          }
+        } else if kind == "output" {
+          arc(12, 12, 8, -90, 180, stroke: ink, width: 1.7, cap: round)
+          rect(4, 11, 4, 7, radius: 1.5, stroke: ink, width: 1.7)
+          rect(16, 11, 4, 7, radius: 1.5, stroke: ink, width: 1.7)
+        } else if kind == "sun" || kind == "auto" {
+          circle(12, 12, 3.7, stroke: ink, width: 1.7)
+          for i in range(8) {
+            rotate(i * 45, 12, 12) { line(12, 2.5, 12, 5, stroke: ink, width: 1.7, cap: round) }
+          }
+        } else if kind == "launch" {
+          path([[6, 18], [18, 6], [10, 6]], stroke: ink, width: 1.9)
+          line(18, 6, 18, 14, stroke: ink, width: 1.9, cap: round)
+        } else if kind == "chevron" {
+          path([[6, 9], [12, 15], [18, 9]], stroke: ink, width: 2)
+        } else if kind == "nfc" {
+          rect(3, 3, 18, 18, radius: 3, stroke: ink, width: 1.7)
+          path([[8, 16], [8, 8], [16, 16], [16, 8]], stroke: ink, width: 1.7)
+        } else if kind == "cast" {
+          path([[3, 7], [3, 4], [21, 4], [21, 18], [13, 18]], stroke: ink, width: 1.7)
+          for radius in [4, 8] {
+            arc(3, 18, radius, 0, 90, stroke: ink, width: 1.6, cap: round)
+          }
+          circle(3, 18, 1, fill: ink)
+        } else if kind == "bell" || kind == "ringer" || kind == "system-notices" {
+          path([[4, 17], [6, 14], [6, 10], [7, 6], [10, 4], [14, 4], [17, 6], [18, 10], [18, 14], [20, 17]], closed: true, stroke: ink, width: 1.6)
+          arc(12, 18, 3, 110, 140, stroke: ink, width: 1.6, cap: round)
+        }
+      }
+    }
+  }
+
+  component Chip(caption, ink = accent) {
+    Row {
+      background: alpha(ink, 0.12)
+      radius: 10 * corners
+      padding: [10, 6]
+      Text { text: caption; font: mono; fontSize: 12; color: ink }
+    }
+  }
+
+  // Slider conserve les pas natifs, le glissement et le clavier. Le Canvas dessine la pilule.
+  // La recherche média garde son repère natif, que Slider ne publie qu’au relâchement.
+  component Meter(level, ink, control = "", stepSize = null, limit = 100, model = null) {
+    let channel = model ?? control
+    let preview = control != "" && control != "seek" && meterTouch.key == channel
+    Box {
+      height: control == "seek" ? 28 : 32
+      fill: width
+      align: center
+      Canvas {
+        fill: true
+        let h = control == "seek" ? 9 : 16
+        let y = (height - h) / 2
+        let minimum = control == "torch" ? 5 : 0
+        let eased = 1 - (1 - meterPhase) * (1 - meterPhase)
+        let smooth = channel != "" && meterMotion.from[channel] != null && level != null ? lerp(meterMotion.from[channel], level, eased) : level
+        let fillWidth = width * clamp((((preview ? meterTouch.level : smooth) ?? minimum) - minimum) / max(1, limit - minimum), 0, 1)
+        rect(0, y, width, h, radius: h / 2 * corners, fill: trackTint)
+        if fillWidth > 0 {
+          rect(0, y, fillWidth, h, radius: min(h, fillWidth) / 2 * corners, fill: control == "seek" ? alpha(ink, 0.32) : ink)
+        }
+      }
+      if control != "" {
+        Slider {
+          fill: true
+          value: level
+          min: control == "torch" ? 5 : 0
+          max: limit
+          step: stepSize
+          live: control != "seek"
+          color: control == "seek" ? ink : transparent
+          track: transparent
+          onChange: {
+            if control != "seek" {
+              let baseline = meterTouch.key == channel ? meterTouch.baseline : meterLevels[channel]
+              if meterTouch != null && meterTouch.key != channel && meterLevels[meterTouch.key] != meterTouch.baseline {
+                meterSettled = meterTouch.key
+              }
+              meterTouch = {key: channel, level: value, baseline: baseline, at: time}
+            }
+            if control == "torch" {
+              torch(value)
+            } else if control == "seek" {
+              media("seek", value)
+            } else if control == "volume" {
+              volume(value)
+            } else {
+              volume(value, control)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  component MediaTime(seconds) {
+    Text {
+      text: "${floor(seconds / 60)}:${pad(floor(seconds % 60), 2, "0")}"
+      font: mono
+      fontSize: 11
+      color: secondary
+    }
+  }
+
+  component QuickTile(t, revealIndex = -1) {
+    let revealDelay = min(0.46, floor(revealIndex / 2) * 0.12)
+    let reveal = revealIndex >= 0 ? clamp((moreVisual - revealDelay) / (1 - revealDelay), 0, 1) : 1
+    let tint = t.tone ?? (t.on == true ? accent : inactive)
+    let iconName = t.icon == "sound" && v.muted == true ? "mute" : t.icon
+    let detail = t.detail ?? (t.on == null ? "État inconnu" : (t.on ? "Activé" : "Désactivé"))
+    Box {
+      fill: width
+      padding: [9, 6]
+      align: center
+      radius: 14 * corners
+      background: menu == t.icon ? mix(glass, accent, 0.23) : (t.on == true ? mix(glass, tint, 0.15) : glass)
+      animate background: tween(200ms, "ease")
+      opacity: 0.60 + 0.40 * (1 - (1 - reveal) * (1 - reveal))
+      offset: [0, (1 - reveal) * 5]
+      scale: pressedTile == t.icon ? 0.975 : 1
+      animate scale: tween(160ms, "out")
+      onPress: pressedTile = t.icon
+      onRelease: { if pressedTile == t.icon { pressedTile = "" } }
+      onTap: {
+        if t.target != null {
+          haptic("light")
+          settings(t.target)
+        } else if t.icon == "torch" && t.on != null {
+          haptic()
+          torch("toggle")
+        } else if t.icon == "dnd" {
+          haptic()
+          dnd("toggle")
+        } else if t.icon == "sound" && t.on != null {
+          haptic()
+          volume("toggle")
+        }
+      }
+      onLongPress: {
+        if t.icon == "dnd" || (t.icon == "torch" && t.on != null) {
+          haptic()
+          menu = t.icon
+        }
+      }
+      Row {
+        fill: width
+        align: center
+        gap: 7
+
+        Box {
+          size: 29
+          radius: 9 * corners
+          background: alpha(tint, t.on == true ? 0.14 : 0.10)
+          animate background: tween(200ms, "ease")
+          align: center
+          Box {
+            size: 18
+            align: center
+            scale: t.on == true ? 1 : 0.92
+            rotation: t.on == true ? 0 : (t.icon == "rotate" || t.icon == "dark" ? -12 : 0)
+            opacity: t.on == true ? 1 : 0.87
+            animate scale: tween(210ms, "ease")
+            animate rotation: tween(210ms, "ease")
+            animate opacity: tween(210ms, "ease")
+            Glyph { kind: iconName; ink: tint; d: 18 }
+          }
+        }
+
+        Column {
+          weight: 1
+          gap: 1
+          // La grille partage la hauteur du libellé et du statut les plus longs.
+          // Les textes visibles restent libres de revenir à la ligne.
+          Box {
+            fill: width
+            align: start
+            Text { text: "Données mobiles"; font: mono; fontSize: 13; bold: true; opacity: 0 }
+            Text {
+              text: t.name
+              font: mono
+              fontSize: 13
+              bold: true
+              color: t.tone ?? (t.on == true ? accent : (t.icon == "output" ? foreground : mix(inactive, foreground, 0.58)))
+              animate color: tween(200ms, "ease")
+            }
+          }
+          Row {
+            fill: width
+            gap: 4
+            align: center
+            Box {
+              weight: 1
+              align: start
+              Text { text: statusSample; font: mono; fontSize: 11; opacity: 0 }
+              Text { text: detail; font: mono; fontSize: 11; color: secondary }
+            }
+            Box {
+              width: 23
+              height: 13
+              align: end
+              if t.toggle == true && t.on != null {
+                Box {
+                  fill: true
+                  radius: 7 * corners
+                  background: alpha(tint, t.on ? 0.27 : 0.14)
+                  animate background: tween(200ms, "ease")
+                  align: start
+                  Box {
+                    size: 8
+                    radius: 4 * corners
+                    background: tint
+                    offset: [t.on ? 12 : 3, 0]
+                    animate offset: tween(200ms, "ease")
+                    animate background: tween(200ms, "ease")
+                  }
+                }
+              } else if t.target != null {
+                Glyph { kind: "launch"; ink: tint; d: 13 }
+              }
+            }
+          }
+        }
+      }
+
+      if t.icon == "torch" {
+        Popup {
+          visible: menu == "torch"
+          onDismiss: menu = ""
+          width: wide - 28
+          radius: 16 * corners
+          background: surface
+          padding: 12
+          gap: 5
+          Text { text: "Luminosité de la lampe"; font: mono; bold: true; color: accent }
+          if m.torchLevel != null {
+            Row {
+              fill: width
+              gap: 10
+              align: center
+              Meter { level: m.torchLevel; ink: accent; control: "torch"; stepSize: 5; weight: 1 }
+              Text { text: "${m.torchLevel} %"; font: mono; color: warm }
+            }
+          } else {
+            Text { text: "La lampe a une seule intensité."; font: mono; fontSize: 12; color: secondary }
+          }
+        }
+      } else if t.icon == "dnd" {
+        Popup {
+          visible: menu == "dnd"
+          onDismiss: menu = ""
+          width: wide - 28
+          radius: 16 * corners
+          background: surface
+          padding: 10
+          gap: 4
+          Text { text: "Ne pas déranger"; font: mono; bold: true; color: accent; padding: 6 }
+          for l in dndLevels key l.level {
+            Column {
+              fill: width
+              gap: 3
+              padding: [9, 7]
+              radius: 10 * corners
+              background: m.dndAllows == l.level ? alpha(accent, 0.13) : transparent
+              onTap: { haptic(); menu = ""; dnd(l.level) }
+              Text { text: l.name; font: mono; fontSize: 13; color: m.dndAllows == l.level ? accent : foreground }
+              Text { text: l.about; font: mono; fontSize: 11; color: secondary }
+            }
+          }
+        }
+      }
+    }
+  }
+
   component Control(kind, big = false) {
     Box {
       size: big ? 44 : 36
@@ -76,13 +564,12 @@ panel "controls" {
     }
   }
 
-  // A small equalizer that only exists (and only animates) while something plays.
+  // Indicateur statique, visible pendant la lecture.
   component Bars() {
     Canvas {
       width: 14
       height: 12
-      for i in range(3) {
-        let h = 3 + (sin(time * (5 + i * 1.7) + i * 2) * 0.5 + 0.5) * (height - 3)
+      for h, i in [5, 11, 8] {
         rect(i * 5, height - h, 3, h, radius: 1, color: accent)
       }
     }
@@ -107,292 +594,223 @@ panel "controls" {
     }
   }
 
-  Column {
-    fill: true
-    gap: 12
-    padding: 16
-    scroll: true
+  component NoticeBadge(item) {
+    let profileSuffix = item.profile != null ? "@${item.profile}" : ""
+    let drawerIcon = item.package ? find(d.apps ?? [], a => a.hasIcon == true && a.profile == item.profile && startsWith(a.key, "a:${item.package}/")).icon : null
+    let iconSrc = drawerIcon || item.icon || (item.package ? "app:${item.package}${profileSuffix}" : "")
+    Box {
+      size: 28
+      radius: 9 * corners
+      background: badgeTint
+      align: center
+      Glyph { kind: "bell"; ink: accent; d: 16 }
+      if iconSrc != "" {
+        Image { src: iconSrc; size: 28; padding: 3; radius: 9 * corners; background: badgeTint }
+      }
+    }
+  }
 
+  component NoticeGroup(row) {
+    let folded = contains(foldedGroups, row.group)
     Row {
       fill: width
       align: center
-      Text { text: "control"; fontSize: 28; color: accent; weight: 1 }
-      // The drawer's settings button: settings › system updates lists what the dot counts.
+      gap: 7
+      padding: [9, 5]
+      radius: 12 * corners
+      background: glass
+      offset: [0, noticeShift]
+      onTap: {
+        haptic("light")
+        foldedGroups = folded ? foldedGroups.filter(k => k != row.group) : foldedGroups + [row.group]
+        if folded == false {
+          if contains(row.members, replying) { replying = "" }
+          if contains(row.members, noticeMenu) { noticeMenu = "" }
+        }
+      }
+      NoticeBadge { item: row.item }
+      Text { text: row.item.app || row.item.package || "Application"; font: mono; fontSize: 12; color: accent; weight: 1 }
+      Text { text: "${len(row.members)}"; font: mono; fontSize: 11; color: warm }
       Box {
-        size: 44
-        radius: 22 * corners
-        background: surface
-        align: center
-        onTap: launcher("settings")
-        Image { src: gear; size: 22; tint: accent; label: "settings" }
-        Box { visible: d.updates > 0; align: topEnd; size: 44; padding: 8; Box { size: 8; radius: 4; background: red } }
+        size: 16
+        rotation: folded ? 0 : 180
+        animate rotation: tween(200ms, "ease")
+        Glyph { kind: "chevron"; ink: accent; d: 16 }
       }
     }
+  }
 
+  component NoticeCard(item) {
+    let finishing = exiting != null && exiting.item.key == item.key
+    let leave = finishing ? clamp((time - exiting.at) / 0.19, 0, 1) : 0
+    let slideOut = finishing ? exiting.travel * (1 - (1 - leave) * (1 - leave)) : 0
+    let movement = noticeMotion.moved[item.key] ?? 0
+    let arrived = contains(noticeMotion.added ?? [], item.key)
+    let settle = (1 - noticePhase) * (1 - noticePhase)
+    let collapsed = contains(collapsedNotices, item.key)
+    let body = item.text ?? ""
+    let showBody = body != "" && body != item.title
+    let canCollapse = showBody || len(item.actions ?? []) > 0
     Column {
       fill: width
-      gap: 8
-      padding: [14, 12]
-      background: surface
-      radius: 8 * corners
-      Text { text: "toggles"; style: label }
-      // Under the toggles, as wide as the card's content.
-      Popup {
-        visible: menu == "torch"
-        onDismiss: menu = ""
-        width: wide - 56
-        gap: 8
-        padding: [12, 10]
-        Text { text: "torch brightness"; style: label }
-        if m.torchLevel != null {
-          // Dragging turns it on at that brightness; a tap on torch then switches it on and off at it.
-          Row {
-            fill: width
-            align: center
-            gap: 4
-            Text { text: "["; color: accent }
-            Slider { value: m.torchLevel; min: 5; max: 100; step: 5; live: true; color: accent; track: background; weight: 1; onChange: torch(value) }
-            Text { text: "]"; color: accent }
-            Text { text: "${m.torchLevel}%"; color: orange; width: 48; align: end }
-          }
-          Text { text: "tap torch to switch it on and off at this brightness"; style: small; color: muted }
-        } else {
-          Text { text: "this phone's torch has one brightness"; style: small; color: muted }
+      offset: [dragging == item.key ? dragX : 0, 0]
+      animate offset: spring(0.9, 450)
+      opacity: dragging == item.key ? max(0.22, 1 - abs(dragX) / wide) : 1
+      drag: horizontal
+      onDrag: {
+        if exiting == null && item.clearable && (dragging == "" || dragging == item.key) {
+          dragging = item.key
+          dragX = dragX + dx
         }
       }
-      Popup {
-        visible: menu == "dnd"
-        onDismiss: menu = ""
-        width: wide - 56
-        gap: 0
-        padding: [0, 2]
-        Text { text: "do not disturb"; style: label; padding: [12, 8, 12, 4] }
-        for l in dndLevels {
-          Row {
-            fill: width
-            gap: 10
-            align: top
-            padding: [12, 8]
-            onTap: { haptic(); menu = ""; dnd(l.level) }
-            Text { text: m.dndAllows == l.level ? "●" : "○"; color: m.dndAllows == l.level ? green : muted }
-            Column {
-              gap: 2
-              weight: 1
-              Text { text: l.name; color: m.dndAllows == l.level ? green : foreground }
-              Text { text: l.about; style: small; color: muted }
-            }
+      onDragEnd: {
+        if dragging == item.key && exiting == null {
+          if abs(dragX) > wide / 3 || (abs(vx) > 1000 && sign(vx) == sign(dragX)) {
+            // Demande Android tout de suite, puis termine la sortie de la carte locale.
+            exiting = {item: item, at: time, index: max(0, indexOf(noticeKeys, item.key)), travel: sign(dragX) * max(0, wide - abs(dragX))}
+            if replying == item.key { replying = "" }
+            if noticeMenu == item.key { noticeMenu = "" }
+            haptic("light")
+            notification("dismiss", item.key)
+          } else {
+            dragging = ""
+            dragX = 0
           }
         }
       }
-      Row {
-        fill: width
-        gap: 0
-        for t in toggles {
-          Row {
-            weight: 1
-            gap: 8
-            align: top
-            padding: [0, 4]
-            onTap: {
-              haptic()
-              if t.act == "torch" {
-                torch("toggle")
-              } else if t.act == "dnd" {
-                dnd("toggle")
-              } else if t.act == "sound" {
-                volume("toggle")
-              }
-            }
-            onLongPress: {
-              if t.act == "torch" || t.act == "dnd" {
-                haptic()
-                menu = t.act
-              }
-            }
-            Text { text: t.on ? "●" : "○"; color: t.on ? green : muted }
-            Column {
-              gap: 0
-              weight: 1
-              Text { text: t.name; color: t.on ? green : foreground; maxLines: 1 }
-              Text { text: t.sub; style: small; color: muted; maxLines: 1 }
-            }
-          }
-        }
-      }
-    }
-
-    Column {
-      fill: width
-      gap: 8
-      padding: [14, 12]
-      background: surface
-      radius: 8 * corners
-      Text { text: "levels"; style: label }
-      Row {
-        fill: width
-        align: center
-        gap: 4
-        Text { text: "volume"; width: 72 }
-        Text { text: "["; color: accent }
-        Slider { value: v.muted ? 0 : v.level; step: 100 / (v.steps ?? 15); live: true; color: accent; track: background; weight: 1; onChange: volume(value) }
-        Text { text: "]"; color: accent }
-        Text { text: v.muted ? "♪ off" : "♪ on"; color: orange; width: 56; align: end; onTap: volume("toggle") }
-      }
-    }
-
-    // Only while something plays or is paused in an app; without notification access there's nothing to show either.
-    Column {
-      visible: md.available == true && (md.title ?? "") != ""
-      fill: width
-      gap: 8
-      padding: [14, 12]
-      background: surface
-      radius: 8 * corners
-      Text { text: "media"; style: label }
-      Row {
-        fill: width
-        align: center
-        gap: 8
-        Art { src: md.art; d: 56 }
-        Column {
-          gap: 2
-          weight: 1
-          onTap: media("open")
-          Row {
-            align: center
-            gap: 6
-            if md.playing == true {
-              Bars { }
-            }
-            Text { text: lower(md.app ?? ""); style: label; color: md.playing == true ? accent : muted; maxLines: 1; weight: 1 }
-          }
-          Text { text: md.title; bold: true; maxLines: 1 }
-          Text { text: md.artist ?? ""; style: small; color: muted; maxLines: 1 }
-        }
-        Control { kind: "previous" }
-        Control { kind: "toggle"; big: true }
-        Control { kind: "next" }
-      }
-    }
-
-    Column {
-      visible: al.set == true
-      fill: width
-      gap: 8
-      padding: [14, 12]
-      background: surface
-      radius: 8 * corners
-      Text { text: "next alarm"; style: label }
-      Row {
-        fill: width
-        onTap: { if al.app != null { androidApp(al.app) } }
-        Text { text: fmtTime(al.time, "EEE HH:mm"); weight: 1 }
-        Text { text: "in " + fmtDuration(al.time - now); color: muted }
-      }
-    }
-
-    if !n.available {
-      Spacer { height: 1; fill: width; background: border }
-      // Without access, notification(...) opens the setting that grants it.
-      Text { text: "[ allow notification access ]"; color: accent; onTap: notification("open", "") }
-    } else if (n.count ?? 0) > 0 || snoozedUntil > now {
-      Spacer { height: 1; fill: width; background: border }
-      Row {
-        fill: width
-        align: center
-        Text { text: "notifications"; fontSize: 22; color: accent; weight: 1 }
-        // Hidden for an hour, then back: Android shows each again when its time is up. One that comes in meanwhile shows.
-        if snoozedUntil > now {
-          Text { text: "back in " + (snoozeLeft >= 60 ? "1h" : "${snoozeLeft}m") + " "; color: muted }
-          Text { text: "[ unsnooze ]"; color: accent; onTap: { haptic(); notification("unsnoozeAll"); snoozedUntil = 0 } }
-        } else {
-          Text {
-            text: "[ snooze 1h ]"
-            color: clearable > 0 ? accent : muted
-            onTap: {
-              if clearable > 0 {
-                notification("snoozeAll", 3600)
-                snoozedUntil = now + 3600
-              }
-            }
-          }
-        }
-      }
-    }
-
-    for item in n.items ?? [] key item.key {
-      // Swiped sideways it follows the finger and fades; let go past a third of the screen, or flicked, it's dismissed,
-      // else it springs back. Sideways only, so the panel still scrolls under a finger that lands on a notification.
       Column {
         fill: width
-        gap: 8
-        visible: item.key != swiped
-        offset: [dragging == item.key ? dragX : 0, 0]
-        animate offset: spring(0.8, 400)
-        opacity: dragging == item.key ? max(0.2, 1 - abs(dragX) / wide) : 1
-        drag: horizontal
-        onDrag: {
-          if item.clearable {
-            dragging = item.key
-            dragX = dragX + dx
-          }
-        }
-        onDragEnd: {
-          if dragging == item.key && (abs(dragX) > wide / 3 || abs(vx) > 1000 && sign(vx) == sign(dragX)) {
-            swiped = item.key
-            notification("dismiss", item.key)
-          }
-          dragging = ""
-          dragX = 0
-        }
-        // Tapped anywhere it opens, and keys stop on it once. Held, or Menu on it, dismisses it, as a swipe does.
-        Row {
+        offset: [slideOut, noticeShift + settle * (arrived ? 8 : movement * 6)]
+        opacity: finishing ? 1 - leave : (arrived ? 1 - 0.58 * settle : 1)
+        radius: 15 * corners
+        background: glass
+        padding: [10, 6]
+        gap: 5
+
+        Column {
           fill: width
-          gap: 10
-          align: top
-          onTap: notification("open", item.key)
+          radius: 10 * corners
+          gap: 3
+          onTap: { if !finishing { notification("open", item.key) } }
           onLongPress: {
-            if item.clearable {
-              swiped = item.key
-              notification("dismiss", item.key)
-            }
+            if !finishing && item.clearable { notification("dismiss", item.key) }
           }
-          Text { text: lower(item.app); color: muted; width: 84; maxLines: 1 }
-          Text {
-            spans: [{text: item.title, color: foreground}, item.text != "" ? "  " : "", {text: item.text, color: muted}]
-            maxLines: 2
-            weight: 1
-          }
-          Text { text: fmtAgo(item.time, now); style: small; color: muted; width: 36; align: end }
-        }
-        // Its buttons, as the shade shows them: one that takes text opens a field for the answer.
-        if len(item.actions) > 0 {
           Row {
             fill: width
-            gap: 4
-            padding: [94, 0, 0, 0]
-            for a, i in item.actions {
-              Text {
-                text: "[ ${lower(a.title)} ]"
-                style: small
-                color: accent
-                maxLines: 1
+            gap: 7
+            align: center
+            NoticeBadge { item: item }
+            Text { text: item.app || item.package || ""; font: mono; fontSize: 12; bold: true; color: accent; weight: 1 }
+            if item.time > 0 {
+              Text { text: fmtTime(item.time, "HH:mm"); font: mono; fontSize: 11; color: warm }
+            }
+            if canCollapse || item.clearable {
+              Box {
+                size: 32
+                align: center
+                radius: 9 * corners
+                background: alpha(accent, 0.08)
                 onTap: {
-                  if a.reply {
-                    replying = replying == item.key ? "" : item.key
-                  } else {
-                    notification("action", item.key, i)
+                  if !finishing {
+                    haptic("light")
+                    noticeMenu = noticeMenu == item.key ? "" : item.key
+                  }
+                }
+                Image { src: noticeOptions; size: 16; tint: accent; label: "Options de la notification" }
+                Popup {
+                  visible: noticeMenu == item.key
+                  onDismiss: noticeMenu = ""
+                  width: min(wide - 28, 206)
+                  padding: 5
+                  gap: 3
+                  radius: 12 * corners
+                  background: surface
+                  if canCollapse {
+                    Row {
+                      fill: width
+                      padding: [8, 8]
+                      radius: 8 * corners
+                      onTap: {
+                        haptic("light")
+                        collapsedNotices = collapsed ? collapsedNotices.filter(k => k != item.key) : collapsedNotices + [item.key]
+                        if replying == item.key { replying = "" }
+                        noticeMenu = ""
+                      }
+                      Text { text: collapsed ? "Développer" : "Réduire"; font: mono; fontSize: 12; color: accent }
+                    }
+                  }
+                  if item.clearable {
+                    Row {
+                      fill: width
+                      padding: [8, 8]
+                      radius: 8 * corners
+                      onTap: {
+                        haptic("light")
+                        noticeMenu = ""
+                        notification("snooze", item.key, 3600)
+                        snoozedUntil = max(snoozedUntil, now + 3600)
+                      }
+                      Text { text: "Masquer 1 h"; font: mono; fontSize: 12; color: accent }
+                    }
                   }
                 }
               }
             }
+            if item.clearable {
+              Box {
+                size: 32
+                radius: 9 * corners
+                background: alpha(warm, 0.10)
+                align: center
+                onTap: {
+                  if !finishing {
+                    haptic("light")
+                    notification("dismiss", item.key)
+                  }
+                }
+                Image { src: dismissIcon; size: 15; tint: warm; label: "Effacer la notification" }
+              }
+            }
+          }
+          if (item.title ?? "") != "" {
+            Text { text: item.title; font: mono; fontSize: 13; bold: true }
+          }
+          if !collapsed && showBody {
+            Text { text: body; font: mono; fontSize: 12; color: secondary }
           }
         }
-        if replying == item.key {
+
+        if !collapsed && len(item.actions ?? []) > 0 {
+          Flow {
+            fill: width
+            gap: 5
+            for action, i in item.actions {
+              Box {
+                radius: 10 * corners
+                onTap: {
+                  if !finishing {
+                    haptic("light")
+                    if action.reply {
+                      replying = replying == item.key ? "" : item.key
+                    } else {
+                      notification("action", item.key, i)
+                    }
+                  }
+                }
+                Chip { caption: action.title }
+              }
+            }
+          }
+        }
+        if !collapsed && replying == item.key && !finishing {
           Input {
             fill: width
-            padding: [94, 0, 0, 0]
-            placeholder: "reply to ${item.title}"
+            background: alpha(background, 0.46)
+            radius: 8 * corners
+            padding: [9, 6]
+            placeholder: "Écrire une réponse"
+            font: mono
+            fontSize: 13
             focus: true
             clear: true
             onSubmit: {
@@ -403,12 +821,585 @@ panel "controls" {
         }
       }
     }
+  }
 
-    if clearable > 0 {
+  component EditorArrow(index, delta) {
+    let next = index + delta
+    let enabled = next >= 0 && next < len(editorKeys)
+    Box {
+      size: 33
+      align: center
+      radius: 9 * corners
+      background: alpha(accent, 0.10)
+      opacity: enabled ? 1 : 0.40
+      onTap: {
+        if enabled {
+          haptic("light")
+          let moved = set(set(editorKeys, index, editorKeys[next]), next, editorKeys[index])
+          savedTiles = set(tileLayout, editorTab, moved)
+        }
+      }
+      Image { src: editorArrow; size: 15; rotation: delta < 0 ? 180 : 0; tint: accent; label: delta < 0 ? "Monter la tuile" : "Descendre la tuile" }
+    }
+  }
+
+  component TileEditor() {
+    Column {
+      fill: width
+      gap: 7
+
       Row {
         fill: width
-        Spacer { weight: 1 }
-        Text { text: "[ clear ]"; color: accent; onTap: notification("clear") }
+        align: center
+        gap: 7
+        padding: [2, 0]
+        Text { text: "Modifier les contrôles"; font: mono; fontSize: 16; color: accent; weight: 1 }
+        Box {
+          radius: 10 * corners
+          onTap: {
+            haptic("light")
+            editorMenu = ""
+            editing = false
+          }
+          Chip { caption: "Terminer" }
+        }
+      }
+
+      Flow {
+        fill: width
+        gap: 5
+        for position in tilePositions key position.id {
+          Box {
+            radius: 10 * corners
+            onTap: {
+              haptic("light")
+              editorMenu = ""
+              editorTab = position.id
+            }
+            Chip { caption: "${position.name} · ${len(tileLayout[position.id])}"; ink: editorTab == position.id ? accent : secondary }
+          }
+        }
+      }
+
+      if len(editorKeys) == 0 {
+        Box {
+          fill: width
+          radius: 14 * corners
+          background: glass
+          padding: [10, 8]
+          Text { text: "Aucune tuile dans cette section"; font: mono; fontSize: 12; color: secondary }
+        }
+      }
+
+      for key, index in editorKeys key key {
+        Row {
+          fill: width
+          align: center
+          gap: 4
+          padding: [8, 5]
+          background: glass
+          radius: 12 * corners
+          Text { text: tileCatalog[key].name; font: mono; fontSize: 12; weight: 1 }
+          EditorArrow { index: index; delta: -1 }
+          EditorArrow { index: index; delta: 1 }
+          Box {
+            radius: 10 * corners
+            onTap: {
+              haptic("light")
+              editorMenu = editorMenu == key ? "" : key
+            }
+            Chip { caption: "Placer" }
+            Popup {
+              visible: editorMenu == key
+              onDismiss: editorMenu = ""
+              width: min(wide - 28, 206)
+              padding: 5
+              gap: 3
+              radius: 12 * corners
+              background: surface
+              for destination in tilePositions key destination.id {
+                if destination.id != editorTab {
+                  Row {
+                    fill: width
+                    padding: [8, 8]
+                    radius: 8 * corners
+                    onTap: {
+                      haptic("light")
+                      editorMenu = ""
+                      let without = editorKeys.filter(id => id != key)
+                      savedTiles = set(set(tileLayout, editorTab, without), destination.id, tileLayout[destination.id] + [key])
+                    }
+                    Text { text: destination.action; font: mono; fontSize: 12; color: accent }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      Row {
+        fill: width
+        justify: end
+        Box {
+          radius: 10 * corners
+          onTap: {
+            haptic("light")
+            editorMenu = ""
+            editorTab = "main"
+            savedTiles = null
+          }
+          Chip { caption: "Rétablir la disposition par défaut"; ink: warm }
+        }
+      }
+    }
+  }
+
+  Box {
+    fill: true
+    frost: tileFrost
+
+    Column {
+      fill: true
+      lazy: true
+      gap: 6
+      padding: [14, 8, 14, 12]
+
+      Row {
+        fill: width
+        align: center
+        padding: [2, 0]
+        Text { text: "Contrôle"; font: mono; fontSize: 24; bold: true; color: accent; weight: 1 }
+        if !editing {
+          Box {
+            size: 38
+            radius: 12 * corners
+            background: glass
+            align: center
+            onTap: {
+              haptic("light")
+              editorTab = "main"
+              editorMenu = ""
+              editing = true
+            }
+            Image { src: editControls; size: 18; tint: accent; label: "Modifier les contrôles" }
+          }
+        }
+        Box {
+          size: 44
+          radius: 14 * corners
+          background: glass
+          align: center
+          onTap: launcher("settings")
+          Image { src: gear; size: 20; tint: accent; label: "Réglages OmaLauncher" }
+          if d.updates > 0 {
+            Box { fill: true; align: topEnd; padding: 8; Box { size: 7; radius: 4; background: red } }
+          }
+        }
+      }
+
+      if editing {
+        TileEditor { }
+      } else {
+        Grid {
+          fill: width
+          columns: 2
+          gap: 6
+          for t in primaryTiles key t.icon {
+            QuickTile { t: t }
+          }
+        }
+      }
+
+      Column {
+        visible: !editing
+        fill: width
+        gap: 2
+        padding: [10, 4]
+        radius: 14 * corners
+        background: glass
+        Row {
+          fill: width
+          align: center
+          gap: 8
+          Glyph { kind: v.muted == true ? "mute" : "sound"; ink: accent }
+          Text { text: "Volume"; width: 83; font: mono; fontSize: 12 }
+          Meter { level: volumeLevel; ink: accent; control: "volume"; stepSize: 100 / (v.steps ?? 15); weight: 1 }
+          Text {
+            text: volumeLevel != null ? "${volumeLevel} %" : "—"
+            width: 47
+            padding: [0, 7]
+            align: end
+            font: mono
+            fontSize: 12
+            color: accent
+            onTap: volume("toggle")
+          }
+        }
+        Row {
+          fill: width
+          align: center
+          gap: 8
+          radius: 10 * corners
+          onTap: { haptic("light"); settings("display") }
+          Glyph { kind: "sun"; ink: warm }
+          Text { text: "Luminosité"; width: 83; font: mono; fontSize: 12 }
+          Meter { level: m.brightness; ink: warm; model: "brightness"; weight: 1 }
+          Text {
+            text: m.brightness != null ? "${m.brightness} %" : "—"
+            width: 47
+            align: end
+            font: mono
+            fontSize: 12
+            color: warm
+          }
+        }
+      }
+
+      Column {
+        visible: !editing
+        fill: width
+        gap: 6
+        Row {
+          fill: width
+          align: center
+          gap: 8
+          padding: [11, 7]
+          background: glass
+          radius: 14 * corners
+          onTap: {
+            haptic("light")
+            let fromReveal = moreVisual
+            let wasPresent = more || moreMotion != null
+            more = !more
+            moreMotion = {at: time, from: fromReveal}
+            if more && !wasPresent { noticeReflow = {at: time, distance: -9} }
+          }
+          Text { text: "Plus de contrôles"; font: mono; fontSize: 13; color: accent; weight: 1 }
+          Box {
+            size: 15
+            rotation: more ? 180 : 0
+            animate rotation: tween(260ms, "ease")
+            Glyph { kind: "chevron"; ink: accent; d: 15 }
+          }
+        }
+
+        if more || moreMotion != null {
+          Column {
+            fill: width
+            gap: 6
+            opacity: moreVisual
+            offset: [0, (1 - moreVisual) * -8]
+            Grid {
+              fill: width
+              columns: 2
+              gap: 6
+              for t, i in secondaryTiles key t.icon {
+                QuickTile { t: t; revealIndex: i }
+              }
+            }
+            Column {
+              fill: width
+              gap: 4
+              padding: [10, 7]
+              radius: 14 * corners
+              background: glass
+              Flow {
+                fill: width
+                gap: 7
+                if energyLevel != null {
+                  Row {
+                    gap: 5
+                    align: center
+                    Glyph { kind: "charge"; ink: energyTone; d: 16 }
+                    Text { text: batteryDetail; font: mono; fontSize: 11; color: energyTone; animate color: tween(220ms, "ease") }
+                  }
+                }
+                if sim.present != null {
+                  Row {
+                    gap: 5
+                    align: center
+                    Glyph { kind: "mobile"; ink: inactive; d: 16 }
+                    Text { text: mobileDetail || "Réseau mobile"; font: mono; fontSize: 11; color: secondary }
+                  }
+                }
+              }
+            }
+            Column {
+              fill: width
+              gap: 4
+              padding: [10, 7]
+              radius: 14 * corners
+              background: glass
+              Text { text: "Volumes Android"; font: mono; fontSize: 13; color: accent; bold: true }
+              for stream in audioStreams key stream.id {
+                if stream.level != null {
+                  Row {
+                    fill: width
+                    gap: 6
+                    align: center
+                    Text { text: stream.name; width: 102; font: mono; fontSize: 11 }
+                    Meter { level: stream.level; ink: accent; control: stream.id; stepSize: 100 / (stream.steps ?? 15); weight: 1 }
+                    Text { text: "${stream.level} %"; font: mono; fontSize: 11; align: end; width: 45; color: accent }
+                  }
+                }
+              }
+              if v.output.type == "bluetooth" {
+                Row {
+                  fill: width
+                  gap: 7
+                  align: center
+                  Glyph { kind: "bluetooth"; ink: accent; d: 18 }
+                  Column {
+                    gap: 2
+                    weight: 1
+                    Text { text: v.output.name || "Sortie audio Bluetooth"; font: mono; fontSize: 12; color: foreground }
+                    if v.output.battery != null {
+                      Text { text: "Batterie · ${v.output.battery} %"; font: mono; fontSize: 11; color: warm }
+                    } else if v.output.granted == false {
+                      Text { text: "Autoriser la lecture de la batterie"; font: mono; fontSize: 11; color: accent; onTap: volume("request") }
+                    }
+                  }
+                }
+              }
+            }
+
+            Column {
+              fill: width
+              gap: 5
+              padding: [10, 7]
+              radius: 14 * corners
+              background: glass
+              Row {
+                fill: width
+                gap: 8
+                align: center
+                Text { text: "Calendrier"; font: mono; fontSize: 13; color: accent; bold: true; weight: 1 }
+                Box {
+                  radius: 10 * corners
+                  onTap: { haptic("light"); calendar("open") }
+                  Chip { caption: "Ouvrir" }
+                }
+              }
+              if agenda.granted == false {
+                Box {
+                  radius: 10 * corners
+                  onTap: calendar("request")
+                  Chip { caption: "Autoriser l’accès au calendrier" }
+                }
+              } else if agenda.granted == true && len(agenda.events) == 0 {
+                Text { text: "Aucun événement à venir"; font: mono; fontSize: 11; color: secondary }
+              } else if agenda.granted == true {
+                for event in take(agenda.events, 3) key event.id {
+                  Column {
+                    fill: width
+                    radius: 10 * corners
+                    gap: 2
+                    padding: [6, 4]
+                    onTap: { haptic("light"); calendar("open", event) }
+                    Text {
+                      text: fmtTime(event.start, event.allDay ? "EEE d MMM" : "EEE d MMM · HH:mm", null, "fr")
+                      font: mono
+                      fontSize: 11
+                      color: warm
+                    }
+                    Text { text: event.title || event.calendar || "Événement"; font: mono; fontSize: 12 }
+                    if (event.location ?? "") != "" {
+                      Text { text: event.location; font: mono; fontSize: 11; color: secondary }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      Column {
+        visible: !editing
+        fill: width
+        gap: 8
+
+        if md.available == true && (md.title ?? "") != "" {
+          Column {
+            fill: width
+            gap: 4
+            padding: 8
+            background: glass
+            radius: 14 * corners
+            Row {
+              fill: width
+              align: center
+              gap: 5
+              Art { src: md.art; d: 44 }
+              Column {
+                gap: 2
+                weight: 1
+                onTap: media("open")
+                Row {
+                  align: center
+                  gap: 5
+                  if md.playing == true {
+                    Bars { }
+                  }
+                  Text { text: md.app ?? ""; font: mono; fontSize: 10; color: md.playing == true ? accent : secondary; weight: 1 }
+                }
+                Text { text: md.title; font: mono; fontSize: 12; bold: true }
+                if (md.artist ?? "") != "" {
+                  Text { text: md.artist; font: mono; fontSize: 11; color: secondary }
+                }
+              }
+              Control { kind: "previous" }
+              Control { kind: "toggle"; big: true }
+              Control { kind: "next" }
+            }
+            if mediaPosition != null {
+              Row {
+                fill: width
+                gap: 7
+                align: center
+                MediaTime { seconds: mediaPosition }
+                Meter { level: mediaPosition; limit: mediaDuration; ink: accent; control: md.canSeek == true ? "seek" : ""; weight: 1 }
+                MediaTime { seconds: mediaDuration }
+              }
+            }
+            if len(md.actions ?? []) > 0 {
+              Flow {
+                fill: width
+                gap: 5
+                for action in md.actions key action.id {
+                  Box {
+                    radius: 10 * corners
+                    onTap: { haptic("light"); media("action", action.id) }
+                    Chip { caption: action.title }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if al.set == true {
+          Row {
+            fill: width
+            align: center
+            gap: 8
+            padding: [10, 8]
+            background: glass
+            radius: 14 * corners
+            onTap: { if al.app != null { androidApp(al.app) } }
+            Column {
+              weight: 1
+              gap: 2
+              Text { text: "Prochaine alarme"; font: mono; fontSize: 11; color: secondary }
+              Text { text: fmtTime(al.time, "EEE HH:mm"); font: mono; fontSize: 13; color: foreground }
+            }
+            Text { text: "Dans " + fmtDuration(al.time - now); font: mono; fontSize: 11; color: warm }
+          }
+        }
+
+        Column {
+          fill: width
+          gap: 5
+          offset: [0, noticeShift]
+          padding: [2, 3, 2, 0]
+          Row {
+            fill: width
+            align: center
+            gap: 6
+            Text { text: n.available == true && n.count > 0 ? "Notifications · ${n.count}" : "Notifications"; font: mono; fontSize: 18; bold: true; color: accent; weight: 1 }
+            if n.available == true && snoozedUntil > now {
+              Box {
+                radius: 10 * corners
+                onTap: { haptic("light"); notification("unsnoozeAll"); snoozedUntil = 0 }
+                Chip { caption: "Réafficher" }
+              }
+            } else if n.available == true && clearable > 0 {
+              Box {
+                radius: 10 * corners
+                onTap: {
+                  haptic("light")
+                  notification("snoozeAll", 3600)
+                  snoozedUntil = now + 3600
+                }
+                Chip { caption: "Masquer 1 h" }
+              }
+            }
+          }
+          if n.available == true && snoozedUntil > now {
+            Text { text: snoozeLeft >= 60 ? "Retour sous 1 h" : "Retour sous ${snoozeLeft} min"; font: mono; fontSize: 11; color: warm }
+          }
+          if n.available == true && canGroupNotices {
+            Row {
+              fill: width
+              justify: end
+              Box {
+                radius: 10 * corners
+                onTap: {
+                  haptic("light")
+                  groupNotices = !groupNotices
+                  noticeMenu = ""
+                  replying = ""
+                }
+                Chip { caption: groupNotices ? "Par date" : "Par application" }
+              }
+            }
+          }
+        }
+
+        if n.available == false {
+          Box {
+            radius: 10 * corners
+            offset: [0, noticeShift]
+            onTap: notification("open", "")
+            Chip { caption: "Autoriser l’accès aux notifications" }
+          }
+        } else if n.available == true && len(visibleNotices) == 0 {
+          Row {
+            fill: width
+            opacity: 0.40 + 0.60 * noticePhase
+            offset: [0, noticeShift + (1 - noticePhase) * 5]
+            radius: 15 * corners
+            background: glass
+            padding: [12, 12]
+            align: center
+            gap: 10
+            Box {
+              size: 33
+              radius: 11 * corners
+              background: alpha(warm, 0.11)
+              align: center
+              Glyph { kind: "bell"; ink: warm }
+            }
+            Text {
+              text: snoozedUntil > now ? "Notifications masquées" : "Aucune notification"
+              font: mono
+              fontSize: 13
+              color: secondary
+              weight: 1
+            }
+          }
+        }
+      }
+
+      for row in (editing ? [] : noticeRows) key row.id {
+        if row.group != null {
+          NoticeGroup { row: row }
+        } else {
+          NoticeCard { item: row.item }
+        }
+      }
+
+      if !editing && clearable > 0 {
+        Row {
+          fill: width
+          justify: end
+          offset: [0, noticeShift]
+          Box {
+            radius: 10 * corners
+            onTap: notification("clear")
+            Chip { caption: "Tout effacer"; ink: warm }
+          }
+        }
       }
     }
   }

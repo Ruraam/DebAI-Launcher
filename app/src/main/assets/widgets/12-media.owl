@@ -1,0 +1,152 @@
+widget "media" {
+  meta { owl: 23; description: "Contrôle multimédia compact : titre, artiste, progression et commandes"; version: "1.1"; license: "MIT"; category: "fun" }
+
+  size: 3x2
+  minSize: 3x2
+  padding: 8
+
+  fps: modes.saver ? 12 : 20
+  source m = android.media
+  source modes = android.modes
+  state pressedControl = ""
+
+  let has = m != null && m.title != null
+  let allowed = m == null || m.available != false
+  let active = has && allowed
+  let dur = num(m.duration, 0)
+  let pos = num(m.position, null)
+  let timed = active && dur > 0 && pos != null && pos >= 0
+
+  onTap: { haptic("light"); media("open") }
+
+  component Control(kind, big = false, enabled = true) {
+    Box {
+      size: big ? 30 : 28
+      align: center
+      opacity: enabled ? 1 : 0.7
+      scale: pressedControl == kind && enabled ? 0.91 : 1
+      animate scale: tween(160ms, "out")
+      onPress: pressedControl = kind
+      onRelease: pressedControl = ""
+      onTap: if enabled { haptic("light"); media(kind) }
+      Canvas {
+        width: 24
+        height: 24
+        let cx = 12
+        let cy = 12
+        let d = 24
+        let c = foreground
+        if kind == "toggle" {
+          circle(cx, cy, 11.5, fill: alpha(c, 0.9))
+          if m.playing == true {
+            rect(cx - d * 0.15, cy - d * 0.18, d * 0.11, d * 0.36, radius: d * 0.03, fill: background)
+            rect(cx + d * 0.04, cy - d * 0.18, d * 0.11, d * 0.36, radius: d * 0.03, fill: background)
+          } else {
+            path([[cx - d * 0.12, cy - d * 0.2], [cx + d * 0.21, cy], [cx - d * 0.12, cy + d * 0.2]], closed: true, fill: background)
+          }
+        } else if kind == "next" {
+          rect(cx + d * 0.14, cy - d * 0.2, d * 0.08, d * 0.4, radius: d * 0.03, fill: c)
+          path([[cx - d * 0.18, cy - d * 0.2], [cx + d * 0.12, cy], [cx - d * 0.18, cy + d * 0.2]], closed: true, fill: c)
+        } else {
+          rect(cx - d * 0.22, cy - d * 0.2, d * 0.08, d * 0.4, radius: d * 0.03, fill: c)
+          path([[cx + d * 0.18, cy - d * 0.2], [cx - d * 0.12, cy], [cx + d * 0.18, cy + d * 0.2]], closed: true, fill: c)
+        }
+      }
+    }
+  }
+
+  component Art(src, d) {
+    Box {
+      size: d
+      radius: 8
+      clip: true
+      align: center
+      if src != null {
+        Image { src: src; fit: cover; fill: true }
+      } else {
+        Box {
+          align: center
+          Canvas {
+            width: 24
+            height: 24
+            let c = alpha(accent, 0.9)
+            // music note
+            circle(8, 17, 3.5, fill: c)
+            rect(11, 6, 1.8, 11.5, fill: c)
+            path([[12.8, 6], [18, 8], [17, 12], [12.8, 10]], closed: true, fill: c)
+          }
+        }
+      }
+    }
+  }
+
+  component PlaybackPulse() {
+    Box {
+      size: 14
+      align: center
+      radius: 4 * corners
+      background: alpha(background, 0.87)
+      Canvas {
+        size: 10
+        for i in range(3) {
+          let h = 2.5 + (sin(time * (5.5 + i) + i * 1.8) * 0.5 + 0.5) * 5
+          rect(1 + i * 3, 9 - h, 1.6, h, radius: 0.7, fill: accent)
+        }
+      }
+    }
+  }
+
+  Box {
+    Column {
+      padding: [4, 0]
+      gap: 4
+      fill: true
+      justify: center
+
+      Row {
+        gap: 8
+        align: center
+        fill: width
+        Box {
+          size: 40
+          Art { src: active ? m.art : null; d: 40 }
+          if active && m.playing == true {
+            Box { fill: true; align: bottomEnd; PlaybackPulse { } }
+          }
+        }
+        Column {
+          weight: 1
+          gap: 1
+          justify: center
+          if active {
+            Text { text: m.title; fontSize: 11; bold: true; color: foreground; maxLines: 2 }
+            if m.artist != null && m.artist != "" {
+              Text { text: m.artist; fontSize: 9; color: alpha(foreground, 0.68); maxLines: 1 }
+            }
+          } else {
+            Text { text: "Aucune lecture"; style: body; bold: true; color: foreground; maxLines: 1 }
+            Text { text: "En attente"; style: label; color: alpha(foreground, 0.68); maxLines: 1 }
+          }
+        }
+      }
+
+      Box {
+        fill: width
+        height: 3
+        if timed {
+          Progress { value: min(pos, dur); max: dur; color: m.playing == true ? accent : alpha(accent, 0.70); animate color: tween(220ms, "ease"); track: alpha(foreground, 0.10); height: 3; fill: width; animate value: tween(800ms, "linear") }
+        }
+      }
+
+      Row {
+        fill: width
+        gap: 10
+        align: center
+        justify: center
+        Control { kind: "previous"; enabled: active }
+        Control { kind: "toggle"; big: true; enabled: active }
+        Control { kind: "next"; enabled: active }
+      }
+    }
+  }
+}

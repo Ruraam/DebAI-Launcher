@@ -8,5 +8,6 @@ widget "terminal" {
   meta { owl: 2 }
 
   // A real shell in the tile. Tap it to type; tap outside it or press Back to let go.
+  // DebAI/Debian: no zsh in the rootfs, so the launcher's default shell (bash) is used.
   Terminal { }
 }

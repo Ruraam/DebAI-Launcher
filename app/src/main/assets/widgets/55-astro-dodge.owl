@@ -1,0 +1,204 @@
+widget "astro dodge" {
+  meta { owl: 21; description: "Esquivez les météores et attrapez les étoiles"; category: "fun" }
+  page: 2
+  order: 2
+  size: 5x6
+  minSize: 3x3
+  padding: 0
+  fps: playing ? 30 : 12
+  lock: playing
+
+  state playing = false
+  state over = false
+  state score = 0
+  state best = 0 persist
+  state lives = 3
+  state sx = 180
+  state items = []
+  state sparks = []
+  state nextId = 0
+  state spawnAt = 0
+  state gt = 0
+  state shake = 0
+
+  let W = tileWidth ?? 360
+  let H = tileHeight ?? 480
+  let shipY = H - 52
+  let shipR = 14
+
+  every frame {
+    if playing {
+      gt = gt + dt
+      shake = max(0, shake - dt * 4)
+
+      // Spawn falling items.
+      if gt >= spawnAt {
+        let roll = random()
+        let kind = roll < 0.22 ? "star" : "rock"
+        let r = kind == "star" ? 10 : 12 + random() * 10
+        items = items + [{id: nextId, kind: kind, x: 24 + random() * (W - 48), y: -20, vy: 90 + random() * 70 + min(gt * 2.5, 90), r: r, spin: random() * 6.28}]
+        nextId = nextId + 1
+        spawnAt = gt + max(0.28, 0.85 - gt / 80)
+      }
+
+      // Move items.
+      items = items.map(it => merge(it, {y: it.y + it.vy * dt, spin: it.spin + dt * 2}))
+      items = items.filter(it => it.y < H + 40)
+
+      // Collisions.
+      let hitRock = items.find(it => it.kind == "rock" && (it.x - sx) * (it.x - sx) + (it.y - shipY) * (it.y - shipY) < (it.r + shipR) * (it.r + shipR))
+      let gotStar = items.find(it => it.kind == "star" && (it.x - sx) * (it.x - sx) + (it.y - shipY) * (it.y - shipY) < (it.r + shipR + 4) * (it.r + shipR + 4))
+
+      if gotStar != null {
+        score = score + 1
+        best = max(best, score)
+        items = items.filter(it => it.id != gotStar.id)
+        let burst = sparks + range(10).map(j => {x: gotStar.x, y: gotStar.y, vx: (random() - 0.5) * 180, vy: (random() - 0.5) * 180, life: 0.4 + random() * 0.3, c: j % 2 == 0 ? yellow : accent})
+        sparks = drop(burst, max(0, len(burst) - 120))
+      }
+
+      if hitRock != null {
+        lives = lives - 1
+        shake = 1
+        items = items.filter(it => it.id != hitRock.id)
+        let boom = sparks + range(18).map(j => {x: hitRock.x, y: hitRock.y, vx: (random() - 0.5) * 260, vy: (random() - 0.5) * 260, life: 0.5 + random() * 0.4, c: j % 2 == 0 ? red : orange})
+        sparks = drop(boom, max(0, len(boom) - 120))
+        if lives <= 0 {
+          playing = false
+          over = true
+          best = max(best, score)
+        }
+      }
+
+      // Particles.
+      sparks = sparks.map(p => merge(p, {x: p.x + p.vx * dt, y: p.y + p.vy * dt, vx: p.vx * (1 - 2 * dt), vy: p.vy * (1 - 2 * dt), life: p.life - dt})).filter(p => p.life > 0)
+    } else {
+      // Idle sparkle drift.
+      sparks = sparks.map(p => merge(p, {x: p.x + p.vx * dt, y: p.y + p.vy * dt, life: p.life - dt})).filter(p => p.life > 0)
+    }
+  }
+
+  Box {
+    fill: true
+
+    onTap: {
+      if !playing {
+        playing = true
+        over = false
+        score = 0
+        lives = 3
+        sx = W / 2
+        items = []
+        sparks = []
+        nextId = 0
+        spawnAt = 0
+        gt = 0
+        shake = 0
+      }
+    }
+
+    onDrag: {
+      if playing {
+        sx = clamp(sx + dx, 24, W - 24)
+      }
+    }
+
+    Canvas {
+      fill: true
+      let ox = shake > 0 ? sin(time * 60) * shake * 4 : 0
+      let oy = shake > 0 ? cos(time * 50) * shake * 3 : 0
+      translate(ox, oy) {
+        // Starfield.
+        for i in range(28) {
+          let px = hash(i, 1) * width
+          let py = (hash(i, 2) * height + time * (8 + hash(i, 3) * 18)) % height
+          let tw = 0.3 + 0.7 * (0.5 + 0.5 * sin(time * (1.2 + hash(i, 4)) + i))
+          circle(px, py, 1 + hash(i, 5) * 1.5, fill: alpha(foreground, 0.15 + tw * 0.45))
+        }
+
+        // Falling items.
+        for it in items {
+          if it.kind == "star" {
+            let g = 6 + 2 * sin(time * 6 + it.spin)
+            circle(it.x, it.y, g + 5, fill: alpha(yellow, 0.12))
+            text("*", it.x, it.y, size: 18, align: center, color: yellow)
+          } else {
+            circle(it.x, it.y, it.r + 4, fill: alpha(red, 0.08))
+            circle(it.x, it.y, it.r, fill: radial(it.x - it.r * 0.3, it.y - it.r * 0.3, it.r, [alpha(orange, 0.9), alpha(red, 0.7)]))
+            circle(it.x, it.y, it.r, stroke: alpha(red, 0.8), width: 1.5)
+            circle(it.x - it.r * 0.25, it.y - it.r * 0.25, it.r * 0.28, fill: alpha(foreground, 0.18))
+          }
+        }
+
+        // Sparks.
+        for p in sparks {
+          circle(p.x, p.y, 2 + p.life * 2, fill: alpha(p.c, clamp(p.life * 1.5, 0, 1)))
+        }
+
+        // Ship.
+        let glow = playing ? 0.25 : 0.12
+        circle(sx, shipY, 22, fill: radial(sx, shipY, 22, [alpha(accent, glow), alpha(accent, 0)]))
+        line(sx, shipY - 18, sx - 14, shipY + 12, stroke: accent, width: 2.5, cap: round)
+        line(sx, shipY - 18, sx + 14, shipY + 12, stroke: accent, width: 2.5, cap: round)
+        line(sx - 14, shipY + 12, sx, shipY + 4, stroke: accent, width: 2.5, cap: round)
+        line(sx + 14, shipY + 12, sx, shipY + 4, stroke: accent, width: 2.5, cap: round)
+        circle(sx, shipY - 2, 4, fill: alpha(cyan, 0.8))
+        circle(sx, shipY - 2, 4, stroke: alpha(foreground, 0.7), width: 1)
+        if playing {
+          let flame = 8 + 6 * (0.5 + 0.5 * sin(time * 18))
+          line(sx, shipY + 8, sx, shipY + 8 + flame, stroke: orange, width: 3, cap: round)
+          line(sx, shipY + 8, sx, shipY + 8 + flame * 0.6, stroke: yellow, width: 1.5, cap: round)
+        }
+
+      }
+    }
+
+    // HUD
+    Column {
+      padding: 10
+      gap: 2
+      Row {
+        gap: 8
+        Text { text: "ASTRO ESQUIVE"; style: small; bold: true; color: alpha(foreground, 0.8); weight: 1 }
+        Text { text: "★ ${score}"; style: small; bold: true; color: yellow }
+      }
+      Row {
+        gap: 8
+        Text { text: "record ${best}"; style: muted; weight: 1 }
+        Text { text: join(range(max(lives, 0)).map(i => "♥"), ""); style: small; color: lives > 1 ? red : alpha(red, 0.5) }
+      }
+    }
+
+    // Start / game over overlay.
+    if !playing {
+      Column {
+        fill: true
+        align: center
+        justify: center
+        gap: 8
+        padding: 20
+        Spacer { weight: 1 }
+        Text {
+          text: over ? "FIN DE PARTIE" : "ASTRO ESQUIVE"
+          style: title
+          bold: true
+          align: center
+          color: over ? red : accent
+        }
+        Text {
+          text: over ? "score ${score}  ·  record ${best}" : "Glisse pour esquiver les météores\nAttrape les étoiles ★"
+          style: small
+          align: center
+          color: alpha(foreground, 0.75)
+        }
+        Box {
+          background: alpha(accent, 0.18)
+          radius: 10
+          padding: [8, 18]
+          Text { text: over ? "REJOUER" : "JOUER"; style: small; bold: true; color: accent; align: center }
+        }
+        Spacer { weight: 1 }
+      }
+    }
+  }
+}

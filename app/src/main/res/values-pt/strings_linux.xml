@@ -188,6 +188,7 @@
     <string name="licenses_use_kotlin">runtime da linguagem</string>
     <string name="licenses_use_commons_compress">descompacta os downloads</string>
     <string name="licenses_use_androidsvg">desenha ícones SVG</string>
+    <string name="licenses_use_debian_logo">logotipo da distribuição mostrado no widget Fetch</string>
     <string name="licenses_use_zxing">desenha os QR codes com que os widgets são compartilhados</string>
     <string name="licenses_use_json">lê e escreve JSON</string>
     <string name="licenses_use_ghostty">motor do omaterminal</string>

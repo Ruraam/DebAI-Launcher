@@ -238,6 +238,7 @@
     <string name="licenses_use_kotlin">language runtime</string>
     <string name="licenses_use_commons_compress">unpacks downloads</string>
     <string name="licenses_use_androidsvg">draws SVG icons</string>
+    <string name="licenses_use_debian_logo">distro logo shown in the Fetch widget</string>
     <string name="licenses_use_zxing">draws the QR codes widgets are shared with</string>
     <string name="licenses_use_json">reads and writes JSON</string>
     <string name="licenses_use_ghostty">omaterminal’s engine</string>
