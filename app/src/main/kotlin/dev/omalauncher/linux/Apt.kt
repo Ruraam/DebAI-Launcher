@@ -62,6 +62,8 @@ class Apt(
 
     private val statusFile = File(proot.rootfs, "var/lib/dpkg/status")
 
+    private val debupSearchCache = HashMap<String, List<Package>>()
+
     suspend fun search(query: String): List<Package> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
@@ -81,7 +83,11 @@ class Apt(
         if (q.length < 3) return withVersions
         val tracked = debupTracked()
         val byRepo = tracked.entries.associateBy({ it.value }, { it.key })
-        val curated = parseDebupSearch(output("dbp -s ${shellQuote(q)}", timeoutSeconds = 90))
+        val curated =
+            debupSearchCache.getOrPut(q) {
+                if (debupSearchCache.size > 64) debupSearchCache.clear()
+                parseDebupSearch(output("dbp -s ${shellQuote(q)}", timeoutSeconds = 90))
+            }
         val extra =
             curated
                 .filter { c -> withVersions.none { it.name == c.name } }

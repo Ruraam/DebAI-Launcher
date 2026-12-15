@@ -6,7 +6,7 @@ widget "cyber system" {
   size: 3x3
   minSize: 3x2
 
-  fps: 30
+  fps: gaugeMotion != null || pressed ? 30 : 0
   source bat = android.battery
   source sys = android.system every 5s
   source net = android.network every 2s

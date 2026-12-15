@@ -5,7 +5,7 @@ widget "fetch" {
   minSize: 2x2
   meta { description: "Votre téléphone en un coup d'œil, style fastfetch, avec ou sans Linux : CPU, mémoire, stockage, batterie et thème, plus les paquets Debian une fois Linux installé. Touchez pour tous les détails"; version: "1.12-debai1"; license: "MIT"; category: "system"; owl: 27 }
 
-  fps: 30
+  fps: startedAt != null || finishAt != null ? 30 : 0
 
   // What it says, in the phone's language where it has a set. Words fastfetch and Linux use as names (os, host,
   // kernel, cpu, shell) stay as they are. Android's battery words come in English, so a set names them itself.
