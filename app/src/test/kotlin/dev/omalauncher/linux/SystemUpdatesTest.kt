@@ -75,8 +75,9 @@ class SystemUpdatesTest {
         val process = ProcessBuilder(cmd).redirectErrorStream(true)
         process.environment()["PATH"] = "${bin.path}:/usr/bin:/bin"
         process.environment()["HOME"] = dir.absolutePath
-        val out = process.start().inputStream.bufferedReader().use { it.readText() }
-        return process.waitFor() to out
+        val started = process.start()
+        val out = started.inputStream.bufferedReader().use { it.readText() }
+        return started.waitFor() to out
     }
 
     @Test fun scriptReportsNothingWhenBothSourcesAreCurrent() {
