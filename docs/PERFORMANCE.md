@@ -106,7 +106,8 @@ Findings:
 - Remaining preview delta versus upstream is therefore attributed to
   the larger personalized tree being evaluated and drawn for the
   preview; attributing it to specific frames (open, tab switch,
-  scroll) needs real frame traces.
+  scroll) needs real frame traces. (The Android tab measures the same
+  ~1005 ms, so tab content is not the driver either.)
 
 Profiling availability, checked 2026-12-15: `adb` exists in the guest
 and its server starts, but no device is reachable — USB is absent
