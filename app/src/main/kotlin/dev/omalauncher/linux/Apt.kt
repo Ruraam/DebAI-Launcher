@@ -180,7 +180,41 @@ class Apt(
     suspend fun debupInstall(
         name: String,
         repo: String,
-    ): Boolean = run(name, R.string.linux_job_installing, "dbp -i -y ${shellQuote(repo)}")
+    ): Boolean {
+        val planId = jsonPlanId(name, R.string.linux_job_installing, "install", repo)
+        if (planId != null) {
+            return run(name, R.string.linux_job_installing, "dbp --json install --apply ${shellQuote(planId)}")
+        }
+        return run(name, R.string.linux_job_installing, "dbp -i -y ${shellQuote(repo)}")
+    }
+
+    private suspend fun jsonPlanId(
+        name: String,
+        @StringRes action: Int,
+        command: String,
+        target: String,
+    ): String? {
+        val (ok, tail) = runCapturing(name, action, "dbp --json $command ${shellQuote(target)}")
+        if (!ok) return null
+        return DebupJson.parsePlanId(tail.joinToString("\n"))
+    }
+
+    private suspend fun runCapturing(
+        name: String,
+        @StringRes action: Int,
+        script: String,
+    ): Pair<Boolean, List<String>> {
+        val (ok, tail) = proot.trackedJob(action, script, lock) { state ->
+            when (state) {
+                is JobState.Idle -> states.remove(name)
+                is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
+                is JobState.Failed -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
+            }
+        }
+        Log.i(TAG, "${context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
+        revision.intValue++
+        return ok to tail.toList()
+    }
 
     suspend fun remove(name: String): Boolean {
         val prot = protectedNames()
@@ -195,7 +229,12 @@ class Apt(
             return false
         }
         return if (name in debupTracked()) {
-            run(name, R.string.linux_job_removing, "dbp -r -y ${shellQuote(name)}")
+            val planId = jsonPlanId(name, R.string.linux_job_removing, "remove", name)
+            if (planId != null) {
+                run(name, R.string.linux_job_removing, "dbp --json remove --apply ${shellQuote(planId)}")
+            } else {
+                run(name, R.string.linux_job_removing, "dbp -r -y ${shellQuote(name)}")
+            }
         } else {
             run(name, R.string.linux_job_removing, "DEBIAN_FRONTEND=noninteractive apt-get purge -y --auto-remove ${shellQuote(name)} && rm -rf /var/cache/apt/archives/*.deb")
         }
@@ -254,7 +293,13 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Boolean {
-        val (ok, _) = proot.trackedJob(action, script, lock) { if (it == JobState.Idle) states.remove(name) else states[name] = it }
+        val (ok, _) = proot.trackedJob(action, script, lock) { state ->
+            when (state) {
+                is JobState.Idle -> states.remove(name)
+                is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
+                is JobState.Failed -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
+            }
+        }
         Log.i(TAG, "${context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
         revision.intValue++
         return ok

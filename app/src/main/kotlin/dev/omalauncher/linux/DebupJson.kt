@@ -1,6 +1,26 @@
 package dev.omalauncher.linux
 
 internal object DebupJson {
+    fun parsePlanId(out: String): String? {
+        val last = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.lastOrNull() ?: return null
+        val root = runCatching { Parser(last).parse() }.getOrNull() as? Map<*, *> ?: return null
+        return ((root["plan"] as? Map<*, *>)?.get("transaction_id") as? String)?.takeIf { it.isNotEmpty() }
+    }
+
+    fun eventText(line: String): String {
+        val parsed = runCatching { Parser(line).parse() }.getOrNull() as? Map<*, *> ?: return line
+        parsed["event"]?.let { return "debup: ${parsed["stage"] ?: it}" }
+        if ((parsed["schema"] as? Number)?.toLong() == 1L) {
+            return when {
+                parsed["action"] == "plan" -> "debup: plan ready"
+                parsed["applied"] == true -> "debup: finished"
+                parsed["complete"] == true -> "debup: finished"
+                else -> "debup: failed"
+            }
+        }
+        return line
+    }
+
     fun parseSearchResults(out: String): List<Package>? {
         val root = runCatching { Parser(out).parse() }.getOrNull() as? Map<*, *> ?: return null
         if ((root["schema"] as? Number)?.toLong() != 1L) return null

@@ -32,6 +32,31 @@ class DebupJsonTest {
         assertTrue(github?.updateAvailable == true)
     }
 
+    @Test fun readsPlanIdFromTransactionOutput() {
+        val out =
+            "{\"event\":\"stage\",\"stage\":\"simulating\",\"transaction_id\":\"t-1\"}\n" +
+                "{\"schema\":1,\"command\":\"install\",\"action\":\"plan\",\"plan\":{\"transaction_id\":\"t-1\"},\"complete\":true}\n"
+        assertEquals("t-1", DebupJson.parsePlanId(out))
+        assertEquals(null, DebupJson.parsePlanId("{\"schema\":1,\"plan\":null}"))
+        assertEquals(null, DebupJson.parsePlanId("not json"))
+    }
+
+    @Test fun translatesTransactionEventsForLogs() {
+        assertEquals(
+            "debup: simulating",
+            DebupJson.eventText("{\"event\":\"stage\",\"stage\":\"simulating\",\"transaction_id\":\"t-1\"}"),
+        )
+        assertEquals(
+            "debup: plan ready",
+            DebupJson.eventText("{\"schema\":1,\"command\":\"install\",\"action\":\"plan\",\"plan\":{},\"applied\":false,\"complete\":true}"),
+        )
+        assertEquals(
+            "debup: finished",
+            DebupJson.eventText("{\"schema\":1,\"command\":\"install\",\"action\":\"apply\",\"applied\":true,\"complete\":true}"),
+        )
+        assertEquals("plain apt output line", DebupJson.eventText("plain apt output line"))
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))
