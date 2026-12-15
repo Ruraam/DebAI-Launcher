@@ -59,6 +59,9 @@ WORK_DIR="${WORK_DIR:-}"
 CREATED_WORK=""
 if [ -z "$WORK_DIR" ]; then
   WORK_DIR="$(mktemp -d)"
+  # mmdebstrap's unshare mode writes as the mapped namespace user; a
+  # 0700 mktemp directory is not writable from inside that namespace.
+  chmod 755 "$WORK_DIR"
   CREATED_WORK=1
 fi
 cleanup() {
@@ -68,14 +71,13 @@ cleanup() {
 }
 trap cleanup EXIT
 ROOTFS_DIR="$WORK_DIR/rootfs"
-mkdir -p "$ROOTFS_DIR"
 
 INCLUDE_CSV="$(IFS=,; echo "${PACKAGES[*]}")"
 
 echo "==> mmdebstrap: $SUITE $ARCH (version $ROOTFS_VERSION) -> $ROOTFS_DIR"
 START_SECONDS=$SECONDS
 mmdebstrap \
-  --mode=unshare \
+  --mode="${MMDEBSTRAP_MODE:-unshare}" \
   --format=directory \
   --architectures="$ARCH" \
   --variant=minbase \
