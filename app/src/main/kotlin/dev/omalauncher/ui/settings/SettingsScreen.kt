@@ -323,12 +323,35 @@ private fun LinuxUpdatesRows(runtime: Runtime) {
             working -> listOf(stringResource(R.string.settings_updating))
             updates.checking -> listOf(stringResource(R.string.settings_checking))
             pending == null -> listOf(stringResource(R.string.settings_not_checked))
-            pending.error != null -> listOf(stringResource(pending.error))
-            pending.count == 0 -> listOf(stringResource(R.string.settings_up_to_date, ago(pending.checkedAt)))
-            else -> pending.tools.map { "${it.name} ${it.current} → ${it.latest}" } + pending.packages
+            else -> {
+                val out = ArrayList<String>()
+                if (pending.aptError) {
+                    out.add(stringResource(R.string.settings_updates_apt_failed))
+                } else {
+                    out.add(pluralStringResource(R.plurals.settings_updates_apt_count, pending.packages.size, pending.packages.size))
+                }
+                if (pending.debupError) {
+                    out.add(stringResource(R.string.settings_updates_debup_failed))
+                } else {
+                    out.add(pluralStringResource(R.plurals.settings_updates_debup_count, pending.debup.size, pending.debup.size))
+                }
+                if (pending.toolsError) out.add(stringResource(R.string.linux_updates_unreachable))
+                if (pending.complete) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
+                if (pending.complete && pending.count == 0) out.add(stringResource(R.string.settings_up_to_date, ago(pending.checkedAt)))
+                out.addAll(pending.tools.map { "${it.name} ${it.current} → ${it.latest}" })
+                out.addAll(pending.packages)
+                out.addAll(pending.debup.map { "${it.name} ${it.installed} → ${it.available}" })
+                out
+            }
         }
     val ready = (pending?.count ?: 0) > 0 && !working && !updates.checking
     UpdateLines(lines, ready) { runtime.updateSystem() }
+    if (updates.updateBlocked) {
+        BasicText(
+            stringResource(R.string.linux_updates_blocked),
+            style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+        )
+    }
     JobLog(job)
 }
 

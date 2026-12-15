@@ -6,7 +6,7 @@ widget "folder apps" {
   size: 2x1
   minSize: 2x1
 
-  fps: 30
+  fps: menu || folderPressed || popupMotion != null ? 30 : 0
   source apps = android.apps
   source ambianceClock = clock every 5m
   state ambientOn = false persist

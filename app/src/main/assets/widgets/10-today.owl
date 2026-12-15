@@ -500,7 +500,7 @@ widget "today" {
     }
   }
 
-  fps: 30
+  fps: startedAt != null || finishAt != null || weatherPressed ? 30 : 0
   source now = clock every 1m
   // The date on two lines with the forecast row under it needs about 195dp; a 3x3 squeezed by an extra row
   // (190 on a Pixel 9a) cut the forecast off.

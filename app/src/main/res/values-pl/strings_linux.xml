@@ -57,6 +57,7 @@
     <!-- %1$s: the start of a shell command, %2$d: its exit code. -->
     <string name="linux_error_command">`%1$s` nie powiodło się (kod wyjścia %2$d)</string>
     <string name="linux_updates_title">aktualizacje linuxa</string>
+    <string name="linux_updates_update_one">aktualizuj</string>
     <string name="linux_updates_check">sprawdź</string>
     <string name="linux_updates_none">wszystko jest aktualne</string>
     <string name="linux_updates_all">zaktualizuj wszystko</string>

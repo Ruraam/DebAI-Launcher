@@ -98,6 +98,11 @@
     <string name="settings_checking">controllo…</string>
     <string name="settings_not_checked">non ancora controllato</string>
     <string name="settings_up_to_date">aggiornato · controllato %1$s</string>
+    <string name="settings_updates_apt_failed">controllo APT non riuscito</string>
+    <string name="settings_updates_debup_failed">controllo Debup non riuscito</string>
+    <string name="settings_checked_at">controllato %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d aggiornamento APT disponibile</item><item quantity="other">%1$d aggiornamenti APT disponibili</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d aggiornamento Debup disponibile</item><item quantity="other">%1$d aggiornamenti Debup disponibili</item></plurals>
     <string name="settings_store_unreachable">impossibile raggiungere lo store</string>
     <string name="settings_updates_held">modificati, quindi non aggiornati qui: %1$s · aggiornarne uno nello store sostituisce le tue modifiche</string>
     <string name="settings_more_lines">+%1$d altri</string>

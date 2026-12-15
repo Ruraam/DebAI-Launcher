@@ -99,6 +99,11 @@
     <string name="settings_checking">перевірка…</string>
     <string name="settings_not_checked">ще не перевірено</string>
     <string name="settings_up_to_date">усе оновлено · перевірено %1$s</string>
+    <string name="settings_updates_apt_failed">перевірка APT не вдалася</string>
+    <string name="settings_updates_debup_failed">перевірка Debup не вдалася</string>
+    <string name="settings_checked_at">перевірено %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d оновлення APT доступно</item><item quantity="few">%1$d оновлення APT доступні</item><item quantity="many">%1$d оновлень APT доступно</item><item quantity="other">%1$d оновлень APT доступно</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d оновлення Debup доступно</item><item quantity="few">%1$d оновлення Debup доступні</item><item quantity="many">%1$d оновлень Debup доступно</item><item quantity="other">%1$d оновлень Debup доступно</item></plurals>
     <string name="settings_store_unreachable">не вдалося зв\'язатися з магазином</string>
     <string name="settings_updates_held">змінені вами, тож тут не оновлюються: %1$s · оновлення в магазині замінить ваші зміни</string>
     <string name="settings_more_lines">ще %1$d</string>

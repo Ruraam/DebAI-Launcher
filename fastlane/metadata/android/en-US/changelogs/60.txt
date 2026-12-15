@@ -1,0 +1,1 @@
+Linux updates now check Debian and Debup-tracked packages together everywhere (Settings, Packages, the drawer shortcut), with per-source counts and errors. Idle widgets also stop redrawing thirty times a second.

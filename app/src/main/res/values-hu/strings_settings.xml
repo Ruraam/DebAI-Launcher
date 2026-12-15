@@ -93,6 +93,11 @@
     <string name="settings_checking">ellenőrzés…</string>
     <string name="settings_not_checked">még nem volt ellenőrizve</string>
     <string name="settings_up_to_date">naprakész · ellenőrizve: %1$s</string>
+    <string name="settings_updates_apt_failed">az APT-ellenőrzés sikertelen</string>
+    <string name="settings_updates_debup_failed">a Debup-ellenőrzés sikertelen</string>
+    <string name="settings_checked_at">ellenőrizve: %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d APT-frissítés érhető el</item><item quantity="other">%1$d APT-frissítés érhető el</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d Debup-frissítés érhető el</item><item quantity="other">%1$d Debup-frissítés érhető el</item></plurals>
     <string name="settings_store_unreachable">az áruház nem érhető el</string>
     <string name="settings_updates_held">szerkesztve, ezért itt nem frissül: %1$s · az áruházból való frissítés felülírja a módosításait</string>
     <string name="settings_more_lines">még %1$d</string>

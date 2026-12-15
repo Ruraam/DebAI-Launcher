@@ -6,7 +6,7 @@ out=${2:-debai-guest_${version}_all.deb}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/usr/local/bin" "$stage/root/.local/share/omalauncher-timemachine" "$stage/root/.local/share/omalauncher" "$stage/usr/share/doc/debai-guest" "$stage/DEBIAN"
-for pair in omalauncher omalauncher-link omalauncher-sync owl-check owl-send; do
+for pair in omalauncher omalauncher-link omalauncher-sync owl-check owl-send debup-updates; do
     install -m 755 "app/src/main/assets/$pair.sh" "$stage/usr/local/bin/$pair"
 done
 install -m 755 app/src/main/assets/bwrap-shim.sh "$stage/usr/local/bin/bwrap"

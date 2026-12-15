@@ -97,6 +97,11 @@
     <string name="settings_checking">kontrol ediliyor…</string>
     <string name="settings_not_checked">henüz kontrol edilmedi</string>
     <string name="settings_up_to_date">güncel · son kontrol: %1$s</string>
+    <string name="settings_updates_apt_failed">APT denetimi başarısız</string>
+    <string name="settings_updates_debup_failed">Debup denetimi başarısız</string>
+    <string name="settings_checked_at">kontrol edildi %1$s</string>
+    <plurals name="settings_updates_apt_count"><item quantity="one">%1$d APT güncellemesi kullanılabilir</item><item quantity="other">%1$d APT güncellemesi kullanılabilir</item></plurals>
+    <plurals name="settings_updates_debup_count"><item quantity="one">%1$d Debup güncellemesi kullanılabilir</item><item quantity="other">%1$d Debup güncellemesi kullanılabilir</item></plurals>
     <string name="settings_store_unreachable">mağazaya ulaşılamadı</string>
     <string name="settings_updates_held">düzenlendiği için burada güncellenmedi: %1$s · birini mağazadan güncellersen değişikliklerin silinir</string>
     <string name="settings_more_lines">+%1$d daha</string>
