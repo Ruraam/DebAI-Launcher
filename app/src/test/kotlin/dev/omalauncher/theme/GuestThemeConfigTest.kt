@@ -9,9 +9,9 @@ import java.nio.file.Files
 
 class GuestThemeConfigTest {
     @Test fun btopWrapperIsValidShellWithoutConfigFlag() {
-        assertFalse(GuestThemeConfig.BTOP, " -c " in GuestThemeConfig.BTOP)
+        assertFalse(BTOP_WRAPPER, " -c " in BTOP_WRAPPER)
         val script = File(Files.createTempDirectory("btop").toFile(), "btop")
-        script.writeText(GuestThemeConfig.BTOP)
+        script.writeText(BTOP_WRAPPER)
         val check = ProcessBuilder("sh", "-n", script.absolutePath).redirectErrorStream(true).start()
         assertEquals(check.inputStream.readBytes().toString(Charsets.UTF_8), 0, check.waitFor())
     }
@@ -30,7 +30,7 @@ class GuestThemeConfigTest {
         btop.writeText("#!/bin/sh\n{ echo \"args=\$*\"; echo \"xdg=\$XDG_CONFIG_HOME\"; } > \"$record\"\n")
         listOf(stty, btop).forEach { it.setExecutable(true) }
         val wrapper = File(dir, "btop")
-        wrapper.writeText(GuestThemeConfig.BTOP)
+        wrapper.writeText(BTOP_WRAPPER)
         val run =
             ProcessBuilder("sh", wrapper.absolutePath)
                 .directory(dir)
