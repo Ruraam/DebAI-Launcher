@@ -1,0 +1,1 @@
+Linux updates in Settings › Packages now check Debian and Debup-tracked GitHub packages together, with Essential packages protected. The app now shows as DebAI-Launcher, with a new icon and splash.
