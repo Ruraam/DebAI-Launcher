@@ -82,7 +82,7 @@ fun PackagesScreen(
             items(list, key = { "${it.repo}/${it.name}" }) { pkg ->
                 PackageRow(
                     pkg = pkg,
-                    core = pkg.name in apt.core,
+                    core = pkg.name in apt.core || pkg.name in apt.protectedPkgs,
                     state = apt.states[pkg.name] ?: JobState.Idle,
                     onInstall = { act { apt.install(pkg) } },
                     onRemove = { act { apt.remove(pkg.name) } },

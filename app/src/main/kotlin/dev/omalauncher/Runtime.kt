@@ -585,7 +585,7 @@ class Runtime(
         scope.launch {
             val removed =
                 when (removal) {
-                    is AppRemoval.Package -> pacman.remove(removal.name)
+                    is AppRemoval.Package -> apt.remove(removal.name)
                     is AppRemoval.Program -> withContext(Dispatchers.IO) { removal.file.delete() }
                     is AppRemoval.Entry -> withContext(Dispatchers.IO) { removal.file.delete() }
                 }

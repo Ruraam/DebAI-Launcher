@@ -23,7 +23,7 @@ class CliAppsTest {
         name: String,
         vararg files: String,
     ) {
-        write("var/lib/pacman/local/$name-1.0-1/files", "%FILES%\nusr/\n" + files.joinToString("\n") + "\n")
+        write("var/lib/dpkg/info/$name.list", files.joinToString("\n") { "/$it" } + "\n")
         files.filter { !it.endsWith(".desktop") }.forEach { write(it) }
     }
 
@@ -101,6 +101,14 @@ class CliAppsTest {
         entry("root/.local/share/applications/mail.desktop", "chromium --app=https://example.com")
         assertEquals(AppRemoval.Entry(File(applications, "mail.desktop")), removals()["mail"])
         assertEquals(AppRemoval.Package("chromium"), removals()["chromium"])
+    }
+
+    @Test
+    fun anEssentialPackagesAppStays() {
+        pkg("bash", "usr/bin/bash", "usr/share/applications/bash.desktop")
+        entry("usr/share/applications/bash.desktop", "bash")
+        write("var/lib/dpkg/status", "Package: bash\nStatus: install ok installed\nVersion: 5.2.37-2+b10\nEssential: yes\n\n")
+        assertEquals(emptyMap<String, AppRemoval>(), removals())
     }
 
     @Test

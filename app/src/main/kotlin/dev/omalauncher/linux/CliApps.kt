@@ -143,7 +143,12 @@ class AppRemovals(
     private val rootfs: File,
     private val applications: File,
 ) {
-    private val localDb = File(rootfs, "var/lib/pacman/local")
+    private val dpkgInfo = File(rootfs, "var/lib/dpkg/info")
+
+    private val protectedPkgs: Set<String> by lazy {
+        val status = File(rootfs, "var/lib/dpkg/status")
+        Apt.protectedFromStatus(if (status.isFile) status.readText() else "", CORE_PACKAGES)
+    }
 
     private var read: Triple<Set<String>, Set<String>, Map<String, String>>? = null
 
@@ -165,20 +170,24 @@ class AppRemovals(
             ownPrograms(app.command).firstOrNull { File(rootfs, it).existsOrIsLink() }?.let { return AppRemoval.Program(File(rootfs, it), "/$it") }
         }
         val owner = owners[app.entryPath] ?: if (app.isCli) owners[app.programPath] else null
-        if (owner != null) return AppRemoval.Package(owner).takeIf { owner !in PROTECTED_PACKAGES }
+        if (owner != null) return AppRemoval.Package(owner).takeIf { owner !in protectedPkgs }
         return File(applications, "${app.id}.desktop").takeIf { !app.isCli && it.existsOrIsLink() }?.let(AppRemoval::Entry)
     }
 
     @Synchronized
     private fun owners(paths: Set<String>): Map<String, String> {
-        val packages = localDb.list().orEmpty().toSet()
-        read?.let { (db, asked, found) -> if (db == packages && asked == paths) return found }
+        val lists = dpkgInfo.listFiles { f -> f.isFile && f.name.endsWith(".list") }.orEmpty()
+        val stamp = lists.mapTo(HashSet()) { it.name }
+        read?.let { (db, asked, found) -> if (db == stamp && asked == paths) return found }
         val found = HashMap<String, String>()
-        for (dir in packages) {
-            val files = File(localDb, "$dir/files").takeIf { it.isFile } ?: continue
-            files.forEachLine { if (it in paths) found[it] = packageName(dir) }
+        for (file in lists) {
+            val owner = file.name.removeSuffix(".list").substringBefore(':')
+            file.forEachLine { line ->
+                val path = line.trim().removePrefix("/")
+                if (path in paths) found[path] = owner
+            }
         }
-        read = Triple(packages, paths, found)
+        read = Triple(stamp, paths, found)
         return found
     }
 }
