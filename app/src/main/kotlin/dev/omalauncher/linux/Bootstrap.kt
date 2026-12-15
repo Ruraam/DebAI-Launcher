@@ -582,7 +582,7 @@ class Bootstrap(
     }
 
     private fun installDebup() {
-        val target = File(proot.rootfs, "tmp/$DEBUP_DEB")
+        val target = proot.hostFile("/tmp/$DEBUP_DEB")
         val tmp = File(target.parentFile, ".debup.download")
         val digest = MessageDigest.getInstance("SHA-256")
         val conn = openHttp(DEBUP_URL, connectTimeout = 10_000, readTimeout = 20_000)
