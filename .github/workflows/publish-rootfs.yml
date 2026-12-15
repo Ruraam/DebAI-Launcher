@@ -1,0 +1,61 @@
+name: Publish validated rootfs release
+
+# Controlled publication: this workflow only releases the exact artifact
+# bytes produced by a previous, successful build-rootfs.yml run. It never
+# rebuilds, so the published tarball is byte-identical to the validated
+# one whose SHA-256 was pinned in the Android bootstrap.
+#
+# Usage: dispatch with the run_id of a green build-rootfs run and the
+# version label that run used. Fails if the release tag already exists.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run ID of the successful build-rootfs workflow run"
+        required: true
+      version:
+        description: "Version label used by that run (release tag rootfs-v<version>)"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish rootfs release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download the validated artifact from the given run
+        uses: actions/download-artifact@v4
+        with:
+          name: debian-rootfs-${{ inputs.version }}
+          path: dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify integrity before publishing
+        run: |
+          cd dist
+          sha256sum -c debian-trixie-arm64.tar.gz.sha256
+          ls -l
+          cat debian-trixie-arm64.sizes.txt
+
+      - name: Create the GitHub Release with the exact validated bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="rootfs-v${{ inputs.version }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists; rootfs versions are immutable"
+            exit 1
+          fi
+          gh release create "$tag" \
+            dist/debian-trixie-arm64.tar.gz \
+            dist/debian-trixie-arm64.tar.gz.sha256 \
+            dist/debian-trixie-arm64.manifest.txt \
+            dist/debian-trixie-arm64.sizes.txt \
+            --title "Debian rootfs $tag" \
+            --notes "Debian 13 (trixie) arm64 rootfs for DebAI-Launcher, built by scripts/build-debian-rootfs.sh and validated in a chroot on ubuntu-24.04-arm. SHA-256 in debian-trixie-arm64.tar.gz.sha256 is the value pinned in the Android bootstrap."

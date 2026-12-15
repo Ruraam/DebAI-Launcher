@@ -1,0 +1,126 @@
+name: Build and validate Debian rootfs
+
+# Builds the rootfs on a native ARM64 runner (no QEMU emulation of
+# maintainer scripts), validates it in a chroot, and uploads it as a
+# workflow artifact. This workflow never publishes a release: publishing
+# is a separate, manually dispatched workflow (publish-rootfs.yml) that
+# releases exactly the artifact bytes a validated run produced.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Rootfs version label (recorded in the sizes file)"
+        required: false
+        default: "1.0.0"
+  push:
+    paths:
+      - "scripts/build-debian-rootfs.sh"
+      - ".github/workflows/build-rootfs.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build rootfs (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+      tarball: ${{ steps.build.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mmdebstrap dpkg-dev file
+
+      - name: Build rootfs
+        id: build
+        env:
+          ROOTFS_VERSION: ${{ inputs.version || '1.0.0' }}
+        run: |
+          ./scripts/build-debian-rootfs.sh
+          tarball="$(ls dist/debian-trixie-arm64.tar.gz)"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(cut -d' ' -f1 dist/debian-trixie-arm64.tar.gz.sha256)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload rootfs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: debian-rootfs-${{ inputs.version || '1.0.0' }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  validate:
+    name: Validate rootfs in chroot
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download rootfs artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: debian-rootfs-${{ inputs.version || '1.0.0' }}
+          path: dist/
+
+      - name: Verify archive integrity and ELF architecture
+        run: |
+          cd dist
+          sha256sum -c debian-trixie-arm64.tar.gz.sha256
+          mkdir -p rootfs
+          tar -xzf debian-trixie-arm64.tar.gz -C rootfs
+          # /bin/bash (dash in trixie is /bin/sh; bash is a real binary)
+          file rootfs/usr/bin/bash rootfs/usr/bin/dpkg rootfs/usr/sbin/policy-rc.d
+          file rootfs/usr/bin/bash | grep -q "ARM aarch64" || {
+            echo "::error::rootfs binaries are not ARM64"; exit 1; }
+          test -x rootfs/usr/bin/dpkg
+          test -x rootfs/usr/bin/apt-get
+          test -x rootfs/usr/bin/foot
+          test -x rootfs/usr/bin/pulseaudio
+          test -x rootfs/usr/bin/dbus-daemon
+          test -x rootfs/usr/bin/xkbcli
+
+      - name: Check dpkg database consistency (no Arch leftovers)
+        run: |
+          ! grep -rIl "archlinux\|pacman" dist/rootfs/var/lib/dpkg/status \
+            dist/rootfs/etc/apt/ 2>/dev/null || {
+            echo "::error::Arch/pacman references found in the Debian rootfs"; exit 1; }
+          sudo chroot dist/rootfs /bin/sh -c '
+            set -eu
+            dpkg --audit
+            apt-get update
+            dpkg --print-architecture
+            cat /etc/os-release | grep -E "^(NAME|VERSION_ID|ID)="
+            command -v bash curl jq dpkg apt-get foot pulseaudio dbus-daemon xkbcli
+            foot --version
+            pulseaudio --version | head -1
+          '
+          arch="$(sudo chroot dist/rootfs dpkg --print-architecture)"
+          test "$arch" = "arm64"
+
+      - name: Smoke-test Debup upstream inside the rootfs (chroot, not PRoot)
+        env:
+          DEBUP_VERSION: "4.2.1"
+          DEBUP_SHA256: "da991341476eb7cea9cb40db50a49f6389e24dcab462d5a47b221d716c22378a"
+        run: |
+          curl -fsSL -o dist/debup_4.2.1_all.deb \
+            "https://github.com/Ruraam/debup/releases/download/v${DEBUP_VERSION}/debup_${DEBUP_VERSION}_all.deb"
+          echo "${DEBUP_SHA256}  dist/debup_4.2.1_all.deb" | sha256sum -c -
+          sudo cp dist/debup_4.2.1_all.deb dist/rootfs/tmp/
+          sudo chroot dist/rootfs /bin/sh -c '
+            set -eu
+            apt-get install -y /tmp/debup_4.2.1_all.deb
+            dbp help >/dev/null
+            dbp stats | head -20
+            dbp search terminal | head -30
+          '
+          echo "Debup smoke test passed in chroot (PRoot/device test still pending, phase 1 T-06 device criterion)."
+
+      - name: Print sizes
+        run: cat dist/debian-trixie-arm64.sizes.txt
