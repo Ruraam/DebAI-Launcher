@@ -1,0 +1,13 @@
+Package: debai-guest
+Version: @VERSION@
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: Ruraam <112347754+Ruraam@users.noreply.github.com>
+Depends: bash, coreutils, git, jq, grep, sed, tar, gzip
+Description: DebAI-Launcher guest glue
+ Phone bridges (omalauncher, omalauncher-link, omalauncher-sync),
+ widget tools (owl-check, owl-send), the btop narrow-terminal wrapper,
+ TimeMachine (tm) and the Debian swirl SVG drawn by the Fetch widget.
+ The launcher seeds bootstrap copies of these files; this package is
+ the maintained, dpkg-tracked distribution of the same files.
