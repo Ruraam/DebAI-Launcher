@@ -11,22 +11,10 @@ import kotlinx.coroutines.withContext
 /** [s] as one single-quoted shell word; the owl language's `sh()` quotes the same way. */
 fun shellQuote(s: String) = shQuote(s)
 
-/**
- * [refresh] re-downloads the package databases even if pacman thinks they're current: mirrors lag each other, and a
- * database from one names versions another no longer has.
- */
-fun pacmanInstall(
-    packages: Collection<String>,
-    refresh: Boolean = false,
-) = "pacman -Sy${if (refresh) "y" else ""}u --noconfirm --needed ${packages.joinToString(" ") { shellQuote(it) }} && $CLEAN_PACMAN_CACHE"
-
 fun aptInstall(
     packages: Collection<String>,
     refresh: Boolean = false,
 ) = "${if (refresh) "apt-get update && " else ""}DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages.joinToString(" ") { shellQuote(it) }} && rm -rf /var/cache/apt/archives/*.deb"
-
-/** `pacman -Scc --noconfirm` answers its "remove all?" prompt with the default, No, so delete directly. */
-const val CLEAN_PACMAN_CACHE = "rm -rf /var/cache/pacman/pkg/*"
 
 sealed interface JobState {
     data object Idle : JobState
@@ -169,14 +157,7 @@ suspend fun Proot.trackedJob(
     val job: suspend () -> Pair<Boolean, OutputTail> = {
         withContext(Dispatchers.IO) {
             publish(JobState.Working(action, emptyList()))
-            val first = runJob(script) { publish(JobState.Working(action, it)) }
-            val result =
-                if (!first.first && Mirrors.downloadFailed(first.second.toList()) && Mirrors.rotate(rootfs, first.second.toList())) {
-                    runJob(script, first.second) { publish(JobState.Working(action, it)) }
-                } else {
-                    first
-                }
-            result.also { (ok, tail) ->
+            runJob(script) { publish(JobState.Working(action, it)) }.also { (ok, tail) ->
                 publish(if (ok) JobState.Idle else JobState.Failed(tail.toList()))
             }
         }

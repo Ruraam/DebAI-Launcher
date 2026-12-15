@@ -34,7 +34,7 @@ import dev.omalauncher.linux.OpenBridge
 import dev.omalauncher.linux.PhoneBridge
 import dev.omalauncher.linux.ComputerLink
 import dev.omalauncher.linux.DeviceSync
-import dev.omalauncher.linux.Pacman
+import dev.omalauncher.linux.Apt
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.SessionBus
 import dev.omalauncher.linux.SystemUpdates
@@ -119,7 +119,7 @@ class Runtime(
     private val sessionBus = SessionBus(proot)
     private val openBridge = OpenBridge(context, proot, onOpenFiles = ::openFiles, onOpenVoice = ::openVoice, onEdit = ::edit)
     val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
-    val pacman = Pacman(context, proot)
+    val apt = Apt(context, proot)
     val widgets = WidgetEngine(context, proot, this)
 
     val dictation = Dictation(context)
@@ -146,14 +146,14 @@ class Runtime(
     init {
         agents.release = { agent -> voiceSession.isInitialized() && voice.release(agent.bin) }
     }
-    val updates = SystemUpdates(proot, pacman, agents)
+    val updates = SystemUpdates(proot, apt, agents)
 
     val launcherUpdates = LauncherUpdates(context)
 
     val announcements = dev.omalauncher.net.Announcements(context)
     val gitHubStars = dev.omalauncher.net.GitHubStars(context)
     val hallOfFame = dev.omalauncher.ui.settings.HallOfFamePosts(context)
-    val gpu = Gpu(context, proot, pacman)
+    val gpu = Gpu(context, proot, apt)
 
     private val dns = LinuxDns(context, proot.rootfs)
 
@@ -172,13 +172,12 @@ class Runtime(
                 { computerLink.managed() },
                 { deviceSync.managed() },
                 proot::managed,
-                pacman::managed,
                 agents::managed,
                 themes::managed,
                 widgets::guestManaged,
             ),
         )
-    val bootstrap = Bootstrap(context, proot, agents, pacman, provisioner)
+    val bootstrap = Bootstrap(context, proot, agents, apt, provisioner)
 
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })

@@ -1280,7 +1280,7 @@ class WidgetInstance(
         when {
             g.kind == "http" -> if (!ok(g, r)) report("${g.name}: ${httpFailure(r)}")
             r.timedOut -> report("${g.name}: timed out after ${g.timeout}s; add `timeout 30s` to the source if it needs longer")
-            // grep finding nothing and pacman -Qu with no updates exit non-zero without printing to stderr.
+            // grep finding nothing and dpkg-query for a missing package exit non-zero without printing to stderr.
             r.code != 0 && r.err.isNotBlank() -> report("${g.name}: ${commandFailure(r)}")
         }
     }

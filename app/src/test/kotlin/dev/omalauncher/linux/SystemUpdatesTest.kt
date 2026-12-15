@@ -1,49 +1,53 @@
 package dev.omalauncher.linux
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
 class SystemUpdatesTest {
-    /** A check killed mid-sync leaves its lock; the next one clears it rather than failing on it until Linux restarts (#322). */
-    @Test fun checkClearsALockNoPacmanHolds() {
+    @Test fun parsesAnUpgradableLine() {
+        assertEquals(
+            "bash 5.2.37-2+b9 → 5.2.37-2+b10",
+            SystemUpdates.parseUpgradableLine("bash/stable 5.2.37-2+b10 arm64 [upgradable from: 5.2.37-2+b9]"),
+        )
+        assertNull(SystemUpdates.parseUpgradableLine("Listing..."))
+        assertNull(SystemUpdates.parseUpgradableLine("bash/stable 5.2.37-2+b10 arm64"))
+    }
+
+    @Test fun checkScriptListsUpgradableAndMarksAptFailure() {
         val dir = createTempDirectory("updates").toFile()
-        val t = File(dir, "omalauncher-updates")
         val bin = File(dir, "bin").apply { mkdirs() }
-        // pacman as it behaves: -Sy fails on a lock, otherwise takes and drops it.
-        File(bin, "pacman").apply {
+        File(bin, "apt").apply {
             writeText(
                 """
                 #!/bin/sh
-                case "${'$'}1" in
-                  -Sy) [ -e "$t/db.lck" ] && exit 1; exit 0 ;;
-                  -Qu) echo 'bash 5.3-1 -> 5.3-2' ;;
-                esac
+                echo 'Listing...'
+                echo 'bash/stable 5.2.37-2+b10 arm64 [upgradable from: 5.2.37-2+b9]'
                 """.trimIndent(),
             )
             setExecutable(true)
         }
-        val pgrep = File(bin, "pgrep").apply { writeText(""); setExecutable(true) }
+        File(bin, "apt-get").apply {
+            writeText("#!/bin/sh\n[ -e \"$dir/fail\" ] && exit 1\nexit 0\n")
+            setExecutable(true)
+        }
         fun check(): String {
-            val script = SystemUpdates.CHECK_SCRIPT.replace("/tmp/omalauncher-updates", t.path)
-            val process = ProcessBuilder("sh", "-c", script).redirectErrorStream(true)
-            process.environment()["PATH"] = "${bin.path}:${System.getenv("PATH")}"
+            val process = ProcessBuilder("sh", "-c", SystemUpdates.CHECK_SCRIPT).redirectErrorStream(true)
+            process.environment()["PATH"] = "${bin.path}:/usr/bin:/bin"
             return process.start().inputStream.bufferedReader().use { it.readText() }
         }
 
-        t.mkdirs()
-        File(t, "db.lck").writeText("")
-        pgrep.writeText("#!/bin/sh\nexit 1\n")
-        assertTrue(check().startsWith("#pacman\nbash 5.3-1 -> 5.3-2\n"))
-        assertTrue("stale lock left", !File(t, "db.lck").exists())
+        val ok = check()
+        assertTrue(ok.startsWith("#apt\nListing...\nbash/stable"))
+        assertTrue("#mise" in ok)
 
-        // A pacman that's running may hold it: that lock stays.
-        File(t, "db.lck").writeText("")
-        pgrep.writeText("#!/bin/sh\nexit 0\n")
-        assertEquals("#pacman-error\n#mise\n", check().substringBefore("{"))
-        assertTrue("a held lock went", File(t, "db.lck").exists())
+        File(dir, "fail").writeText("")
+        val failed = check()
+        assertTrue(failed.startsWith("#apt-error\n#apt\n"))
+
         dir.deleteRecursively()
     }
 }

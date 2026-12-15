@@ -426,7 +426,7 @@ fun ActionsRow(
     }
 }
 
-/** pacman's and mise's errors, mise's ✗, a shell's "not found". */
+/** Linux apt's and mise's errors, mise's ✗, a shell's "not found". */
 private val ERROR_LINE = Regex("""(?i)\berror\b|✗|\bfailed\b|not found|no space left|permission denied""")
 
 @Composable

@@ -31,7 +31,7 @@ internal data class GpuDriver(
     val url: String,
     val payload: DriverPayload,
     val driverPath: String,
-    /** Under /usr/local, which pacman does not own. The loader still finds it while the file exists. */
+    /** Under /usr/local, which dpkg does not own. The loader still finds it while the file exists. */
     val icdPath: String,
     val apiVersion: String,
     /**
@@ -103,7 +103,7 @@ internal fun turnipSupports(model: String?): Boolean {
 internal object GpuDrivers {
     private val basePackages = listOf("mesa", "vulkan-icd-loader", "vulkan-tools", "mesa-utils")
 
-    /** Removed on the way out. A previous install wrote Mali's manifest on pacman's path. */
+    /** Removed on the way out. A previous install wrote Mali's manifest on dpkg's path. */
     const val LEGACY_MALI_ICD = "/usr/share/vulkan/icd.d/panfrost_icd.aarch64.json"
 
     /**
@@ -179,7 +179,7 @@ internal object GpuDrivers {
     }
 
     fun installScript(driver: GpuDriver): String {
-        return pacmanInstall(driver.packages) + " && " + fetch(driver) + " && " + mesaZinkScript()
+        return aptInstall(driver.packages) + " && " + fetch(driver) + " && " + mesaZinkScript()
     }
 
     fun mesaZinkScript(): String {

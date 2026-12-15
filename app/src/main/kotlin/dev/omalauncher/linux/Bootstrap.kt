@@ -136,7 +136,7 @@ class Bootstrap(
     private val context: Context,
     private val proot: Proot,
     private val agents: AgentStore,
-    private val pacman: Pacman,
+    private val apt: Apt,
     private val provisioner: Provisioner,
 ) {
     private val _state = MutableStateFlow<LinuxState>(LinuxState.Checking)
@@ -260,7 +260,7 @@ class Bootstrap(
         withContext(Dispatchers.IO) {
             _state.value = LinuxState.Removing
             backlog = emptyList()
-            pacman.lock.withLock {
+            apt.lock.withLock {
                 try {
                     LauncherData.deleteTree(proot.rootfs)
                 } catch (e: Exception) {
@@ -326,7 +326,7 @@ class Bootstrap(
             for (step in todo) {
                 _updates.value = JobState.Working(step.label, emptyList())
                 try {
-                    pacman.lock.withLock { step.attempt() }
+                    apt.lock.withLock { step.attempt() }
                     journal.mark(step.id)
                 } catch (e: Throwable) {
                     Log.w(TAG, "update step ${step.id} failed", e)
@@ -646,7 +646,7 @@ class Bootstrap(
     /**
      * Runs a pipeline, the smallest guest command that forks. Some custom ROM kernels (4.14, with Android's cgroup v2
      * freezer backported but not its follow-up, upstream 05b289263772) make every fork of a traced process restart
-     * forever (#105), and the next step, pacman-key, would hang without a word. Such a phone gets an error naming the cause.
+     * forever (#105), and the next step would hang without a word. Such a phone gets an error naming the cause.
      */
     private fun checkForks() {
         val process = proot.process("echo forks | cat").start()

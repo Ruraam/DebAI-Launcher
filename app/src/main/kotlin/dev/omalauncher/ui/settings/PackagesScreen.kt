@@ -46,14 +46,14 @@ fun PackagesScreen(
     runtime: Runtime,
     onDismiss: () -> Unit,
 ) {
-    val pacman = runtime.pacman
+    val apt = runtime.apt
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    val revision = pacman.revision.intValue
+    val revision = apt.revision.intValue
     val loaded by produceState<Pair<String, List<Package>>?>(null, query, revision) {
         val q = query.trim()
         if (q.isNotEmpty()) delay(350)
-        value = q to (if (q.isEmpty()) pacman.installed() else pacman.search(q))
+        value = q to (if (q.isEmpty()) apt.installed() else apt.search(q))
     }
     val searching = loaded?.first != query.trim()
 
@@ -78,14 +78,14 @@ fun PackagesScreen(
             }
         BasicText(status, Modifier.padding(bottom = 6.dp), style = Mono.copy(color = Palette.muted))
         LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // pacman lists a package in two repos (one the user added) twice.
+            // Linux apt lists a package in two repos (one the user added) twice.
             items(list, key = { "${it.repo}/${it.name}" }) { pkg ->
                 PackageRow(
                     pkg = pkg,
-                    core = pkg.name in pacman.core,
-                    state = pacman.states[pkg.name] ?: JobState.Idle,
-                    onInstall = { act { pacman.install(pkg) } },
-                    onRemove = { act { pacman.remove(pkg.name) } },
+                    core = pkg.name in apt.core,
+                    state = apt.states[pkg.name] ?: JobState.Idle,
+                    onInstall = { act { apt.install(pkg) } },
+                    onRemove = { act { apt.remove(pkg.name) } },
                 )
             }
         }

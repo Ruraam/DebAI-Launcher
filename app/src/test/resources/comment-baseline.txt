@@ -29,7 +29,6 @@
 9 app/src/main/kotlin/dev/omalauncher/apps/IconPack.kt
 80 app/src/main/kotlin/dev/omalauncher/linux/Agents.kt
 8 app/src/main/kotlin/dev/omalauncher/linux/AudioBridge.kt
-2 app/src/main/kotlin/dev/omalauncher/linux/Aur.kt
 21 app/src/main/kotlin/dev/omalauncher/linux/Bootstrap.kt
 30 app/src/main/kotlin/dev/omalauncher/linux/ComputerLink.kt
 1 app/src/main/kotlin/dev/omalauncher/linux/DefaultApps.kt
@@ -44,13 +43,12 @@
 3 app/src/main/kotlin/dev/omalauncher/linux/LinuxApps.kt
 7 app/src/main/kotlin/dev/omalauncher/linux/LinuxDns.kt
 11 app/src/main/kotlin/dev/omalauncher/linux/OpenBridge.kt
-8 app/src/main/kotlin/dev/omalauncher/linux/Pacman.kt
 15 app/src/main/kotlin/dev/omalauncher/linux/PhoneBridge.kt
 14 app/src/main/kotlin/dev/omalauncher/linux/ProcShim.kt
 16 app/src/main/kotlin/dev/omalauncher/linux/ProcessTree.kt
 46 app/src/main/kotlin/dev/omalauncher/linux/Proot.kt
 10 app/src/main/kotlin/dev/omalauncher/linux/SessionBus.kt
-11 app/src/main/kotlin/dev/omalauncher/linux/Shell.kt
+6 app/src/main/kotlin/dev/omalauncher/linux/Shell.kt
 9 app/src/main/kotlin/dev/omalauncher/linux/SystemUpdates.kt
 16 app/src/main/kotlin/dev/omalauncher/linux/TerminalFont.kt
 8 app/src/main/kotlin/dev/omalauncher/net/Announcements.kt
@@ -199,7 +197,6 @@
 2 app/src/test/kotlin/dev/omalauncher/linux/OmalauncherScriptTest.kt
 2 app/src/test/kotlin/dev/omalauncher/linux/OutputTailTest.kt
 1 app/src/test/kotlin/dev/omalauncher/linux/ProcStatNativeTest.kt
-1 app/src/test/kotlin/dev/omalauncher/linux/SystemUpdatesTest.kt
 2 app/src/test/kotlin/dev/omalauncher/linux/TerminalFontTest.kt
 3 app/src/test/kotlin/dev/omalauncher/net/WebSocketAutobahnTest.kt
 2 app/src/test/kotlin/dev/omalauncher/net/WebSocketConnectTest.kt

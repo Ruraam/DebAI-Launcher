@@ -23,7 +23,7 @@ import dev.omalauncher.storage.LauncherData
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.Proot
-import dev.omalauncher.linux.pacmanInstall
+import dev.omalauncher.linux.aptInstall
 import dev.omalauncher.linux.runJob
 import dev.omalauncher.ui.Palette
 import dev.omalauncher.theme.Style
@@ -760,7 +760,7 @@ class WidgetEngine(
                 program.terminal -> "Terminal tiles aren't previewed"
                 program.browser -> "Browser tiles aren't previewed"
                 waitsForLinux(spec) -> "it needs Linux, which isn't installed"
-                !missing[name].isNullOrEmpty() -> "it needs ${missing[name]!!.joinToString(" ")}; install with pacman -S --needed"
+                !missing[name].isNullOrEmpty() -> "it needs ${missing[name]!!.joinToString(" ")}; install with apt-get install"
                 instance(spec) == null -> "it isn't running"
                 else -> null
             }
@@ -1006,7 +1006,7 @@ class WidgetEngine(
     private suspend fun checkDependencies(specs: List<WidgetSpec>) {
         if (!linux) return
         val programs = specs.mapNotNull { it.program }
-        val packages = programs.flatMap { it.requires["pacman"].orEmpty() }.distinct()
+        val packages = programs.flatMap { it.requires["apt"].orEmpty() + it.requires["pacman"].orEmpty() }.distinct()
         val bins = programs.flatMap { it.programs }.distinct()
         if (packages.isEmpty() && bins.isEmpty()) {
             missing.clear()
@@ -1018,7 +1018,7 @@ class WidgetEngine(
         val missingBins = found.programs
         for (spec in specs) {
             val p = spec.program ?: continue
-            val need = p.requires["pacman"].orEmpty().filter { it in missingPkgs }
+            val need = (p.requires["apt"].orEmpty() + p.requires["pacman"].orEmpty()).filter { it in missingPkgs }
             if (need.isEmpty()) missing.remove(spec.file.name) else missing[spec.file.name] = need
             if (need.isNotEmpty() && autoInstall.remove(spec.file.name)) installDependencies(spec)
             val undeclared = if (need.isEmpty()) p.programs.filter { it in missingBins } else emptyList()
@@ -1039,7 +1039,7 @@ class WidgetEngine(
         if (packages.isEmpty() || installs[name] == Install.Running) return
         installs[name] = Install.Running
         scope.launch {
-            val (ok, tail) = runtime.pacman.lock.withLock { withContext(Dispatchers.IO) { proot.runJob(pacmanInstall(packages)) } }
+            val (ok, tail) = runtime.apt.lock.withLock { withContext(Dispatchers.IO) { proot.runJob(aptInstall(packages)) } }
             if (ok) installs.remove(name) else installs[name] = Install.Failed(tail.toString())
             checkDependencies(specs.toList())
         }
@@ -1107,7 +1107,7 @@ class WidgetEngine(
             """
             # omalauncher
 
-            This Linux runs inside an Android launcher, omalauncher, as Arch Linux ARM under proot. Before working on
+            This Linux runs inside an Android launcher, omalauncher, as Debian 13 under proot. Before working on
             the phone, its home screen, widgets or apps (`.owl` files), or on why something doesn't work in this Linux
             (there is no systemd), read ~/$GUEST_GUIDE: the launcher keeps it up to date.
             """.trimIndent() + "\n"
@@ -1116,8 +1116,8 @@ class WidgetEngine(
             """
             # omalauncher
 
-            This Arch system runs inside an Android launcher, omalauncher; its source is at
-            https://github.com/SimonSchubert/omalauncher, should you need to understand how the launcher works.
+            This Debian system runs inside an Android launcher, omalauncher; its source is at
+            https://github.com/Ruraam/DebAI-Launcher, should you need to understand how the launcher works.
 
             ## This Linux
 
@@ -1127,9 +1127,9 @@ class WidgetEngine(
             open, and nothing starts it again: run it in the foreground there. An agent's own scheduler is such a program:
             Hermes's cron jobs and messaging bots only run while a window with Hermes is open.
 
-            Install packages with pacman or yay, command-line tools with mise. A Chromium that a tool downloads
-            (Playwright, an agent's browser) needs --no-sandbox, as you are root, and its libraries from pacman: nss
-            at-spi2-core libcups libxcomposite libxdamage libxrandr mesa cairo pango.
+            Install packages with apt-get, command-line tools with mise. A Chromium that a tool downloads
+            (Playwright, an agent's browser) needs --no-sandbox, as you are root, and its libraries from apt:
+            libnss3 at-spi2-core libcups2t64 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libcairo2 libpango-1.0-0.
 
             ## Files and apps
 

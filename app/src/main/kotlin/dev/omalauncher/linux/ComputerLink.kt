@@ -956,7 +956,7 @@ class ComputerLink(
             """
             set -e
             d=$GUEST_DIR
-            command -v sshd >/dev/null || { echo "sshd isn't installed: pacman -S openssh"; exit 1; }
+            command -v sshd >/dev/null || { echo "sshd isn't installed: apt-get install openssh-server"; exit 1; }
             id $USER >/dev/null 2>&1 || useradd -r -M -d ${'$'}d -s /bin/bash -p '*' $USER
             mkdir -p ${'$'}d
             [ -s ${'$'}d/host_key ] || ssh-keygen -q -t ed25519 -N '' -C omalauncher -f ${'$'}d/host_key

@@ -38,10 +38,10 @@ data class PendingUpdates(
     val count get() = packages.size + tools.size
 }
 
-/** Updating is one job the user starts, never automatic: Arch upgrades are big and now and then need attention. */
+/** Updating is one job the user starts, never automatic: Debian upgrades are big and now and then need attention. */
 class SystemUpdates(
     private val proot: Proot,
-    private val pacman: Pacman,
+    private val apt: Apt,
     private val agents: AgentStore,
 ) {
     private val file = File(proot.filesDir, "updates.json")
@@ -95,18 +95,16 @@ class SystemUpdates(
         val code = runCatching { proot.run(CHECK_SCRIPT) { out.appendLine(it) } }.getOrElse { -1 }
         val text = out.toString()
         val now = System.currentTimeMillis()
-        if (code != 0 || "#pacman-error" in text) {
+        if (code != 0 || "#apt-error" in text) {
             Log.w(TAG, "check failed ($code): ${text.takeLast(300)}")
             return PendingUpdates(pending?.packages.orEmpty(), pending?.tools.orEmpty(), pending?.checkedAt ?: 0L, error = R.string.linux_updates_unreachable)
         }
         val packages =
             text
-                .substringAfter("#pacman\n")
+                .substringAfter("#apt\n")
                 .substringBefore("#mise")
                 .lines()
-                .map { it.trim() }
-                .filter { it.contains(" -> ") }
-                .map { it.replace(" -> ", " → ") }
+                .mapNotNull { parseUpgradableLine(it) }
         return PendingUpdates(packages, parseMise(text.substringAfter("#mise\n", "")), now)
     }
 
@@ -132,9 +130,9 @@ class SystemUpdates(
 
     suspend fun updateAll(): Boolean {
         if (job is JobState.Working) return false
-        // mise's too, as agents install and remove with it: mise's first, as agent jobs never take pacman's.
+        // mise's too, as agents install and remove with it: mise's first, as agent jobs never take apt's.
         job = JobState.Working(R.string.linux_job_waiting, emptyList())
-        val (ok, _) = agents.lock.withLock { proot.trackedJob(R.string.linux_job_updating, UPDATE_SCRIPT, pacman.lock) { job = it } }
+        val (ok, _) = agents.lock.withLock { proot.trackedJob(R.string.linux_job_updating, UPDATE_SCRIPT, apt.lock) { job = it } }
         withContext(Dispatchers.IO) { agents.load() }
         check(force = true)
         return ok
@@ -143,37 +141,38 @@ class SystemUpdates(
     internal companion object {
         private const val VERSION = 1
 
+        internal fun parseUpgradableLine(line: String): String? {
+            val from = Regex("""\[upgradable from: ([^\]]+)\]""").find(line)?.groupValues?.get(1) ?: return null
+            val parts = line.substringBefore(" [upgradable").trim().split(" ")
+            val name = parts.firstOrNull()?.substringBefore('/')?.takeIf { it.isNotEmpty() } ?: return null
+            val version = parts.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+            return "$name $from → $version"
+        }
+
         /**
-         * pacman against a private copy of the sync databases in /tmp (what checkupdates does,
-         * without fakeroot): the real ones stay as they are, so this can't cause a partial
-         * upgrade and never waits on pacman's lock. Then mise, if it's installed. A check Android killed
-         * leaves its own lock behind in /tmp, which outlives it until Linux restarts; [check] never runs
-         * two at once, so a lock no pacman holds is that leftover and goes (#322).
+         * apt-get update in place (apt takes its own lock and serializes), then apt list
+         * --upgradable reports what an upgrade would move, without changing any package.
+         * Then mise, if it's installed. A check Android killed mid-update leaves apt's
+         * lists partly refreshed, which the next update simply refreshes again (#322).
+         * Nothing here installs or removes a package.
          */
         val CHECK_SCRIPT =
             """
-            t=/tmp/omalauncher-updates
-            mkdir -p "${'$'}t"
-            ln -sfn /var/lib/pacman/local "${'$'}t/local"
-            pgrep -x pacman >/dev/null || rm -f "${'$'}t/db.lck"
-            if pacman -Sy --dbpath "${'$'}t" --logfile /dev/null >/dev/null 2>&1; then
-              echo '#pacman'
-              pacman -Qu --dbpath "${'$'}t" 2>/dev/null
-            else
-              echo '#pacman-error'
-            fi
+            apt-get update -qq >/dev/null 2>&1 || echo '#apt-error'
+            echo '#apt'
+            apt list --upgradable 2>/dev/null
             echo '#mise'
             if command -v mise >/dev/null; then mise outdated --json 2>/dev/null; fi
             true
             """.trimIndent()
 
         /**
-         * Databases refreshed (-Syy) even if pacman thinks they're current: mirrors lag each other. The old
+         * Lists refreshed (apt-get update) even if apt thinks they're current: mirrors lag each other. The old
          * versions go even when one tool fails to upgrade, or every updated agent stays installed twice
          * (1.1 GB); the tool that failed keeps its old version, since its config still selects it.
          */
         val UPDATE_SCRIPT =
-            "pacman -Syyu --noconfirm && $CLEAN_PACMAN_CACHE && " +
+            "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y dist-upgrade && rm -rf /var/cache/apt/archives/*.deb && " +
                 "if command -v mise >/dev/null; then $MISE_SELF_UPDATE && $MISE_NODE_FOR_AGENTS && mise upgrade; " +
                 "ok=\$?; $MISE_PRUNE; $MISE_CLEANUP; [ \$ok -eq 0 ]; fi && $OWN_UPDATES"
     }
