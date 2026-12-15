@@ -65,6 +65,21 @@ class Apt(
 
     private val debupSearchCache = HashMap<String, List<Package>>()
 
+    private var jsonProbeRevision = -1
+
+    private var jsonSearchWorks = false
+
+    private suspend fun jsonSearch(q: String): List<Package>? {
+        if (jsonProbeRevision != revision.intValue) {
+            jsonProbeRevision = revision.intValue
+            val parsed = DebupJson.parseSearchResults(output("dbp --json search ${shellQuote(q)}", timeoutSeconds = 90))
+            jsonSearchWorks = parsed != null
+            return parsed
+        }
+        if (!jsonSearchWorks) return null
+        return DebupJson.parseSearchResults(output("dbp --json search ${shellQuote(q)}", timeoutSeconds = 90))
+    }
+
     suspend fun search(query: String): List<Package> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
@@ -73,6 +88,22 @@ class Apt(
                 runCatching { parseDpkgStatus(statusFile.readText()).associate { it.name to it.version } }.getOrDefault(emptyMap())
             }
         val installed = installedVersions.keys
+        if (q.length >= 3) {
+            val jsonResults = jsonSearch(q)
+            if (jsonResults != null) {
+                val byRepo = debupTracked().entries.associateBy({ it.value }, { it.key })
+                return jsonResults
+                    .distinctBy { it.name to it.debupRepo }
+                    .map { c ->
+                        if (c.debupRepo == null) {
+                            c
+                        } else {
+                            val fromThisSource = byRepo[c.debupRepo] in installedVersions
+                            c.copy(installed = fromThisSource, updateAvailable = c.updateAvailable && !fromThisSource)
+                        }
+                    }
+            }
+        }
         val out = output("apt-cache search -- ${shellQuote(q)}")
         val found = rankSearch(parseSearch(out, installed), q).take(MAX_RESULTS)
         val withVersions =
