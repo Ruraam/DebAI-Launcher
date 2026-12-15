@@ -384,3 +384,16 @@ copies conformes aux logs CI) :
   `Download/debai-signing/build-local.sh` assemble et vérifie
   l'empreinte ; il attend le fichier `debug.keystore` correspondant
   au secret, à déposer dans `Download/debai-signing/`.
+- Correctif du même jour (`fdec4de3`) : restaurer le keystore dans
+  `~/.android/` ne suffit pas, AGP 9 ignore ce fichier resté à
+  l'emplacement par défaut et génère un certificat éphémère à chaque
+  run (`1e6263c7…` puis `9fd0e0d0…` sur deux runs, même secret). La
+  variable avait été « corrigée » sur le premier de ces certificats
+  éphémères, à tort : l'empreinte du fichier restauré, imprimée par
+  le step de restauration, est bien `3a5ebf4c…` — la valeur
+  d'origine. Une `signingConfig` explicite (`stableDebug`, fichier
+  explicite ou `DEBAI_DEBUG_KEYSTORE`) force l'usage du fichier ;
+  le run de validation 49533378162 signe alors en `3a5ebf4c…` et
+  passe la vérification. APK artifact déposé en
+  `Download/debai-launcher-foss-debug-fdec4de3.apk`
+  (SHA-256 `11307a07…`).
