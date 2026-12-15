@@ -2,7 +2,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-PKG=dev.omalauncher
+PKG=dev.debailauncher
 
 usage() {
   cat >&2 <<'EOF'
@@ -70,7 +70,7 @@ cmd_exec() {
   local command wait="${2:-60}" serial since
   command="sh -c $(remote_quote "$1")"
   serial="$(pick_serial)"
-  if ! adb -s "$serial" shell run-as $PKG test -d files/arch/usr 2>/dev/null; then
+  if ! adb -s "$serial" shell run-as $PKG test -d files/debian/usr 2>/dev/null; then
     echo "Linux isn't installed on $serial (or this isn't a debug build): nothing started" >&2
     return 1
   fi

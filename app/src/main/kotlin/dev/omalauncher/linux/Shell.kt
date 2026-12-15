@@ -20,6 +20,11 @@ fun pacmanInstall(
     refresh: Boolean = false,
 ) = "pacman -Sy${if (refresh) "y" else ""}u --noconfirm --needed ${packages.joinToString(" ") { shellQuote(it) }} && $CLEAN_PACMAN_CACHE"
 
+fun aptInstall(
+    packages: Collection<String>,
+    refresh: Boolean = false,
+) = "${if (refresh) "apt-get update && " else ""}DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages.joinToString(" ") { shellQuote(it) }} && rm -rf /var/cache/apt/archives/*.deb"
+
 /** `pacman -Scc --noconfirm` answers its "remove all?" prompt with the default, No, so delete directly. */
 const val CLEAN_PACMAN_CACHE = "rm -rf /var/cache/pacman/pkg/*"
 

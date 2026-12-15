@@ -23,7 +23,7 @@ android {
     ndkVersion = prootNdk
 
     defaultConfig {
-        applicationId = "dev.omalauncher"
+        applicationId = "dev.debailauncher"
         minSdk = 29
         targetSdk = 37
         versionCode = 56

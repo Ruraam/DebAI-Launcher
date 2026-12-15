@@ -298,4 +298,5 @@
     <string name="link_paused">wstrzymano. żadne urządzenie nie łączy się z tym, a to nie śledzi żadnego, dopóki nie wznowisz.</string>
     <string name="link_activity">aktywność</string>
     <string name="link_activity_none">jeszcze nic</string>
+    <string name="linux_error_rootfs_mismatch">Pobrane archiwum Debiana nie pasuje do oczekiwanej sumy kontrolnej; nic nie zostało zainstalowane, spróbuj ponownie</string>
 </resources>

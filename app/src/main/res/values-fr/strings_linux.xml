@@ -111,7 +111,7 @@
         <item quantity="many">installer linux et %d agents</item>
         <item quantity="other">installer linux et %d agents</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">installé · %1$s</string>
     <string name="linux_measuring">calcul…</string>
     <string name="linux_remove">supprimer linux</string>
@@ -238,4 +238,5 @@
     <string name="link_paused">en pause. aucun appareil n\'atteint celui-ci et il n\'en suit aucun tant que tu ne reprends pas.</string>
     <string name="link_activity">activité</string>
     <string name="link_activity_none">rien pour l\'instant</string>
+    <string name="linux_error_rootfs_mismatch">le téléchargement Debian ne correspond pas à la somme de contrôle attendue ; rien n\'a été installé, réessaie</string>
 </resources>

@@ -228,4 +228,5 @@
     <string name="link_paused">已暫停。恢復之前，任何裝置都無法存取此裝置，它也不跟隨任何裝置。</string>
     <string name="link_activity">活動</string>
     <string name="link_activity_none">暫無</string>
+    <string name="linux_error_rootfs_mismatch">Debian 下載與預期的校驗和不符；未安裝任何內容，請重試</string>
 </resources>

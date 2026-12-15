@@ -18,7 +18,7 @@ class Proot(
 ) {
     private val nativeDir = File(context.applicationInfo.nativeLibraryDir)
     val filesDir: File = context.filesDir
-    val rootfs = File(filesDir, "arch")
+    val rootfs = File(filesDir, "debian")
     val tmpDir = File(filesDir, "tmp")
 
     val runtimeDir = File(filesDir, "xdg")
@@ -129,7 +129,7 @@ class Proot(
         }
         // Its mount point, so / lists it; Android 10 has none (an empty one is all that's left there).
         if (rootfs.isDirectory) storageMount.let { if (PhoneStorage.supported()) it.mkdirs() else it.delete() }
-        releasePacman()
+        releaseDpkg()
         // An empty stand-in, so fontconfig lists the bound font when it reads the directory.
         if (rootfs.isDirectory) {
             val stub = File(rootfs, GUEST_CJK_FONT.removePrefix("/"))
@@ -142,21 +142,21 @@ class Proot(
         }
         for (sub in listOf("devices/system/cpu", "class", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
         // The stand-in was bound over /usr/bin/bwrap, which left proot's empty mount point there; no package owned
-        // it, so pacman refused to install bubblewrap and everything needing it (glycin, so GTK apps). A real
+        // it, so apt refused to install bubblewrap and everything needing it (glycin, so GTK apps). A real
         // bwrap is never empty.
         File(rootfs, "usr/bin/bwrap").takeIf { it.isFile && it.length() == 0L }?.delete()
         File(filesDir, "bwrap-shim").delete()
     }
 
-    private fun releasePacman() {
-        File(rootfs, "var/lib/pacman/db.lck").delete()
-        Pacman.dropUnfinished(File(rootfs, "var/lib/pacman/local")).takeIf { it.isNotEmpty() }?.let { Log.w("proot", "unfinished pacman entries dropped: $it") }
+    private fun releaseDpkg() {
+        File(rootfs, "var/lib/dpkg/lock").delete()
+        File(rootfs, "var/lib/dpkg/lock-frontend").delete()
     }
 
     fun stop() {
         stopped = true
         killAll()
-        releasePacman()
+        releaseDpkg()
     }
 
     private val discardedTmp = File(filesDir, "tmp-discarded")

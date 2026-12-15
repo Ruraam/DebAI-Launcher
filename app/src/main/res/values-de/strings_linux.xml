@@ -109,7 +109,7 @@
         <item quantity="one">linux und %d agent installieren</item>
         <item quantity="other">linux und %d agenten installieren</item>
     </plurals>
-    <string name="linux_arch">arch linux</string>
+    <string name="linux_arch">debian 13</string>
     <string name="linux_installed_size">installiert · %1$s</string>
     <string name="linux_measuring">misst…</string>
     <string name="linux_remove">linux entfernen</string>
@@ -234,4 +234,5 @@
     <string name="link_paused">pausiert. kein gerät erreicht dieses und es folgt keinem, bis du fortsetzt.</string>
     <string name="link_activity">aktivität</string>
     <string name="link_activity_none">noch nichts</string>
+    <string name="linux_error_rootfs_mismatch">der Debian-Download stimmt nicht mit der erwarteten Prüfsumme überein; nichts wurde installiert, versuch es noch einmal</string>
 </resources>

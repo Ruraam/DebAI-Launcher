@@ -233,4 +233,5 @@
     <string name="link_paused">duraklatıldı. sen sürdürene kadar hiçbir cihaz buna ulaşamaz ve bu cihaz hiçbirini izlemez.</string>
     <string name="link_activity">etkinlik</string>
     <string name="link_activity_none">henüz yok</string>
+    <string name="linux_error_rootfs_mismatch">Debian indirmesi beklenen sağlama toplamıyla eşleşmiyor; hiçbir şey kurulmadı, tekrar dene</string>
 </resources>

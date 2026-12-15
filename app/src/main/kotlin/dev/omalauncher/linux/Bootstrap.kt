@@ -33,8 +33,9 @@ import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
 
 private const val TAG = "bootstrap"
-private const val ROOTFS_URL = "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
-private const val TARBALL = "ArchLinuxARM-aarch64-latest.tar.gz"
+private const val ROOTFS_URL = "https://github.com/Ruraam/DebAI-Launcher/releases/download/rootfs-v1.0.0/debian-trixie-arm64.tar.gz"
+private const val TARBALL = "debian-trixie-arm64.tar.gz"
+private const val ROOTFS_SHA256 = "REPLACE_WITH_ROOTFS_SHA256"
 
 private const val NETWORK_TRIES = 3
 
@@ -58,12 +59,10 @@ private fun gigabytes(bytes: Long) = "%.1f GB".format(bytes / 1e9)
 
 private val PACKAGES =
     listOf(
-        "foot", "ttf-dejavu", "btop", "fastfetch", "ttf-jetbrains-mono", "ttf-nerd-fonts-symbols-mono",
-        "neovim", "starship", "eza", "bat", "fd", "ripgrep", "fzf", "zoxide", "tmux", "gum", "jq", "tealdeer",
-        "man-db", "less", "dua-cli", "inxi", "whois", "git", "bash-completion", "pulseaudio", "pulseaudio-alsa", "micro",
-        // What scripts and the Arch wiki take for granted: `hostname`, and `sudo -u` to run a service as its own user
-        // (`su postgres` says the account expired, as Arch locks system accounts).
-        "inetutils", "sudo",
+        "ca-certificates", "curl", "jq", "dbus-daemon", "xkb-data", "libxkbcommon-tools", "sudo", "hostname", "openssh-server",
+        "foot", "fonts-dejavu-core", "btop", "fastfetch", "fonts-jetbrains-mono",
+        "neovim", "starship", "eza", "bat", "fd-find", "ripgrep", "fzf", "zoxide", "tmux", "gum", "tealdeer",
+        "man-db", "less", "inxi", "whois", "git", "bash-completion", "pulseaudio", "libasound2-plugins", "micro",
     )
 
 /** Omarchy's Winamp-style player; not in Arch's ARM repos, but upstream ships an arm64 build. */
@@ -71,8 +70,22 @@ private const val CLIAMP_VERSION = "v2.3.0"
 private const val CLIAMP_URL = "https://github.com/bjarneo/cliamp/releases/download/$CLIAMP_VERSION/cliamp-linux-arm64"
 private const val CLIAMP_SHA256 = "827b4aa879feecab33ea621dc1460c60ffa765c210b5046d679ce5a4073d2b32"
 
-/** Firmware and kernel modules are useless under proot; pacman never unpacks them. */
-private const val NO_EXTRACT = "NoExtract = usr/lib/firmware/* usr/lib/modules/*"
+private const val DEBUP_VERSION = "4.2.1"
+private const val DEBUP_URL = "https://github.com/Ruraam/debup/releases/download/v$DEBUP_VERSION/debup_${DEBUP_VERSION}_all.deb"
+private const val DEBUP_SHA256 = "da991341476eb7cea9cb40db50a49f6389e24dcab462d5a47b221d716c22378a"
+private const val DEBUP_DEB = "debup_${DEBUP_VERSION}_all.deb"
+
+private const val DEBIAN_SOURCES =
+    "Types: deb\n" +
+        "URIs: https://deb.debian.org/debian\n" +
+        "Suites: trixie trixie-updates\n" +
+        "Components: main\n" +
+        "Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\n" +
+        "Types: deb\n" +
+        "URIs: https://security.debian.org/debian-security\n" +
+        "Suites: trixie-security\n" +
+        "Components: main\n" +
+        "Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg\n"
 
 val CORE_PACKAGES = PACKAGES.toSet()
 
@@ -137,7 +150,7 @@ class Bootstrap(
     val updates = _updates.asStateFlow()
 
     private val log = OutputTail(200)
-    private val journal = StepJournal(File(proot.filesDir, "rootfs-steps.json"))
+    private val journal = StepJournal(File(proot.filesDir, "rootfs-steps-debian.json"))
 
     private val choiceFile get() = File(proot.filesDir, "setup-agents")
 
@@ -154,30 +167,16 @@ class Bootstrap(
 
     private val steps =
         listOf(
-            Step("rootfs", Stage.Download, R.string.linux_step_download, network = true) { installRootfs() },
-            Step("etc-2", Stage.Configure, R.string.linux_step_configure, network = false) { configure() },
+            Step("deb-rootfs-1", Stage.Download, R.string.linux_step_download, network = true) { installRootfs() },
+            Step("deb-etc-1", Stage.Configure, R.string.linux_step_configure, network = false) { configure() },
             Step("forks-1", Stage.Configure, R.string.linux_step_forks, network = false, isDone = { journal.setupComplete }) {
                 checkForks()
             },
             Step("machine-id-1", Stage.Configure, R.string.linux_step_configure, network = false) { writeMachineId() },
-            Step("keyring-1", Stage.Configure, R.string.linux_step_keyring, network = false) {
-                guest("pacman-key --init && pacman-key --populate archlinuxarm")
+            Step("deb-packages-1", Stage.Packages, R.string.linux_step_packages, network = true) {
+                guest(aptInstall(PACKAGES, refresh = true))
             },
-            // The ALARM image ships a kernel and firmware (~1 GB, split into sub-packages) we can't use.
-            Step("no-kernel-1", Stage.Configure, R.string.linux_step_no_kernel, network = false) {
-                guest("pacman -Rdd --noconfirm linux-aarch64 \$(pacman -Qq | grep ^linux-firmware); true")
-            },
-            Step("packages-2", Stage.Packages, R.string.linux_step_packages, network = true) {
-                try {
-                    guest(pacmanInstall(PACKAGES, refresh = true))
-                } catch (e: IllegalStateException) {
-                    if (Mirrors.downloadFailed(log.toList())) {
-                        Mirrors.rotate(proot.rootfs, log.toList())
-                        Mirrors.clearSyncDatabases(proot.rootfs)
-                    }
-                    throw e
-                }
-            },
+            Step("deb-debup-1", Stage.Packages, R.string.linux_step_packages, network = true) { installDebup() },
             Step("opencode-npm-options-1", Stage.Configure, R.string.linux_step_configure, network = false) { dropOpenCodeNpmOptions() },
             Step("keymap-1", Stage.Packages, R.string.linux_step_keymap, network = false, isDone = { proot.keymap.exists() }) { compileKeymap() },
             Step("cliamp-$CLIAMP_VERSION", Stage.Packages, R.string.linux_step_cliamp, network = true) { installCliamp() },
@@ -397,12 +396,32 @@ class Bootstrap(
     private fun outOfSpace(e: Exception) =
         NoRetry(text(R.string.linux_error_out_of_space, gigabytes(TARBALL_SPACE + SYSTEM_SPACE)), e)
 
+    private fun sha256Matches(file: File, expected: String): Boolean {
+        if (!Regex("^[0-9a-f]{64}$").matches(expected)) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().hex() == expected
+    }
+
     /** The server's "latest" moves: a download resumes only while If-Range says it's still the same file. */
     private fun obtainTarball(): File {
         val external = context.getExternalFilesDir(null)?.let { File(it, TARBALL) }
-        if (external != null && external.exists()) return external
+        if (external != null && external.exists()) {
+            check(sha256Matches(external, ROOTFS_SHA256)) { text(R.string.linux_error_rootfs_mismatch) }
+            return external
+        }
         val target = File(context.cacheDir, TARBALL)
-        if (target.exists()) return target
+        if (target.exists()) {
+            if (sha256Matches(target, ROOTFS_SHA256)) return target
+            target.delete()
+        }
         val partial = File(context.cacheDir, "$TARBALL.part")
         val validator = File(context.cacheDir, "$TARBALL.version")
         requireSpace(TARBALL_SPACE - (if (partial.exists()) partial.length() else 0L) + SYSTEM_SPACE)
@@ -417,6 +436,11 @@ class Bootstrap(
             conn.disconnect()
         }
         checkCancelled()
+        if (!sha256Matches(partial, ROOTFS_SHA256)) {
+            partial.delete()
+            validator.delete()
+            throw NoRetry(text(R.string.linux_error_rootfs_mismatch))
+        }
         check(partial.renameTo(target)) { text(R.string.linux_error_move_download) }
         validator.delete()
         return target
@@ -471,6 +495,7 @@ class Bootstrap(
         journal.reset()
         provisioner.forgetAll()
         val total = tarball.length()
+        val canonicalRoot = root.canonicalPath
         val counter = CountingInputStream(tarball.inputStream())
         TarArchiveInputStream(GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16)).use { tar ->
             var count = 0
@@ -480,6 +505,10 @@ class Bootstrap(
                 val name = entry.name.removePrefix("./").trimEnd('/')
                 if (name.isEmpty() || skipEntry(name)) continue
                 val file = File(root, name)
+                val canonical = file.canonicalFile.path
+                check(".." !in name.split('/') && (canonical == canonicalRoot || canonical.startsWith(canonicalRoot + File.separator))) {
+                    "tar entry escapes the rootfs: $name"
+                }
                 file.parentFile?.mkdirs()
                 when {
                     entry.isDirectory -> file.mkdirs()
@@ -518,16 +547,12 @@ class Bootstrap(
         }
         File(root, "etc/hosts").writeText("127.0.0.1 localhost\n::1 localhost\n")
         File(root, "etc/locale.conf").writeText("LANG=C.UTF-8\n")
-        File(root, Mirrors.PATH).writeText(Mirrors.mirrorlist(Mirrors.ordered(Mirrors.country(context))))
-        // pacman drops privileges and uses Landlock for downloads; neither works under proot.
+        File(root, "etc/apt/sources.list.d/debian.sources").parentFile?.mkdirs()
+        File(root, "etc/apt/sources.list.d/debian.sources").writeText(DEBIAN_SOURCES)
+        // proot has no _apt user for apt to drop privileges to, and no Landlock; repository signatures still verify.
         // Its low-speed timeout aborts big packages on slow phone connections, every retry.
-        val conf = File(root, "etc/pacman.conf")
-        conf.writeText(
-            conf
-                .readText()
-                .replace(Regex("(?m)^(DownloadUser|CheckSpace|DisableSandbox|DisableDownloadTimeout|NoExtract)\\b.*\n"), "")
-                .replaceFirst("[options]", "[options]\nDisableSandbox\nDisableDownloadTimeout\n$NO_EXTRACT"),
-        )
+        File(root, "etc/apt/apt.conf.d/99-debai-pr").parentFile?.mkdirs()
+        File(root, "etc/apt/apt.conf.d/99-debai-pr").writeText("APT::Sandbox::User \"root\";\n")
     }
 
     /**
@@ -550,10 +575,39 @@ class Bootstrap(
     private fun compileKeymap() {
         guest(
             "xkbcli compile-keymap --layout us > /tmp/keymap.xkb || " +
-                "/usr/lib/xkbcommon/xkbcli-compile-keymap --layout us > /tmp/keymap.xkb",
+                "/usr/libexec/xkbcommon/xkbcli-compile-keymap --layout us > /tmp/keymap.xkb",
         )
         // Clients mmap the keymap and parse it as a C string.
         writeAtomically(proot.keymap, proot.hostFile("/tmp/keymap.xkb").readBytes() + 0)
+    }
+
+    private fun installDebup() {
+        val target = File(proot.rootfs, "tmp/$DEBUP_DEB")
+        val tmp = File(target.parentFile, ".debup.download")
+        val digest = MessageDigest.getInstance("SHA-256")
+        val conn = openHttp(DEBUP_URL, connectTimeout = 10_000, readTimeout = 20_000)
+        try {
+            conn.useCaches = false
+            if (conn.responseCode != 200) throw IOException("HTTP ${conn.responseCode} for $DEBUP_URL")
+            target.parentFile?.mkdirs()
+            DigestInputStream(conn.inputStream, digest).use { input ->
+                tmp.outputStream().use { out ->
+                    input.copyTo(out, 1 shl 16)
+                    out.fd.sync()
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+        if (digest.digest().hex() != DEBUP_SHA256) {
+            tmp.delete()
+            error(text(R.string.linux_error_rootfs_mismatch))
+        }
+        if (!tmp.renameTo(target)) {
+            tmp.delete()
+            error(text(R.string.linux_error_cant_replace, target))
+        }
+        guest("DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/$DEBUP_DEB && rm -f /tmp/$DEBUP_DEB")
     }
 
     /**

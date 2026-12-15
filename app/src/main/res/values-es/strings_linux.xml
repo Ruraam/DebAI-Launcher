@@ -239,4 +239,5 @@
     <string name="link_paused">en pausa. ningún dispositivo llega a este y este no sigue a ninguno hasta que reanudes.</string>
     <string name="link_activity">actividad</string>
     <string name="link_activity_none">nada todavía</string>
+    <string name="linux_error_rootfs_mismatch">la descarga de Debian no coincide con la suma de verificación esperada; no se instaló nada, inténtalo de nuevo</string>
 </resources>

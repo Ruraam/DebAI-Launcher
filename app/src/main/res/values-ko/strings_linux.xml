@@ -283,4 +283,5 @@
     <string name="link_paused">일시중지됨. 재개할 때까지 어떤 기기도 이 기기에 접근하지 않으며, 이 기기도 다른 기기를 따르지 않습니다.</string>
     <string name="link_activity">활동</string>
     <string name="link_activity_none">아직 없음</string>
+    <string name="linux_error_rootfs_mismatch">Debian 다운로드가 예상 체크섬과 일치하지 않습니다. 설치된 것이 없으니 다시 시도하세요</string>
 </resources>
