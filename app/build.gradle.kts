@@ -26,8 +26,8 @@ android {
         applicationId = "dev.debailauncher"
         minSdk = 29
         targetSdk = 37
-        versionCode = 60
-        versionName = "1.21.2"
+        versionCode = 61
+        versionName = "1.21.3"
         ndk { abiFilters += "arm64-v8a" }
     }
 
