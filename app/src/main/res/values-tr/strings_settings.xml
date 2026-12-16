@@ -122,4 +122,5 @@
     <string name="uml_probe_start_debian">Debian başlat</string>
     <string name="uml_probe_check_rootfs_update">Kalıp güncellemelerini denetle</string>
     <string name="uml_probe_net_diagnostics">Ağı, APT güncellemesini ve Debup 5\'i çevrimiçi test et</string>
+    <string name="uml_probe_backend_test">Kalıcı arka ucu tek açılışta test et</string>
 </resources>

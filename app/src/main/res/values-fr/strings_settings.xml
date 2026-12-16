@@ -123,4 +123,5 @@
     <string name="uml_probe_start_debian">Démarrer Debian</string>
     <string name="uml_probe_check_rootfs_update">Rechercher une mise à jour de l’image</string>
     <string name="uml_probe_net_diagnostics">Tester le réseau, la mise à jour APT et Debup 5 en ligne</string>
+    <string name="uml_probe_backend_test">Tester le backend permanent en un seul démarrage</string>
 </resources>

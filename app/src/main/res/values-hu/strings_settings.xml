@@ -118,4 +118,5 @@
     <string name="uml_probe_start_debian">Debian indítása</string>
     <string name="uml_probe_check_rootfs_update">Lemezképfrissítés keresése</string>
     <string name="uml_probe_net_diagnostics">Teszteld a hálózatot, az APT-frissítést és a Debup 5 online működését</string>
+    <string name="uml_probe_backend_test">Teszteld az állandó háttérrendszert egyetlen indításban</string>
 </resources>

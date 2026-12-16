@@ -121,4 +121,5 @@
     <string name="uml_probe_start_debian">啟動 Debian</string>
     <string name="uml_probe_check_rootfs_update">檢查映像更新</string>
     <string name="uml_probe_net_diagnostics">測試網路、APT 更新和 Debup 5 線上功能</string>
+    <string name="uml_probe_backend_test">在一次啟動中測試常駐後端</string>
 </resources>

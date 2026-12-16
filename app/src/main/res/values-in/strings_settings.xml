@@ -121,4 +121,5 @@
     <string name="uml_probe_start_debian">Mulai Debian</string>
     <string name="uml_probe_check_rootfs_update">Periksa pembaruan citra</string>
     <string name="uml_probe_net_diagnostics">Uji jaringan, pembaruan APT, dan Debup 5 online</string>
+    <string name="uml_probe_backend_test">Uji backend permanen dalam satu boot</string>
 </resources>

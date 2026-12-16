@@ -177,7 +177,7 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
         cat /proc/net/dev
         cat /proc/net/route
         for i in 1 2 3 4 5; do grep -q '^00000000000000000000000000000000 00' /proc/net/ipv6_route && break; sleep 1; done
-        grep -q '^00000000000000000000000000000000 00' /proc/net/ipv6_route && echo UML_IPV6_ROUTE_OK || echo UML_IPV6_ROUTE_FAILED
+        awk '$2 == "00" && $10 == "vec0" { found = 1 } END { exit !found }' /proc/net/ipv6_route && echo UML_IPV6_ROUTE_OK || echo UML_IPV6_ROUTE_FAILED
         cat /proc/net/ipv6_route
         cat /proc/net/if_inet6
         $dns6

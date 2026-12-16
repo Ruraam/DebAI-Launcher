@@ -123,4 +123,5 @@
     <string name="uml_probe_start_debian">Iniciar Debian</string>
     <string name="uml_probe_check_rootfs_update">Buscar actualizaciones de la imagen</string>
     <string name="uml_probe_net_diagnostics">Probar red, actualización APT y Debup 5 en línea</string>
+    <string name="uml_probe_backend_test">Probar el backend permanente en un arranque</string>
 </resources>

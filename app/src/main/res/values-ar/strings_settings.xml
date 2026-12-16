@@ -141,4 +141,5 @@
     <string name="uml_probe_start_debian">تشغيل Debian</string>
     <string name="uml_probe_check_rootfs_update">البحث عن تحديث للصورة</string>
     <string name="uml_probe_net_diagnostics">اختبار الشبكة وتحديث APT و Debup 5 عبر الإنترنت</string>
+    <string name="uml_probe_backend_test">اختبار الواجهة الخلفية الدائمة في إقلاع واحد</string>
 </resources>

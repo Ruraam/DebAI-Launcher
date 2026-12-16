@@ -137,4 +137,5 @@
     <string name="uml_probe_start_debian">Debian 시작</string>
     <string name="uml_probe_check_rootfs_update">이미지 업데이트 확인</string>
     <string name="uml_probe_net_diagnostics">네트워크, APT 업데이트 및 Debup 5 온라인 테스트</string>
+    <string name="uml_probe_backend_test">한 번의 부팅으로 상주 백엔드 테스트</string>
 </resources>

@@ -124,4 +124,5 @@
     <string name="uml_probe_start_debian">Запустить Debian</string>
     <string name="uml_probe_check_rootfs_update">Проверить обновления образа</string>
     <string name="uml_probe_net_diagnostics">Проверить сеть, обновление APT и Debup 5 онлайн</string>
+    <string name="uml_probe_backend_test">Проверить постоянный бэкенд за одну загрузку</string>
 </resources>

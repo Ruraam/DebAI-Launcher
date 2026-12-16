@@ -1,0 +1,217 @@
+use strict;
+use warnings;
+use IO::Handle;
+use IO::Select;
+use POSIX;
+use Fcntl qw(O_NONBLOCK);
+use MIME::Base64 qw(encode_base64 decode_base64);
+use JSON::PP ();
+
+my $json = JSON::PP->new->canonical(1);
+my $sel = IO::Select->new;
+my %jobs;
+my %byfd;
+my $stdin_buf = "";
+
+$SIG{PIPE} = 'IGNORE';
+STDOUT->autoflush(1);
+system("stty -echo 2>/dev/null");
+
+sub emit {
+    my ($frame) = @_;
+    print "@@" . encode_base64($json->encode($frame), "") . "\n";
+}
+
+sub frame {
+    my ($t, $id, $data, $exit) = @_;
+    my $f = { t => $t };
+    $f->{id} = $id if defined $id;
+    $f->{data} = encode_base64($data, "") if defined $data;
+    $f->{exit} = $exit if defined $exit;
+    emit($f);
+}
+
+sub set_nonblock {
+    my ($fh) = @_;
+    my $flags = fcntl($fh, F_GETFL, 0);
+    fcntl($fh, F_SETFL, $flags | O_NONBLOCK) if defined $flags;
+}
+
+sub spawn {
+    my ($id, $argv, $cwd, $env) = @_;
+    my %saved = %ENV;
+    %ENV = (
+        HOME => "/root",
+        USER => "root",
+        LOGNAME => "root",
+        LANG => "C.UTF-8",
+        TERM => "xterm-256color",
+        PATH => "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/.local/bin:/root/.local/share/mise/shims",
+        DBUS_SESSION_BUS_ADDRESS => "unix:path=/run/user/0/bus",
+        WAYLAND_DISPLAY => "wayland-0",
+        XDG_RUNTIME_DIR => "/run/user/0",
+        %{$env || {}},
+    );
+    pipe(my $in_r, my $in_w) or die "pipe $!";
+    pipe(my $out_r, my $out_w) or die "pipe $!";
+    pipe(my $err_r, my $err_w) or die "pipe $!";
+    my $pid = fork();
+    die "fork $!" unless defined $pid;
+    if ($pid == 0) {
+        POSIX::setsid();
+        if (defined $cwd && length $cwd) {
+            chdir($cwd) or do { print STDERR "chdir $cwd failed: $!\n"; POSIX::_exit(127); };
+        }
+        open(STDIN, "<&", $in_r);
+        open(STDOUT, ">&", $out_w);
+        open(STDERR, ">&", $err_w);
+        for my $fd (3 .. 255) { POSIX::close($fd); }
+        exec(@{$argv});
+        print STDERR "exec failed: $!\n";
+        POSIX::_exit(127);
+    }
+    close($in_r);
+    close($out_w);
+    close($err_w);
+    my ($in, $out, $err) = ($in_w, $out_r, $err_r);
+    %ENV = %saved;
+    set_nonblock($out);
+    set_nonblock($err);
+    $in->autoflush(1);
+    my $job = {
+        id => $id, pid => $pid, in => $in, out => $out, err => $err,
+        out_eof => 0, err_eof => 0, exit => undef, kill_at => undef,
+    };
+    $jobs{$id} = $job;
+    $sel->add($out);
+    $sel->add($err);
+    $byfd{fileno($out)} = [$job, "out"];
+    $byfd{fileno($err)} = [$job, "err"];
+    return $job;
+}
+
+sub finish_if_done {
+    my ($job) = @_;
+    return unless defined $job->{exit} && $job->{out_eof} && $job->{err_eof};
+    frame("end", $job->{id}, undef, $job->{exit});
+    delete $jobs{$job->{id}};
+}
+
+sub reap {
+    while (1) {
+        my $pid = waitpid(-1, WNOHANG);
+        last if $pid <= 0;
+        my $status = $?;
+        my $code = POSIX::WIFEXITED($status) ? POSIX::WEXITSTATUS($status)
+            : (POSIX::WIFSIGNALED($status) ? -POSIX::WTERMSIG($status) : -1);
+        for my $job (values %jobs) {
+            $job->{exit} = $code if $job->{pid} == $pid;
+        }
+    }
+}
+
+sub kill_job {
+    my ($job, $sig) = @_;
+    return unless $job;
+    kill($sig, -$job->{pid}) || kill($sig, $job->{pid});
+}
+
+sub poweroff {
+    system("sync");
+    syscall(142, 0xfee1dead, 0x28121969, 0x4321fedc, 0);
+    while (1) { sleep 3600; }
+}
+
+sub handle_frame {
+    my ($text) = @_;
+    my $req = eval { $json->decode($text) };
+    if (!$req || ref $req ne "HASH" || !$req->{t}) {
+        frame("err", "", "bad frame");
+        return;
+    }
+    my $t = $req->{t};
+    my $id = $req->{id} // "";
+    if ($t eq "req") {
+        my $script = decode_base64($req->{script} // "");
+        my $cwd = defined $req->{cwd} ? decode_base64($req->{cwd}) : undef;
+        my $env = {};
+        if ($req->{env}) {
+            for my $k (keys %{$req->{env}}) {
+                my $v = $req->{env}{$k};
+                $env->{$k} = defined $v ? decode_base64($v) : undef;
+            }
+        }
+        spawn($id, ["/bin/bash", "--noprofile", "--norc", "-c", $script], $cwd, $env);
+    } elsif ($t eq "pty") {
+        my $script = decode_base64($req->{script} // "");
+        my $rows = int($req->{rows} // 24);
+        my $cols = int($req->{cols} // 80);
+        my $wrapped = "stty rows $rows cols $cols 2>/dev/null; $script";
+        spawn($id, ["script", "-qec", $wrapped, "/dev/null"], undef, {});
+    } elsif ($t eq "ptin") {
+        my $job = $jobs{$id};
+        if ($job && $job->{in}) {
+            print {$job->{in}} decode_base64($req->{data} // "");
+        }
+    } elsif ($t eq "pwin") {
+        frame("err", $id, "resize-unsupported");
+    } elsif ($t eq "kill") {
+        my $job = $jobs{$id};
+        if ($job) {
+            kill_job($job, "TERM");
+            $job->{kill_at} = time;
+        }
+    } elsif ($t eq "ping") {
+        frame("pong", $id, undef, undef);
+    } elsif ($t eq "quit") {
+        frame("bye", $id, undef, undef);
+        kill_job($_, "TERM") for values %jobs;
+        poweroff();
+    } else {
+        frame("err", $id, "unknown frame $t");
+    }
+}
+
+emit({ t => "hello", v => 1 });
+set_nonblock(\*STDIN);
+$sel->add(\*STDIN);
+
+while (1) {
+    my @ready = $sel->can_read(0.1);
+    for my $fh (@ready) {
+        if (fileno($fh) == fileno(\*STDIN)) {
+            my $chunk = "";
+            my $n = sysread($fh, $chunk, 8192);
+            if (!defined $n) {
+                next if $!{EAGAIN} || $!{EWOULDBLOCK};
+                poweroff();
+            }
+            if ($n == 0) { poweroff(); }
+            $stdin_buf .= $chunk;
+            while ($stdin_buf =~ s/\A([^\n]*)\n//) {
+                my $line = $1;
+                next unless $line =~ /\A@@(.+)\z/;
+                handle_frame(decode_base64($1));
+            }
+        } else {
+            my ($job, $which) = @{$byfd{fileno($fh)} || []};
+            next unless $job;
+            my $chunk = "";
+            my $n = sysread($fh, $chunk, 8192);
+            if (defined $n && $n > 0) {
+                frame($which, $job->{id}, $chunk, undef);
+            } elsif (defined $n && $n == 0) {
+                if ($which eq "out") { $job->{out_eof} = 1; } else { $job->{err_eof} = 1; }
+                $sel->remove($fh);
+            }
+        }
+    }
+    reap();
+    for my $job (values %jobs) {
+        if (defined $job->{kill_at} && time - $job->{kill_at} >= 2 && !defined $job->{exit}) {
+            kill_job($job, "KILL");
+            $job->{kill_at} = undef;
+        }
+        finish_if_done($job);
+    }
+}

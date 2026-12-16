@@ -137,4 +137,5 @@
     <string name="uml_probe_start_debian">اجرای Debian</string>
     <string name="uml_probe_check_rootfs_update">بررسی به‌روزرسانی تصویر</string>
     <string name="uml_probe_net_diagnostics">آزمایش شبکه، به‌روزرسانی APT و Debup 5 آنلاین</string>
+    <string name="uml_probe_backend_test">آزمایش بک‌اند دائمی در یک بوت</string>
 </resources>

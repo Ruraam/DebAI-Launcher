@@ -30,8 +30,10 @@ import dev.omalauncher.PickActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.DiskPhase
+import dev.omalauncher.linux.UmlBackend
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
+import dev.omalauncher.linux.umlBackendBootstrap
 import dev.omalauncher.linux.parseKbField
 import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
@@ -65,7 +67,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val PICK_MS = 110_000L
 
-private enum class ProbeMode { NORMAL, DIAGNOSTICS, NET }
+private enum class ProbeMode { NORMAL, DIAGNOSTICS, NET, BACKEND }
 
 private object Probe {
     var debian by mutableStateOf(false)
@@ -162,6 +164,11 @@ fun UmlProbeScreen(
 
     fun boot(mode: ProbeMode = ProbeMode.NORMAL) {
         if (Probe.running || Probe.transfer != null || (debian && !ready)) return
+        if (logFile.length() > 4194304L) {
+            val old = File(logFile.path + ".old")
+            old.delete()
+            logFile.renameTo(old)
+        }
         val useDebian = debian
         Probe.running = true
         Probe.scope.launch {
@@ -169,7 +176,7 @@ fun UmlProbeScreen(
                 log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version mode=$mode")
                 disk.exclusive {
                     if (useDebian) audit("boot")
-                    val media = if (mode != ProbeMode.NORMAL && useDebian) {
+                    val media = if ((mode == ProbeMode.DIAGNOSTICS || mode == ProbeMode.NET) && useDebian) {
                         runCatching { probeDebupDisk(dir) }
                             .onFailure { log("Debup: ${it.message}") }.getOrNull()
                     } else {
@@ -267,6 +274,7 @@ fun UmlProbeScreen(
                 if (debian) {
                     BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(ProbeMode.DIAGNOSTICS) }
                     BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
+                    BracketAction(stringResource(R.string.uml_probe_backend_test), Palette.accent, keys) { boot(ProbeMode.BACKEND) }
                 }
             }
             val shareLabel = stringResource(R.string.uml_probe_share)
@@ -331,16 +339,27 @@ private fun hostRssKb(): String {
 }
 
 private fun hostPssKb(): String {
-    val byLabel = linkedMapOf<String, Long>()
+    val sums = linkedMapOf<String, Long>()
+    val unreadable = mutableSetOf<String>()
     for ((label, entry) in umlProcs()) {
         val dir = entry.second
         val rollup = runCatching { File(dir, "smaps_rollup").readText() }.getOrNull()
         val status = runCatching { File(dir, "status").readText() }.getOrNull()
         val kb = (rollup?.let { parsePssKb(it) }) ?: status?.let { parseKbField(it, "VmRSS:") }
-        if (kb != null) byLabel[label] = (byLabel[label] ?: 0L) + kb
+        if (kb != null) sums[label] = (sums[label] ?: 0L) + kb else unreadable.add(label)
     }
-    val total = byLabel.values.sum()
-    return if (byLabel.isEmpty()) "not-found" else (byLabel.map { "${it.key}=${it.value}" } + "total=$total").joinToString(" ")
+    val parts = listOf("kernel", "stub", "umnet", "passt")
+        .filter { it in sums || it in unreadable }
+        .map { label ->
+            when {
+                sums[label] != null && label in unreadable -> "$label=${sums[label]}+unreadable"
+                sums[label] != null -> "$label=${sums[label]}"
+                else -> "$label=unreadable"
+            }
+        }
+    if (parts.isEmpty()) return "not-found"
+    val total = sums.values.sum()
+    return (parts + if (unreadable.isEmpty()) "total=$total" else "total-readable=$total").joinToString(" ")
 }
 
 private fun shutdown(debian: Boolean) =
@@ -407,8 +426,37 @@ private fun runUmlBoot(
     if (debian) validateUmlDisk(rootfs)
     log("rootfs=${rootfs.name}")
     if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
+    val bootstrap = if (mode == ProbeMode.BACKEND) {
+        val perl = runCatching {
+            context.assets.open("uml/supervisor.pl").bufferedReader().readText()
+        }.getOrElse {
+            log("MISSING_SUPERVISOR ${it.message}")
+            return
+        }
+        umlBackendBootstrap(perl)
+    } else {
+        null
+    }
     val proc = umlKernelCommand(nativeLib, dir, rootfs, media, net.takeIf { mode == ProbeMode.NET }).start()
     onProcess(proc)
+    val backend = if (mode == ProbeMode.BACKEND) {
+        UmlBackend(
+            sendFrame = { line ->
+                synchronized(proc.outputStream) {
+                    proc.outputStream.write(line.toByteArray())
+                    proc.outputStream.flush()
+                }
+            },
+            onOutput = { id, stream, text ->
+                text.split('\n').forEach { part ->
+                    val clean = part.trimEnd('\r')
+                    if (clean.isNotEmpty()) log("BACKEND $stream $id $clean")
+                }
+            },
+        )
+    } else {
+        null
+    }
     val reader =
         thread {
             try {
@@ -423,7 +471,11 @@ private fun runUmlBoot(
                     var idx = pending.indexOf('\n')
                     while (idx >= 0) {
                         val clean = pending.substring(0, idx).trimEnd('\r')
-                        if (clean.isNotEmpty()) chunk.add(clean)
+                        if (backend != null && backend.onLine(clean)) {
+                            // supervisor frame consumed by the backend client
+                        } else if (clean.isNotEmpty()) {
+                            chunk.add(clean)
+                        }
                         pending = pending.substring(idx + 1)
                         idx = pending.indexOf('\n')
                     }
@@ -442,7 +494,7 @@ private fun runUmlBoot(
     thread {
         try {
             proc.outputStream.use { out ->
-                out.write(probeCommands(debian, extra).toByteArray())
+                out.write((bootstrap ?: probeCommands(debian, extra)).toByteArray())
                 out.flush()
                 while (proc.isAlive) {
                     Thread.sleep(250)
@@ -459,7 +511,19 @@ private fun runUmlBoot(
             log("HOST_PSS ${hostPssKb()}")
         }
     }
-    val timeoutSeconds = if (mode == ProbeMode.NET) 480L else 90L
+    if (backend != null) {
+        try {
+            runBackendTest(backend, log)
+        } catch (e: Exception) {
+            log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
+            proc.destroyForcibly()
+        }
+    }
+    val timeoutSeconds = when (mode) {
+        ProbeMode.NET -> 480L
+        ProbeMode.BACKEND -> 120L
+        else -> 90L
+    }
     val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
     if (!finished) {
         log("TIMEOUT destroying")
@@ -469,4 +533,65 @@ private fun runUmlBoot(
     reader.join(5000)
     onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
+}
+
+private fun awaitSnapshot(backend: UmlBackend, id: String, needle: String, seconds: Long): String {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
+    var out = ""
+    while (System.nanoTime() < deadline) {
+        out = backend.snapshot(id).first
+        if (needle in out) return out
+        Thread.sleep(200)
+    }
+    return out
+}
+
+private fun runBackendTest(backend: UmlBackend, log: (String) -> Unit) {
+    backend.hello.get(30, TimeUnit.SECONDS)
+    log("UML_BACKEND_HELLO_OK")
+    val execJob = backend.exec(
+        "pwd; printf '%s\\n' \"\$UMLTESTVAR\"",
+        env = mapOf("UMLTESTVAR" to "backend-ok"),
+        cwd = "/tmp",
+    )
+    val result = execJob.future.get(15, TimeUnit.SECONDS)
+    if (result.exit == 0 && "/tmp" in result.stdout && "backend-ok" in result.stdout) {
+        log("UML_BACKEND_EXEC_OK")
+    } else {
+        log("UML_BACKEND_EXEC_FAILED exit=${result.exit} out=${result.stdout} err=${result.stderr}")
+    }
+    val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+    val slow = backend.exec("sleep 2; echo slow-done")
+    slow.future.whenComplete { _, _ -> order.add(slow.id) }
+    val fast = backend.exec("echo fast-done")
+    fast.future.whenComplete { _, _ -> order.add(fast.id) }
+    val fastResult = fast.future.get(15, TimeUnit.SECONDS)
+    val slowResult = slow.future.get(15, TimeUnit.SECONDS)
+    if (order.toList() == listOf(fast.id, slow.id) && "fast-done" in fastResult.stdout && "slow-done" in slowResult.stdout) {
+        log("UML_BACKEND_PARALLEL_OK")
+    } else {
+        log("UML_BACKEND_PARALLEL_FAILED order=$order")
+    }
+    val pty = backend.pty("stty size; echo pty-ready; cat", 31, 91)
+    var ptyOut = awaitSnapshot(backend, pty.id, "pty-ready", 10)
+    backend.ptyInput(pty.id, "hello-pty\n")
+    ptyOut = awaitSnapshot(backend, pty.id, "hello-pty", 10)
+    if ("31 91" in ptyOut && "pty-ready" in ptyOut && "hello-pty" in ptyOut) {
+        log("UML_BACKEND_PTY_OK")
+    } else {
+        log("UML_BACKEND_PTY_FAILED out=$ptyOut")
+    }
+    backend.kill(pty.id)
+    runCatching { pty.future.get(10, TimeUnit.SECONDS) }
+    val longJob = backend.exec("echo long-started; sleep 30")
+    awaitSnapshot(backend, longJob.id, "long-started", 5)
+    backend.kill(longJob.id)
+    val longResult = longJob.future.get(15, TimeUnit.SECONDS)
+    if (longResult.exit < 0) {
+        log("UML_BACKEND_CANCEL_OK")
+    } else {
+        log("UML_BACKEND_CANCEL_FAILED exit=${longResult.exit}")
+    }
+    backend.quit()
+    log("UML_BACKEND_STOP_OK")
 }

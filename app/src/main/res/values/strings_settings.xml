@@ -138,4 +138,5 @@
     <string name="uml_probe_start_debian">Start Debian</string>
     <string name="uml_probe_check_rootfs_update">Check for rootfs update</string>
     <string name="uml_probe_net_diagnostics">Test network, APT update and Debup 5 online</string>
+    <string name="uml_probe_backend_test">Test permanent backend in one boot</string>
 </resources>
