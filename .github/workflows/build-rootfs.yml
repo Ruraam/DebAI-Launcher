@@ -30,7 +30,7 @@ jobs:
       sha256: ${{ steps.build.outputs.sha256 }}
       tarball: ${{ steps.build.outputs.tarball }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install build tools
         run: |
@@ -50,7 +50,7 @@ jobs:
           echo "sha256=$(cut -d' ' -f1 dist/debian-trixie-arm64.tar.gz.sha256)" >> "$GITHUB_OUTPUT"
 
       - name: Upload rootfs artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debian-rootfs-${{ inputs.version || '1.0.0' }}
           path: dist/
@@ -63,10 +63,10 @@ jobs:
     timeout-minutes: 60
     needs: build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download rootfs artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: debian-rootfs-${{ inputs.version || '1.0.0' }}
           path: dist/
