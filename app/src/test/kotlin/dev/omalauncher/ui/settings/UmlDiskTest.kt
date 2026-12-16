@@ -25,8 +25,7 @@ class UmlDiskTest {
     @Test
     fun partialOrReplacedDiskNeverBecomesActive() {
         val disk = UmlDisk(folder.root) { _, _, _ -> }
-        val bytes = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN)
-            .putInt(1028, 4).putShort(1080, 0xef53.toShort()).putInt(1120, 64).array()
+        val bytes = image()
         assertTrue(runCatching { disk.install(bytes.copyOf(3000).inputStream()) }.isFailure)
         assertFalse(disk.target.exists())
         val bad = UmlManifest(1, 1, "", 4096, "bad")
@@ -35,6 +34,84 @@ class UmlDiskTest {
         disk.install(bytes.inputStream())
         assertTrue(runCatching { disk.install(bytes.inputStream()) }.isFailure)
         assertTrue(disk.target.readBytes().contentEquals(bytes))
+    }
+
+    private fun image() = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN)
+        .putInt(1028, 4).putShort(1080, 0xef53.toShort()).putInt(1120, 64).array()
+
+    private fun reopen() = UmlDisk(folder.root) { _, _, _ -> }
+
+    @Test
+    fun upgradesKeepLegacyGuestAndNeverRemoveImportResidue() {
+        val legacy = folder.newFile("debian13.ext4").apply { writeBytes(image()) }
+        val residue = folder.newFile("debian13.install").apply { writeText("interrupted import") }
+        val version = folder.newFile("debian13.version").apply { writeText("1") }
+        repeat(3) {
+            legacy.appendText("guest data $it")
+            val before = legacy.readBytes()
+            val disk = reopen()
+            assertEquals(legacy, disk.target)
+            assertTrue(runCatching { disk.install(image().inputStream()) }.isFailure)
+            assertTrue(before.contentEquals(disk.target.readBytes()))
+            assertEquals("1", version.readText())
+            assertEquals("interrupted import", residue.readText())
+        }
+    }
+
+    @Test
+    fun interruptedExtractionRetriesWithoutExposingPartialDiskOrStaleVersion() {
+        val residue = folder.newFile("debian13.install").apply { writeText("legacy") }
+        folder.newFile("debian13.version").writeText("1")
+        val disk = UmlDisk(folder.root) { _, _, _ -> error("interrupted") }
+        assertTrue(runCatching { disk.install(image().inputStream()) }.isFailure)
+        assertFalse(disk.target.exists())
+        assertFalse(disk.version.exists())
+        reopen().install(image().inputStream())
+        repeat(3) {
+            val current = reopen()
+            assertEquals("ext4", current.version.readText())
+            assertTrue(image().contentEquals(current.target.readBytes()))
+            assertTrue(runCatching { current.install(image().inputStream()) }.isFailure)
+            assertEquals("legacy", residue.readText())
+        }
+    }
+
+    @Test
+    fun competingInstallAndDiskAppearingDuringExtractionAreRefused() {
+        val current = reopen()
+        current.exclusive {
+            assertTrue(runCatching { reopen().install(image().inputStream()) }.isFailure)
+        }
+        val race = UmlDisk(folder.root) { _, _, _ ->
+            current.target.parentFile!!.mkdirs()
+            current.target.writeText("live guest")
+        }
+        assertTrue(runCatching { race.install(image().inputStream()) }.isFailure)
+        assertEquals("live guest", current.target.readText())
+        assertFalse(current.version.exists())
+    }
+
+    @Test
+    fun completeArchiveSurvivesPublicationFailureAndResumesOffline() {
+        val raw = image()
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { it.write(raw) }
+        val gzip = out.toByteArray()
+        fun hash(bytes: ByteArray) = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(bytes).joinToString("") { "%02x".format(it) }
+        val manifest = UmlManifest(1, gzip.size.toLong(), hash(gzip), raw.size.toLong(), hash(raw))
+        val part = folder.newFile("${manifest.hash}.part").apply { writeBytes(gzip) }
+        val disk = UmlDisk(folder.root, { event ->
+            if ("ATOMIC_MOVE" in event) throw java.nio.file.AccessDeniedException("publish")
+        }) { _, _, _ -> }
+        assertTrue(runCatching { disk.download(manifest) }.exceptionOrNull() is java.nio.file.AccessDeniedException)
+        assertTrue(part.exists())
+        assertFalse(disk.target.exists())
+        assertFalse(disk.version.exists())
+        assertEquals(manifest.rawHash, reopen().download(manifest))
+        assertEquals("1", reopen().version.readText())
+        assertTrue(raw.contentEquals(reopen().target.readBytes()))
+        assertFalse(part.exists())
     }
 
     @Test

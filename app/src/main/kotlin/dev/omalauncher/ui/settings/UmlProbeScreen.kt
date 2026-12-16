@@ -2,6 +2,7 @@ package dev.omalauncher.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import android.system.Os
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,31 @@ private object Probe {
     }
 }
 
+private fun auditDisk(dir: File, event: String, log: (String) -> Unit) {
+    log("UML disk $event uid=${Os.getuid()} gid=${Os.getgid()} pid=${Os.getpid()} guest=${Probe.proc?.isAlive} running=${Probe.running}")
+    val paths = listOf(
+        "", "debian13.ext4", "debian13.install", "debian13.version", "debian13.lock",
+        "debian13.pending", "debian13.pending/debian13.ext4", "debian13.pending/debian13.version",
+        "debian13", "debian13/debian13.ext4", "debian13/debian13.version",
+    )
+    val archives = dir.list().orEmpty().filter { it.matches(Regex("[a-f0-9]{64}[.]part")) }
+    for (name in paths + archives) {
+        val file = File(dir, name)
+        val state = runCatching {
+            val st = Os.lstat(file.path)
+            "uid=${st.st_uid} gid=${st.st_gid} mode=${st.st_mode.toString(8)} dev=${st.st_dev} " +
+                "ino=${st.st_ino} links=${st.st_nlink} bytes=${st.st_size} " +
+                "read=${file.canRead()} write=${file.canWrite()} execute=${file.canExecute()}"
+        }.getOrElse { it.message ?: it.javaClass.simpleName }
+        log("${file.path} $state")
+    }
+    val open = File("/proc/self/fd").listFiles()?.mapNotNull { fd ->
+        val path = runCatching { Os.readlink(fd.path) }.getOrNull() ?: return@mapNotNull null
+        if (path.startsWith(dir.path + "/")) "${fd.name}=$path" else null
+    }
+    log("UML disk fds=$open")
+}
+
 @Composable
 fun UmlProbeScreen(
     runtime: Runtime,
@@ -76,17 +103,23 @@ fun UmlProbeScreen(
     val logFile = remember { File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() } }
     val debian = Probe.debian
     val busy = Probe.running || Probe.transfer != null
-    val disk = File(dir, "debian13.ext4")
-    val ready = disk.isFile
-    val version = if (ready) runCatching { File(dir, "debian13.version").readText() }.getOrNull() ?: "ext4" else "—"
+    val disk = remember(dir) { UmlDisk(dir) { _, _, _ -> } }
+    val ready = disk.target.isFile
+    val version = if (ready) runCatching { disk.version.readText() }.getOrNull() ?: "ext4" else "—"
     fun log(line: String) = Probe.log(logFile, line)
+
+    fun audit(event: String) = auditDisk(dir, event, ::log)
+
+    LaunchedEffect(dir) {
+        kotlinx.coroutines.withContext(Dispatchers.IO) { audit("screen opened") }
+    }
 
     fun transfer(action: suspend (UmlDisk) -> Unit) {
         if (Probe.running || Probe.transfer != null) return
         val job = Probe.scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val jobContext = coroutineContext
-                action(UmlDisk(dir) { phase, done, total ->
+                action(UmlDisk(dir, ::audit) { phase, done, total ->
                     jobContext.ensureActive()
                     if (phase != Probe.phase || done == total || kotlin.math.abs(done - Probe.progress.first) >= 1048576L) {
                         Probe.phase = phase
@@ -94,7 +127,8 @@ fun UmlProbeScreen(
                     }
                 })
             } catch (e: Exception) {
-                log("UML: ${e.javaClass.simpleName} ${e.message}")
+                log(e.stackTraceToString())
+                audit("transfer failed")
             }
         }
         Probe.transfer = job
@@ -112,9 +146,12 @@ fun UmlProbeScreen(
         Probe.scope.launch {
             try {
                 log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version")
-                runUmlBoot(context.applicationContext, useDebian, ::log) { Probe.proc = it }
+                disk.exclusive {
+                    if (useDebian) audit("boot")
+                    runUmlBoot(context.applicationContext, useDebian, disk.target, ::log) { Probe.proc = it }
+                }
             } catch (e: Exception) {
-                log("ERROR ${e.javaClass.simpleName}: ${e.message}")
+                log(e.stackTraceToString())
             } finally {
                 Probe.proc = null
                 Probe.running = false
@@ -140,7 +177,7 @@ fun UmlProbeScreen(
                 if (ready) {
                     val source = if (version == "ext4") version else "v$version"
                     BasicText(
-                        stringResource(R.string.linux_installed_size, "$source · ${disk.length() / 1048576} MiB"),
+                        stringResource(R.string.linux_installed_size, "$source · ${disk.target.length() / 1048576} MiB"),
                         style = Mono.copy(color = Palette.muted),
                     )
                 }
@@ -277,6 +314,7 @@ internal fun probeCommands(debian: Boolean): String {
 private fun runUmlBoot(
     context: Context,
     debian: Boolean,
+    debianDisk: File,
     log: (String) -> Unit,
     onProcess: (Process?) -> Unit,
 ) {
@@ -290,7 +328,7 @@ private fun runUmlBoot(
         return
     }
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
-    val rootfs = File(dir, if (debian) "debian13.ext4" else "rootfs.ext4")
+    val rootfs = if (debian) debianDisk else File(dir, "rootfs.ext4")
     if (!debian && !rootfs.exists()) {
         val temp = File(dir, "busybox.install")
         context.assets.open("uml/rootfs.ext4").use { input ->

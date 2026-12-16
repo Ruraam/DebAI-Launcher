@@ -9,6 +9,8 @@ import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
@@ -79,9 +81,38 @@ internal fun umlManifest(version: Int): UmlManifest? {
 
 internal enum class DiskPhase { Download, Extract, Import }
 
-internal class UmlDisk(private val dir: File, private val tick: (DiskPhase, Long, Long) -> Unit) {
-    val target = File(dir, "debian13.ext4")
-    val version = File(dir, "debian13.version")
+internal class UmlDisk(
+    private val dir: File,
+    private val audit: (String) -> Unit = {},
+    private val tick: (DiskPhase, Long, Long) -> Unit,
+) {
+    private val active = File(dir, "debian13")
+    private val pending = File(dir, "debian13.pending")
+    private val legacy = File(dir, "debian13.ext4")
+    private val stage = File(pending, "debian13.ext4")
+    private val stagedVersion = File(pending, "debian13.version")
+    val target: File get() = if (legacy.exists()) legacy else File(active, legacy.name)
+    val version: File get() = File(target.parentFile, stagedVersion.name)
+
+    fun <T> exclusive(action: () -> T): T =
+        RandomAccessFile(File(dir, "debian13.lock"), "rw").use { lock ->
+            checkNotNull(lock.channel.tryLock()) { "UML disk busy" }.use { action() }
+        }
+
+    private fun requireVacant() {
+        for (file in listOf(legacy, active)) {
+            check(Files.notExists(file.toPath(), NOFOLLOW_LINKS)) { "UML disk occupied or inaccessible: $file" }
+        }
+    }
+
+    private fun prepare() {
+        audit("before install")
+        requireVacant()
+        if (Files.notExists(pending.toPath(), NOFOLLOW_LINKS)) Files.createDirectory(pending.toPath())
+        check(Files.isDirectory(pending.toPath(), NOFOLLOW_LINKS))
+        Files.deleteIfExists(stage.toPath())
+        Files.deleteIfExists(stagedVersion.toPath())
+    }
 
     private fun copy(input: InputStream, file: File, total: Long, offset: Long = 0, phase: DiskPhase = DiskPhase.Download): String {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -110,29 +141,38 @@ internal class UmlDisk(private val dir: File, private val tick: (DiskPhase, Long
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun install(input: InputStream, manifest: UmlManifest? = null): String {
-        check(!target.exists())
-        val stage = File(dir, "debian13.install")
-        stage.delete()
+    fun install(input: InputStream, manifest: UmlManifest? = null): String = exclusive {
+        prepare()
+        publish(input, manifest)
+    }
+
+    private fun publish(input: InputStream, manifest: UmlManifest?): String {
         try {
             val size = manifest?.rawSize ?: minOf(LIMIT, dir.usableSpace - 16777216L)
             val hash = copy(input, stage, size, phase = if (manifest == null) DiskPhase.Import else DiskPhase.Extract)
             if (manifest != null) require(stage.length() == size && hash == manifest.rawHash) { "Invalid raw SHA-256" }
             validateUmlDisk(stage)
-            version.writeText(manifest?.version?.toString() ?: "ext4")
-            Files.createLink(target.toPath(), stage.toPath())
+            FileOutputStream(stagedVersion).use { output ->
+                output.write((manifest?.version?.toString() ?: "ext4").toByteArray())
+                output.fd.sync()
+            }
+            audit("verified SHA-256=$hash; ATOMIC_MOVE $pending -> $active")
+            requireVacant()
+            Files.move(pending.toPath(), active.toPath(), ATOMIC_MOVE)
+            audit("installed")
             return hash
-        } finally {
-            stage.delete()
+        } catch (e: Exception) {
+            audit("publication failed: ${e.stackTraceToString()}")
+            throw e
         }
     }
 
-    fun download(manifest: UmlManifest): String {
-        check(!target.exists())
-        File(dir, "debian13.install").delete()
+    fun download(manifest: UmlManifest): String = exclusive {
+        prepare()
         val part = File(dir, "${manifest.hash}.part")
         if (part.length() > manifest.size) check(part.delete())
         val have = part.length()
+        audit("archive bytes=$have/${manifest.size}")
         check(dir.usableSpace >= manifest.rawSize + manifest.size - have + 16777216L) { "Insufficient space" }
         val c = connection(manifest.version, "debian-trixie-arm64.ext4.gz")
         val hash = try {
@@ -158,6 +198,8 @@ internal class UmlDisk(private val dir: File, private val tick: (DiskPhase, Long
             part.delete()
             error("Invalid gzip SHA-256")
         }
-        return GZIPInputStream(part.inputStream().buffered(), 65536).use { install(it, manifest) }.also { part.delete() }
+        part.inputStream().buffered().use { archive ->
+            GZIPInputStream(archive, 65536).use { publish(it, manifest) }
+        }.also { part.delete() }
     }
 }

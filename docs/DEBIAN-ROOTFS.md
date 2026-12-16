@@ -107,8 +107,20 @@ bibliothèque native ni extraction dans le Linux actif. La sonde réserve
 la place du téléchargement restant, du disque brut et de 16 Mio de marge.
 Un fichier partiel nommé par le condensat compressé permet la reprise
 HTTP Range. Un retour 200 reprend depuis zéro. Le disque n’apparaît
-qu’après vérification des deux empreintes et du superbloc, avec création
-atomique d’un lien dans le même répertoire privé.
+qu’après vérification des deux empreintes et du superbloc. La sonde
+synchronise et ferme les deux fichiers avant de renommer atomiquement
+`uml-probe/debian13.pending` en `uml-probe/debian13`. Le disque et sa
+version apparaissent ensemble. Un refus de renommage interrompt
+l’installation. Le gzip reste disponible pour la prochaine tentative.
+
+Le verrou `debian13.lock` est commun au démarrage, à l’import et au
+téléchargement. Une ancienne image `uml-probe/debian13.ext4` garde la
+priorité et bloque toute installation, comme la présence du répertoire
+actif. La sonde contrôle ces chemins avant la préparation et juste avant
+la publication. Seuls les deux fichiers de travail du répertoire
+`debian13.pending` sont recréés lors d’une nouvelle tentative. Un ancien
+`uml-probe/debian13.install` reste intact. Une version isolée laissée
+par une publication ratée ne rend aucun disque amorçable.
 
 Une publication UML utilise un numéro entier croissant sans trou et un
 tag distinct `uml-rootfs-vN` en préversion. Le manifeste ASCII terminé

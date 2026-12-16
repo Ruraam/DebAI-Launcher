@@ -273,3 +273,21 @@ and 1048576–249887739. Curl resume reproduced both v1 digests above and
 the downloaded manifest verified with the pinned public key. These
 checks cover the release endpoint. Android download and boot still need
 the device acceptance run.
+
+## S24+ installation failure on cefc8217
+
+After manifest verification the maintainer observed AccessDeniedException
+with `debian13.ext4 -> debian13.install`. This was the argument order of
+`Files.createLink(newLink, existingFile)`. The verified disk output was
+already synced and closed. No rename had been attempted. The trace alone
+does not identify the specific Android policy or ownership. The old
+failure path could leave a version file and a complete compressed .part
+while deleting the temporary raw file.
+
+On update open the probe and share its log before any manual cleanup.
+Check the recorded UID/GID, mode, device, inode, link count, size, open
+descriptors and guest state. If there is no installed disk, repeat the
+download action. A complete v1 cache reports 249887740/249887740 archive
+bytes. Verify the raw digest, the directory ATOMIC_MOVE and the installed
+state. Repeat the two-boot test above. A subsequent APK update must
+preserve the same installed disk, including the guest persistence marker.
