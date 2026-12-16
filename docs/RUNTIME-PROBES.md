@@ -311,3 +311,61 @@ log through EXIT. Check anchored output lines against the
 [diagnostic table](UML-INTEGRATION.md). Keep a PRoot smoke run separate
 and include terminal exit, widget shell, drawer launch, package search,
 Wayland clipboard and app restart. No system upgrade is required.
+
+## Hardware validation at 6ddbe837 — full Debian diagnostic boot (2026-12-16)
+
+Maintainer-reported from the complete `uml-probe (1).log` on the Galaxy
+S24+ (Exynos 2400), APK built from commit
+`6ddbe8374af8438fab990d7ac342cc12260118ce` (`feat/linux-runtime-experimental`):
+`DebAI-Launcher-1.22.0-UML-Debian-exp-6ddbe837.apk` in Downloads,
+SHA-256 `570848ae8eca4e5fd0cc3fff66dc304d05465eea5b639f27d349f42dc7ea3b5f`,
+signer certificate SHA-256
+`3a5ebf4cbaea6348b949fa317b4ff3fc91bdc05210d48f14e3af2f49d56b02f2`
+(persistent debug key, verified with apksigner).
+
+Confirmed on device, in one diagnostic boot of the downloaded disk:
+
+- Debian 13.8 ARM64 boots directly in DebAI-Launcher with the static
+  Bionic UML kernel `7.2.0-rc4-g32e5e10b81d8` — no PRoot, no KVM, no
+  Android root. The boot uses the existing probe disk
+  (`files/uml-probe/debian13/debian13.ext4`), recipe identical to the
+  PRoot rootfs recipe.
+- First-install path exercised on this build: 238 MiB-class compressed
+  image downloaded from Android, ECDSA-signed manifest verified, both
+  SHA-256 digests checked, interrupted download resumed, atomic
+  directory-rename publication (the `Files.createLink()` refusal on
+  `cefc8217` is fixed by the rename in `6fbedfd7` and did not recur),
+  and the installed disk persisted across boots and APK updates.
+- Anchored markers present in the log: `UML_BOOT_OK_MARKER`,
+  `UML_SIGNAL_OK`, `UML_FORK_EXEC_OK`, `UML_THREADS_OK`,
+  `UML_PERSIST_OK`, `UML_PTY_RESIZE_OK`, `UML_TCP_LOOPBACK_OK`,
+  `UML_DPKG_AUDIT_OK`, `UML_APT_CHECK_OK`, `UML_DEBUP_5_HELP_OK`,
+  `UML_DEBUP_APT_SIMULATION_OK`, `UML_DIAGNOSTICS_END`,
+  `UML_READ_ONLY`, `EXIT=0`.
+- `UML_NO_IPV4_DEFAULT_ROUTE` present, as expected: loopback TCP works
+  in the guest, external networking does not exist yet. Debup 5.0 is
+  validated in this scope only — offline tests and APT simulations on
+  read-only guest media, no package transaction.
+- Measured at boot: `mem=256M` configured, `HOST_RSS 67292 kB` (kernel
+  process only, `/proc/<pid>/status` VmRSS), guest `MemTotal: 253440 kB`,
+  `MemAvailable: 233936 kB`, one online guest CPU
+  (`getconf _NPROCESSORS_ONLN` = 1). Kernel RSS is not the runtime
+  total; a summed PSS reading across kernel and helper processes is
+  added by the Generic-Net build and remains to be measured on device.
+- Kernel configuration of this build is the Generic reference:
+  `uml-build.config` SHA-256
+  `a1a458e840651d837a5147b1bc534f97b3468f8d560d022cdce7197775e8540e`
+  (umnet vector, virtio-uml, vsock, IPv6, SMP, modules, PID/user
+  namespaces off; TUN/SLIP/SSL, INET, Unix98 PTYs and cgroups on and
+  built in).
+- Known defect carried forward: some early `printk` lines are missing
+  from shared probe logs. The probe reader moves to raw chunked reads
+  preserving partial lines and draining to EOF with the Generic-Net
+  build; re-check on device that the first boot lines survive.
+
+This closes the storage/boot/persistence gate for the Generic
+reference. TCP loopback must not be read as Internet access: the next
+gates are the Generic-Net network diagnostic (address, default route,
+DNS, verified HTTPS, real `apt-get update`, one real package install,
+Debup online search and install) under
+[UML-INTEGRATION](UML-INTEGRATION.md).

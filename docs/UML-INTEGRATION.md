@@ -2,10 +2,13 @@
 
 État du 16 décembre 2026, branche `feat/linux-runtime-experimental`, PR #8
 en brouillon. Cet audit complète les plans historiques de phase 0.
-Le propriétaire du Galaxy S24+ Exynos 2400 a confirmé le démarrage natif
-de Debian 13 ARM64 et la persistance entre démarrages après le correctif
-de publication du disque. Aucun journal brut de ce nouveau test n’est
-joint au dépôt. Cette confirmation porte sur ces deux résultats seulement.
+Le Galaxy S24+ Exynos 2400 a validé au commit `6ddbe837` le démarrage
+natif complet de Debian 13.8 ARM64 sous UML dans DebAI-Launcher — sonde
+diagnostique avec tous les marqueurs PTY, TCP loopback, dpkg, APT simulé
+et Debup 5.0 hors ligne, `EXIT=0`, persistance entre démarrages et mises
+à jour APK. Voir [RUNTIME-PROBES](RUNTIME-PROBES.md). Le réseau externe
+reste absent (`UML_NO_IPV4_DEFAULT_ROUTE`) : c’est l’objet de la variante
+Generic-Net ci-dessous. Le moteur ordinaire reste PRoot.
 
 Le seul moteur actif de `Runtime` reste `Proot`. La sonde exécute une
 séquence finie avec `init=/bin/sh` et arrêt. La sélectionner comme moteur
@@ -76,25 +79,90 @@ fournit le fichier SHA-256
 VECTOR, VIRTIO_UML, VSOCKETS, IPv6, SMP, modules, PID_NS et USER_NS
 sont désactivés. TUN, SLIP, SSL (lignes série UML), INET, UNIX98_PTYS
 et CGROUPS sont intégrés. Les pilotes TUN et SLIP s’exécutent dans le
-guest. Leur présence ne crée aucune passerelle Android. Comparer un
-relais sur ligne série à la variante vector avant de choisir un transport.
-Au commit amont
-`32e5e10b81d8882bdaf77b71e4106a941840c750`, le defconfig ARM64 active
-INET et PACKET. Le script amont `tools/um-arm64/harness/build-bionic.sh`
-ajoute VECTOR, contrairement à la recette Generic actuelle. Le script
-`build-net-bionic.sh` attend `dist/passt-bionic.patch`, absent de cet arbre.
-Le document amont `tools/um-arm64/doc/90-networking.md` décrit aussi les
-limitations de confinement du port. Ne pas livrer de binaire opaque
-sans construction vérifiable, licence et source correspondante.
+guest. Leur présence ne crée aucune passerelle Android. Cette
+configuration reste la référence Generic validée matériellement ; elle
+n’est pas modifiée.
 
-Pour l’essai séparé avec pilote vector, `umnet` crée les paires Unix
-avant de lancer UML et passt. Le transport fd de UML reçoit des trames
-par datagrammes. Le relais adapte le cadrage au flux de passt. Désactiver
-les redirections entrantes. Prendre le DNS du réseau Android actif avec
-les changements VPN et une politique de confidentialité explicite.
-Vérifier adresse, route, DNS, certificat HTTPS et perte de réseau.
-Le rootfs v1 n’a pas `ip`. Prévoir la configuration de l’interface
-dans le guest sans dépendre d’un premier apt update.
+## Generic-Net : transport choisi, sans root
+
+Audit amont au commit épinglé `32e5e10b81d8882bdaf77b71e4106a941840c750`
+(toujours la tête de `um-arm64` chez zalexdev) : `tap` exige
+`/dev/net/tun` et `CAP_NET_ADMIN`, `raw`/`gre`/`l2tpv3` des sockets brutes,
+`bess`/`vde` un commutateur qui a lui-même besoin d’un tap. Seul le
+transport vector `fd` (« un descripteur préparé par quelqu’un d’autre »)
+convient à un processus applicatif sans privilège, avec une pile TCP/IP
+en espace utilisateur derrière le descripteur. Le noyau épinglé a déjà
+retiré le `select MAY_HAVE_RUNTIME_DEPS` qui interdisait
+`VECTOR + STATIC_LINK` (commentaire du `Kconfig` : les transports `fd`,
+`tap`, `raw`, `bess`, `vde` ne résolvent aucun nom).
+
+La variante expérimentale **Generic-Net** ajoute donc deux symboles à
+Generic, rien d’autre : `CONFIG_UML_NET_VECTOR=y` et `CONFIG_IPV6=y`.
+Elle est construite par un travail CI séparé
+(`uml-build-net.config` publié avec l’artefact) ; le travail Generic de
+`uml-prototype.yml` reste bit à bit la recette validée.
+
+Chaîne retenue, éprouvée en amont sous uid applicatif (Termux, puis
+l’application Haven) puis `adb shell` :
+
+```
+vec0 ← trames → fd vector ← SOCK_DGRAM → umnet ← SOCK_STREAM → passt
+                                                  (préfixe longueur)   → sockets ordinaires
+```
+
+- `umnet` (GPL-2.0, `tools/um-arm64/harness/umnet.c` chez zalexdev,
+  évolution dual-pile du fork Raymer8639 épinglée par commit et SHA-256
+  dans le workflow) tient les paires Unix, adapte le cadrage datagramme
+  du transport `fd` au protocole QEMU de passt, lance passt puis le
+  noyau avec `vec0:transport=fd,fd=N,mac=…` ajouté, et rend le code de
+  sortie du noyau. Il refuse tout le trafic entrant : passt est lancé
+  avec `-t none -u none`.
+- `passt` n’est pas le binaire glibc pour `adb shell` : le correctif
+  amont `dist/passt-bionic.patch` est absent de l’arbre poussé. Le fork
+  Raymer8639 publie ce correctif contre passt `7380393` (plusieurs
+  validations matérielles `umnet`, IPv4 puis IPv6 séparé) et le port
+  `passt-android` le vendore : il s’applique proprement sur `7380393df2…`
+  (vérifié) et le fichier est repris dans
+  `patches/passt/passt-bionic.patch` avec sa provenance. Le mode
+  pré-patché n’est actif qu’avec `PASST_ANDROID_NO_ISOLATION=1` posé par
+  umnet : pas de netlink (refusé à un uid applicatif par SELinux), pas
+  de `unshare`/`clone(NEWUSER)`/`setgroups` (refusés), pas de découverte
+  d’interface — toute la configuration guest vient de l’appelant —
+  mais le filtre seccomp de passt et le clamp de capacités restent
+  actifs. Le port concurrent d’Haven (passt musl, trames L2 brutes sur
+  SEQPACKET, bac à sable entièrement désactivé) est écarté : toolchain
+  musl supplémentaire à approvisionner et frontière seccomp plus faible,
+  pour un gain qui ne supprime qu’un petit relais déjà éprouvé.
+- Les deux auxiliaires sont compilés Bionic statiques API 30 avec
+  les mêmes garde-fous que le noyau (aucun `PT_INTERP`, note ABI Android,
+  alignement des segments `LOAD` ≥ 16 Kio pour les hôtes 16 Kio), et
+  livrés dans `nativeLibraryDir` comme `libumnet.so`/`libumpasst.so`.
+  Un binaire glibc mourrait avant `main()` sous le filtre seccomp zygote
+  (`rseq`/`set_robust_list` = SIGSYS) ; c’est exactement l’écueil documenté
+  par `build-net-bionic.sh` en amont.
+
+Configuration imposée à passt par l’application à chaque démarrage
+réseau, jamais découverte : adresse guest `10.0.2.15/24`, passerelle
+`10.0.2.2`, MAC `02:00:00:00:00:01`, et DNS lu sur le réseau Android
+actif (`ConnectivityManager`, `LinkProperties.dnsServers` : premier
+serveur IPv4 pour le DHCP annoncé, premier IPv6 pour le second passeur
+IPv6 `fd00::2/64`, passerelle annoncée `fe80::1`). Aucun DNS public de
+repli en dur : sans DNS Android, `--dns none` est annoncé et les
+marqueurs DNS/HTTPS le montrent. Un changement de réseau (Wi-Fi, VPN,
+mobile) exige un redémarrage du guest : le DNS est fixé au lancement de
+passt, il n’y a pas de canal de mise à jour à chaud dans cette sonde.
+Politique de confidentialité : le guest ne voit que le DNS que le réseau
+Android utiliserait de toute façon pour l’application ; aucun service
+entrant n’est publié sur le réseau du téléphone.
+
+Côté guest, le rootfs v1 n’a ni `ip`, ni `ifconfig`, ni client DHCP :
+la configuration est donc statique, en Perl par ioctls (même patron que
+le test loopback déjà validé) — adresse et masque `vec0`, `IFF_UP`, route
+par défaut `SIOCADDROUTE` via `10.0.2.2`, `/etc/resolv.conf` écrit avec
+le DNS Android transmis par stdin de la console. L’adresse IPv6
+`fd00::2/64` est posée par `SIOCSIFADDR`/`in6_ifreq` et la route par
+défaut vient du RA de passt (marqueur séparé s’il manque). Aucun premier
+`apt-get update` n’est nécessaire pour configurer l’interface.
 
 Le bouton de diagnostic étendu est volontaire. Le boot ordinaire ne reçoit aucun média Debup. Le bouton récupère Debup 5.0.0 côté Android, contrôle
 son condensat et l’expose sur `ubd1r`. Le guest vérifie de nouveau le
@@ -110,10 +178,13 @@ avant de généraliser la configuration invitée.
 |---|---|
 | `UML_PTY_RESIZE_OK` | PTY devpts local et changement de dimensions. Le pont interactif Android reste à tester. |
 | `UML_TCP_LOOPBACK_OK` | Échange TCP sur 127.0.0.1 dans le guest. |
-| `UML_NO_IPV4_DEFAULT_ROUTE` | Pas de route IPv4 par défaut. Les tests DNS et HTTPS sont sautés. |
+| `UML_NO_IPV4_DEFAULT_ROUTE` | Pas de route IPv4 par défaut (hors ligne par construction). Les tests DNS et HTTPS sont sautés. |
 | `UML_DNS_OK`, `UML_HTTPS_OK` | Résolution de deb.debian.org et requête TLS depuis le guest. |
 | `UML_DPKG_AUDIT_OK`, `UML_APT_CHECK_OK` | Audit dpkg sans sortie et contrôle APT simulé. |
 | `UML_DEBUP_5_HELP_OK`, `UML_DEBUP_APT_SIMULATION_OK` | Exécution du Bash de Debup et plan local, sans transaction. |
+| `UML_NET_V4_CONFIG_OK` / `UML_IPV6_ADDR_OK` / `UML_HTTPS6_OK` | Configuration statique `vec0` (Generic-Net), adresse IPv6 posée, HTTPS en IPv6. Its failure isolates guest configuration from the Android transport. |
+| `UML_APT_UPDATE_OK`, `UML_APT_INSTALL_HELLO_OK` | Vrai `apt-get update` signé puis installation réelle et exécution d’un petit paquet (`hello`) dans le guest. |
+| `UML_DEBUP_INSTALL_OK`, `UML_DEBUP_NETWORK_OK`, `UML_DEBUP_ONLINE_SEARCH_OK` | Debup 5.0 installé depuis le média `ubdb` avec ses dépendances par le réseau, `dbp --json stats` joignable (`network_ok`), recherche en ligne complète. |
 
 Pour valider la suite sur une copie de test, conserver les journaux
 de `apt-get update` avec signatures, installation puis retrait d’un
@@ -121,6 +192,17 @@ paquet de test, recherche APT/GitHub, plan, refus et confirmation Debup.
 Comparer le statut dpkg et les fichiers avant et après. Tester un
 redémarrage sans réseau. Aucun accès de maintenance ne doit dépendre
 du guest. Voir [RUNTIME-PACKAGING.md](RUNTIME-PACKAGING.md).
+
+Validation matérielle Generic-Net attendue, dans l’ordre : démarrage
+ordinaire inchangé sur le disque existant (`EXIT=0`) ; démarrage réseau
+avec les marqueurs ci-dessus jusqu’à `UML_DIAGNOSTICS_END` (délai porté
+à 480 s : `apt-get update`, installation et recherche Debup sont réelles
+et mutent le disque de sonde uniquement — jamais le rootfs PRoot) ;
+redémarrage hors ligne ensuite (le disque doit rester cohérent) ; puis
+perte de réseau Android pendant le boot réseau (les marqueurs doivent
+échouer proprement, sans blocage du processus hôte). Le PSS total
+(`HOST_PSS` : `smaps_rollup` des processus kernel, umnet et passt) est
+relevé sur le même journal.
 
 ## Frontière Android et guest
 
@@ -143,6 +225,45 @@ minimal doit récolter les enfants et assurer sync puis arrêt. Évaluer
 systemd à part après inventaire de PID 1, cgroups, namespaces, montage
 de /run, D-Bus et gestion de la veille. Le boot de /bin/sh ne valide
 aucun de ces services.
+
+## Backend UML permanent pour LinuxEngine (progression)
+
+`LinuxEngine.process()` rend aujourd’hui un `ProcessBuilder` : un backend
+UML durable ne peut pas l’implémenter tel quel — il faut un superviseur
+invité joint une fois pour toutes par un noyau unique, et une évolution
+d’interface vers des sessions identifiées (commande, PTY, annulation,
+code de sortie) derrière le même contrat. Étapes, chacune gardée par la
+sonde avant généralisation :
+
+1. **Sonde Generic-Net (cette livraison).** Un seul noyau par boot est
+   déjà le modèle de la sonde ; `umlKernelCommand` apprend la forme
+   `umnet … -- linux …` et les diagnostics réseau valident le transport
+   de bout en bout. Le canal est la console (`con0=fd:0,fd:1`), lignes
+   préfixées par des marqueurs.
+2. **Superviseur console v0.** Sous `init=/bin/sh` inchangé, la sonde
+   adresse déjà des blocs de commandes à marqueurs uniques avec code de
+   sortie. Généraliser ce patron en protocole de lignes (`id`, charge
+   utile, `END <id> <exit>`) suffit pour `process`, `terminate` (groupe
+   de processus invité) et l’arrêt propre, sans nouveau binaire natif.
+   Les `printk` parasites sont filtrés par identifiant, jamais devinés.
+3. **Canal dédié.** La console mélange noyau, écho et PTY interactif.
+   Le backend durable déplace le superviseur sur une seconde ligne
+   série portée par un descripteur hérité (`con1=ssl…fd:N`, patron
+   identique au transport vector `fd` : le lanceur de l’application
+   crée la paire, le guest y voit `/dev/ttyS1`, la console reste libre
+   pour le terminal). Le lanceur devient un petit binaire natif maison
+   (extension d’`umnet` : paires vector + superviseur, enfants passt,
+   pompes bornées dans le temps), et l’application lui parle par un
+   socket Unix dans son répertoire privé. Un noyau Generic-Net2 pourra
+   comparer vsock (`CONFIG_VSOCKETS`, désactivé dans Generic et
+   Generic-Net) sur mesures, pas avant.
+4. **Bascule des consommateurs.** Commandes, tâches Linux, terminal
+   PTY (PTY créé dans le guest, octets et `SIGWINCH` transportés),
+   shells OWL, `SessionBus` puis agents un par un, derrière
+   `LinuxEngine` ; PRoot reste sélectionnable et inchangé tant que la
+   parité de la section Migration n’est pas démontrée. Aucun noyau par
+   commande, aucun secret recopié, `hostfs` réduit au répertoire vide
+   actuel tant qu’une configuration sans HOSTFS n’est pas validée.
 
 `wlbridge.c` transmet aujourd’hui des FD avec SCM_RIGHTS et reçoit des
 surfaces wl_shm. Un numéro de FD invité n’a pas de signification pour le

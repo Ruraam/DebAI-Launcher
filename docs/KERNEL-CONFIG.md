@@ -67,6 +67,36 @@ that are dead weight in a user-process kernel.
   on Android the app cannot pin cores reliably — measure instead of
   assuming (see `BENCHMARKS.md` validator method).
 
+## Generic-Net variant (experimental, 2026-12-16)
+
+`Generic` above remains the hardware-validated reference and is not
+edited. `Generic-Net` is Generic plus exactly two symbols, for the
+userspace-networking probe in [UML-INTEGRATION.md](UML-INTEGRATION.md):
+
+```
+CONFIG_UML_NET_VECTOR=y   # fd transport towards umnet/passt; needs no host privilege
+CONFIG_IPV6=y             # guest IPv6 stack; second, IPv6-only passt helper
+```
+
+Everything else stays as Generic (static Bionic link, UP, no modules,
+no namespaces beyond Generic, no vsock, no virtio-uml). The pinned tree
+already dropped `UML_NET_VECTOR`'s `select MAY_HAVE_RUNTIME_DEPS`, so
+vector networking and `STATIC_LINK` coexist; the `fd` transport never
+resolves hostnames. The exact resulting `.config` is published with
+the CI artifact as `uml-build-net.config` (its SHA-256 is recorded in
+the hardware-validation notes when measured on device). Guest IPv6 is
+configured passively (static `fd00::2/64` plus passt router
+advertisements) until the permanent backend owns interface
+configuration.
+
+Explicitly still out of Generic-Net: SMP (measured on Generic first,
+per the optimisation backlog), `CONFIG_VSOCKETS` (the supervisor
+channel question is settled on the serial-line design first), and the
+app-domain kernel patches used by other launchers (stub exec fallback,
+personality skip, vector NAPI budget) — Generic boots in-app without
+them; they enter only if a measured stall or exec failure on the
+reference device demands one, one patch at a time.
+
 ## Version pinning
 
 - UML: pin the `um-arm64` branch HEAD used for the prototype (base
