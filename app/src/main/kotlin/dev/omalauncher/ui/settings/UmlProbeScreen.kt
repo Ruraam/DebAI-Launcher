@@ -3,7 +3,7 @@ package dev.omalauncher.ui.settings
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -45,20 +47,25 @@ fun UmlProbeScreen(
     val context = LocalContext.current
     val lines = remember { mutableStateListOf<String>() }
     var busy by remember { mutableStateOf(false) }
+    var proc by remember { mutableStateOf<Process?>(null) }
     val scope = rememberCoroutineScope()
     val logFile = remember { File(context.cacheDir, "uml-probe.log") }
     fun log(line: String) {
         lines.add(line)
-        while (lines.size > 500) lines.removeAt(0)
+        while (lines.size > 2000) lines.removeAt(0)
         try {
             logFile.appendText(line + "\n")
         } catch (e: Exception) {
             // The on-screen log remains the record if the cache is unavailable.
         }
     }
-    var proc by remember { mutableStateOf<Process?>(null) }
     OverlayPanel(stringResource(R.string.uml_probe_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
-        Row(Modifier.padding(top = 8.dp)) {
+        FlowRow(
+            Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             BracketAction(
                 stringResource(if (busy) R.string.packages_loading else R.string.uml_probe_boot),
                 Palette.accent,
@@ -86,7 +93,6 @@ fun UmlProbeScreen(
                 stringResource(R.string.uml_probe_stop),
                 Palette.red,
                 Modifier
-                    .padding(start = 12.dp)
                     .takesPassedKeys()
                     .passesKeys(),
             ) {
@@ -96,7 +102,6 @@ fun UmlProbeScreen(
                 stringResource(R.string.uml_probe_share),
                 Palette.muted,
                 Modifier
-                    .padding(start = 12.dp)
                     .takesPassedKeys()
                     .passesKeys(),
             ) {
@@ -120,6 +125,20 @@ fun UmlProbeScreen(
     }
 }
 
+private fun hostRssKb(): String {
+    for (dir in File("/proc").listFiles().orEmpty()) {
+        val pid = dir.name.toIntOrNull() ?: continue
+        val cmdline =
+            runCatching { File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ') }.getOrNull()
+                ?: continue
+        if ("libuml" !in cmdline) continue
+        val status = runCatching { File(dir, "status").readText() }.getOrNull() ?: continue
+        val rss = status.lineSequence().firstOrNull { it.startsWith("VmRSS:") }?.trim()
+        if (rss != null) return "pid=$pid $rss"
+    }
+    return "not-found"
+}
+
 private fun runUmlBoot(
     context: Context,
     log: (String) -> Unit,
@@ -135,13 +154,31 @@ private fun runUmlBoot(
         return
     }
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
-    val rootfs = File(dir, "rootfs.ext4")
-    if (!rootfs.exists()) {
-        context.assets.open("uml/rootfs.ext4").use { input ->
-            rootfs.outputStream().use { output -> input.copyTo(output) }
+    val debian = File(dir, "debian13.ext4")
+    if (!debian.exists()) {
+        try {
+            context.assets.open("uml/debian13.ext4").use { input ->
+                debian.outputStream().use { output -> input.copyTo(output) }
+            }
+            log("debian rootfs extracted bytes=${debian.length()}")
+        } catch (e: Exception) {
+            log("debian asset unavailable:${e.javaClass.simpleName}")
         }
-        log("rootfs extracted bytes=${rootfs.length()}")
     }
+    val rootfs =
+        if (debian.exists() && debian.length() > 0) {
+            log("rootfs=debian13.ext4")
+            debian
+        } else {
+            val busybox = File(dir, "rootfs.ext4")
+            if (!busybox.exists()) {
+                context.assets.open("uml/rootfs.ext4").use { input ->
+                    busybox.outputStream().use { output -> input.copyTo(output) }
+                }
+                log("busybox rootfs extracted bytes=${busybox.length()}")
+            }
+            busybox
+        }
     val builder =
         ProcessBuilder(
             kernel.absolutePath,
@@ -164,7 +201,10 @@ private fun runUmlBoot(
     val reader =
         thread {
             try {
-                proc.inputStream.bufferedReader().forEachLine { line -> log(line) }
+                InputStreamReader(proc.inputStream, Charsets.UTF_8).buffered(8192).forEachLine { line ->
+                    val clean = line.trimEnd('\r')
+                    if (clean.isNotEmpty()) log(clean)
+                }
             } catch (e: Exception) {
                 log("reader:${e.javaClass.simpleName}")
             }
@@ -172,7 +212,15 @@ private fun runUmlBoot(
     thread {
         try {
             proc.outputStream.use { out ->
-                out.write("echo UML_BOOT_OK_MARKER\nuname -a\nid\npoweroff -f\n".toByteArray())
+                out.write(
+                    (
+                        "echo UML_BOOT_OK_MARKER\n" +
+                            "uname -a\n" +
+                            "id\n" +
+                            "cat /etc/os-release\n" +
+                            "poweroff -f\n"
+                    ).toByteArray(),
+                )
                 out.flush()
                 while (proc.isAlive) {
                     Thread.sleep(250)
@@ -181,6 +229,10 @@ private fun runUmlBoot(
         } catch (e: Exception) {
             log("stdin:${e.javaClass.simpleName}")
         }
+    }
+    thread {
+        Thread.sleep(3000)
+        if (proc.isAlive) log("HOST_RSS ${hostRssKb()}")
     }
     val finished = proc.waitFor(90, TimeUnit.SECONDS)
     if (!finished) {

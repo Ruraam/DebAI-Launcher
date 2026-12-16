@@ -152,6 +152,37 @@ Android-app context, which remains the Phase-2 prototype gate.
   inherited zygote seccomp filter, `TMPDIR`/`HOME` pointed at the
   probe storage by the launcher page.
 
+## Hardware validation — UML Bionic boots on Galaxy S24+ (2026-12-16)
+
+First full in-app boot, from DebAI-Launcher's debug probe page
+(no PRoot anywhere in the path), maintainer-reported and screenshot-
+corroborated:
+
+- Static bionic kernel + file stub from `nativeLibraryDir`,
+  `mem=256M`, independent busybox ext4 rootfs (16,777,216 bytes
+  extracted to probe storage), `init=/bin/sh`, ptrace userspace mode.
+- Kernel 7.2.0-rc4-g32e5e10b81d8 (pinned commit `32e5e10b…`),
+  NDK r27 `aarch64-linux-android30` static build (recipe in
+  `RUNTIME-PACKAGING.md` history: `STATIC_LINK` + `LD_SCRIPT_STATIC`,
+  wrapper `-no-pie` at link only, `-z norelro`, explicit Android
+  target triple overriding the build system's glibc default).
+- Guest reached: ext4 mount on `/dev/ubda` read-write, devtmpfs,
+  pivot to the new root, `/bin/sh` as init, BusyBox 1.37.0 shell,
+  `UML_BOOT_OK_MARKER` echoed, `uname` → `Linux 7.2.0-rc4-g32e5e10b81d8
+  aarch64`, `id` → uid=0/gid=0 in guest, `poweroff -f`, clean halt,
+  probe `EXIT=0`.
+- The hang seen with probe v1 (log stopping after the serial/mconsole
+  consoles) is fixed in v2 by holding guest stdin open (no early EOF
+  on the console fd) plus a real timeout/stop path; with
+  `initcall_debug` the same boot completes, so the early-EOF console
+  input path is the identified root cause of that hang.
+
+This is the stable UML reference configuration. Debian 13 guest,
+networking, APT/Debup-in-guest, persistence across boots, PTY
+terminal, benchmarks vs PRoot, SMP study and host RSS measurement
+follow from here; Zen/BKernel variants only after this reference
+stays green. PRoot remains the default engine throughout.
+
 ## Not attempted from the guest (and why)
 
 - **Building UML**: no C compiler exists in the guest userland, and a
