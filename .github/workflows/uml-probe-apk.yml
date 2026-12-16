@@ -145,7 +145,7 @@ jobs:
           test -e work/staging/bin/bash || test -e work/staging/bin/sh
           sudo mkfs.ext4 -d work/staging -b 4096 work/debian13.ext4 768M
           sha256sum work/debian13.ext4
-          du -sh work/staging
+          sudo du -sh work/staging 2>/dev/null || du -sh work/staging 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         with:
