@@ -25,6 +25,8 @@ data class Package(
     val installedVersion: String? = null,
     val installedSource: String? = null,
     val architecture: String? = null,
+    val category: String? = null,
+    val architectures: List<String> = emptyList(),
 )
 
 data class LinuxUpdate(
@@ -200,7 +202,43 @@ class Apt(
         return parseQuotaText(output("dbp -S", timeoutSeconds = 60))
     }
 
+    suspend fun statsAptTotal(): Int? {
+        DebupJson.parseAptTotal(output("dbp --json stats", timeoutSeconds = 60))?.let { return it }
+        return output("dpkg-query -f '\\$\\{binary:Package\\}\\n' -W 2>/dev/null | wc -l").trim().toIntOrNull()
+    }
+
+    suspend fun doctor(): List<DoctorCheck> {
+        val json = DebupJson.parseDoctor(output("dbp --json doctor", timeoutSeconds = 120))
+        if (json != null) return json
+        return parseDoctorText(output("dbp doctor", timeoutSeconds = 120))
+    }
+
+    suspend fun config(): DebupConfig? = DebupJson.parseConfig(output("dbp --json config", timeoutSeconds = 120))
+
+    suspend fun setProbeConcurrency(value: Int): Boolean {
+        val parsed = DebupJson.parseConfig(output("dbp --json config set probe_concurrency $value", timeoutSeconds = 60))
+        return parsed?.probeConcurrency == value || DebupJson.parseConfig(output("dbp --json config", timeoutSeconds = 60))?.probeConcurrency == value
+    }
+
+    suspend fun setToken(token: String): Boolean {
+        if (token.isBlank()) return false
+        output("dbp token ${shellQuote(token.trim())}", timeoutSeconds = 60)
+        return config()?.authenticated == true
+    }
+
     suspend fun inspect(repo: String): InspectInfo? = DebupJson.parseInspect(output("dbp --json inspect ${shellQuote(repo)}", timeoutSeconds = 180))
+
+    private var jsonBackendProbeRevision = -1
+
+    private var jsonBackendOk = false
+
+    suspend fun inspectSupported(): Boolean {
+        if (jsonBackendProbeRevision != revision.intValue) {
+            jsonBackendProbeRevision = revision.intValue
+            jsonBackendOk = DebupJson.isJsonEnvelope(output("dbp --json stats", timeoutSeconds = 60), "stats")
+        }
+        return jsonBackendOk
+    }
 
     private var trackedCache: Pair<Int, Map<String, String>>? = null
 
@@ -707,6 +745,24 @@ class Apt(
                     newVersion = m.groupValues[6].takeIf { it != "-" },
                     success = m.groupValues[7] == "ok",
                     error = null,
+                )
+            }
+        }
+
+        internal fun parseDoctorText(out: String): List<DoctorCheck> {
+            val clean = out.replace(Regex("\u001B\\[[0-9;]*m"), "")
+            val pattern = Regex("""^\[(OK|WARN|FAIL)]\s+([^:]+):\s*(.*)$""")
+            return clean.lines().mapNotNull { line ->
+                val match = pattern.find(line.trim()) ?: return@mapNotNull null
+                DoctorCheck(
+                    name = match.groupValues[2].trim(),
+                    status =
+                        when (match.groupValues[1]) {
+                            "OK" -> "ok"
+                            "WARN" -> "warn"
+                            else -> "fail"
+                        },
+                    detail = match.groupValues[3].trim(),
                 )
             }
         }

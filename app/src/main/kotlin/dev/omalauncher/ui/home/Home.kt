@@ -178,6 +178,7 @@ fun HomeScreen(
                 "store" -> state.show(SettingsPage.Store)
                 "store:apps" -> state.show(SettingsPage.AppStore)
                 "linux" -> state.show(SettingsPage.Linux)
+                "debup" -> state.show(SettingsPage.DebupCenter)
                 "drawer" -> state.open()
                 "settings" -> state.show()
                 "lock" -> if (runtime.gestures.canLock && !ScreenLock.lock()) state.show(SettingsPage.Permissions)

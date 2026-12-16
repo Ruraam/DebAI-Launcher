@@ -41,6 +41,7 @@ enum class SettingsPage {
 
     AppStore,
     Packages,
+    DebupCenter,
 
     Linux,
     Licenses,
@@ -145,7 +146,8 @@ private fun SettingsPage(
         SettingsPage.FaceStore -> StoreScreen(runtime.widgets, runtime.agents.installed, homePage, runtime.themes.picked, onDismiss = close, initialKind = OwlKind.Face, onOpenApp = runtime::openOwlApp, gestures = runtime.gestures)
         SettingsPage.AppStore -> StoreScreen(runtime.widgets, runtime.agents.installed, homePage, runtime.themes.picked, onDismiss = close, initialKind = OwlKind.App, onOpenApp = runtime::openOwlApp, gestures = runtime.gestures)
         SettingsPage.PanelStore -> StoreScreen(runtime.widgets, runtime.agents.installed, homePage, runtime.themes.picked, onDismiss = close, initialKind = OwlKind.Panel, onOpenApp = runtime::openOwlApp, gestures = runtime.gestures)
-        SettingsPage.Packages -> PackagesScreen(runtime, onDismiss = close)
+        SettingsPage.Packages -> DebupCenterScreen(runtime, onDismiss = close)
+        SettingsPage.DebupCenter -> DebupCenterScreen(runtime, onDismiss = close)
         SettingsPage.Linux -> LinuxScreen(runtime, onDismiss = close)
         SettingsPage.Licenses -> LicensesScreen(onDismiss = close)
         SettingsPage.Gestures -> {

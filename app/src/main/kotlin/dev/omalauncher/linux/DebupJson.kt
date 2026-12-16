@@ -40,6 +40,30 @@ data class PlanInfo(
     val sizeBytes: Long?,
 )
 
+data class DoctorCheck(
+    val name: String,
+    val status: String,
+    val detail: String,
+)
+
+data class ConfigSource(
+    val packageName: String,
+    val repo: String,
+    val status: String,
+)
+
+data class DebupConfig(
+    val version: String,
+    val authenticated: Boolean,
+    val quotaRemaining: Int?,
+    val quotaLimit: Int?,
+    val sources: List<ConfigSource>,
+    val cacheSizeBytes: Long,
+    val catalogEntries: Int,
+    val probeConcurrency: Int,
+    val lockedPackages: List<String>,
+)
+
 internal object DebupJson {
     fun parsePlanId(out: String): String? {
         val last = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.lastOrNull() ?: return null
@@ -78,7 +102,16 @@ internal object DebupJson {
             val obj = entry as? Map<*, *> ?: return@mapNotNull null
             val name = obj["name"] as? String ?: return@mapNotNull null
             val repo = obj["repo"] as? String ?: return@mapNotNull null
-            Package(name, "", "", repo, installed = false, debupRepo = repo)
+            Package(
+                name,
+                "",
+                "",
+                repo,
+                installed = false,
+                debupRepo = repo,
+                category = obj["category"] as? String,
+                architectures = (obj["architectures"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+            )
         }
     }
 
@@ -160,6 +193,8 @@ internal object DebupJson {
                     repo
                 },
             architecture = obj["architecture"] as? String,
+            category = obj["category"] as? String,
+            architectures = (obj["architectures"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
         )
     }
 
@@ -188,6 +223,55 @@ internal object DebupJson {
             sizeBytes = (plan["size_bytes"] as? Number)?.toLong(),
         )
     }
+
+    fun parseDoctor(out: String): List<DoctorCheck>? {
+        val root = rootOf(out, "doctor") ?: return null
+        val checks = root["checks"] as? List<*> ?: return null
+        return checks.mapNotNull { entry ->
+            val obj = entry as? Map<*, *> ?: return@mapNotNull null
+            DoctorCheck(
+                name = obj["name"] as? String ?: return@mapNotNull null,
+                status = obj["status"] as? String ?: "",
+                detail = obj["detail"] as? String ?: "",
+            )
+        }
+    }
+
+    fun parseConfig(out: String): DebupConfig? {
+        val root = rootOf(out, "config") ?: return null
+        val data = root["data"] as? Map<*, *> ?: return null
+        val quota = data["quota"] as? Map<*, *>
+        val sources =
+            (data["sources"] as? List<*>)?.mapNotNull { entry ->
+                val obj = entry as? Map<*, *> ?: return@mapNotNull null
+                ConfigSource(
+                    packageName = obj["package"] as? String ?: return@mapNotNull null,
+                    repo = obj["repo"] as? String ?: "",
+                    status = obj["status"] as? String ?: "",
+                )
+            } ?: emptyList()
+        return DebupConfig(
+            version = data["version"] as? String ?: "",
+            authenticated = data["authenticated"] as? Boolean ?: false,
+            quotaRemaining = (quota?.get("remaining") as? Number)?.toInt(),
+            quotaLimit = (quota?.get("limit") as? Number)?.toInt(),
+            sources = sources,
+            cacheSizeBytes = (data["cache_size_bytes"] as? Number)?.toLong() ?: 0,
+            catalogEntries = (data["catalog_entries"] as? Number)?.toInt() ?: 0,
+            probeConcurrency = (data["probe_concurrency"] as? Number)?.toInt() ?: 4,
+            lockedPackages = (data["locked_packages"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+        )
+    }
+
+    fun parseAptTotal(out: String): Int? {
+        val root = rootOf(out, "stats") ?: return null
+        return (root["apt_packages"] as? Number)?.toInt()
+    }
+
+    fun isJsonEnvelope(
+        out: String,
+        command: String,
+    ): Boolean = rootOf(out, command) != null
 
     fun parseSearchResults(out: String): List<Package>? {
         val root = runCatching { Parser(out).parse() }.getOrNull() as? Map<*, *> ?: return null

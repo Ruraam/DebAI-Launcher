@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -55,7 +56,7 @@ import dev.omalauncher.ui.home.SearchField
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
 
-private enum class PackageTab {
+enum class PackageTab {
     All,
     Apt,
     Debup,
@@ -82,15 +83,19 @@ private fun stateOf(
 fun PackagesScreen(
     runtime: Runtime,
     onDismiss: () -> Unit,
+    initialTab: PackageTab = PackageTab.All,
+    updatesOnly: Boolean = false,
+    showSearch: Boolean = true,
 ) {
     val apt = runtime.apt
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var tab by remember { mutableStateOf(PackageTab.All) }
+    var tab by remember { mutableStateOf(initialTab) }
     var stateFilter by remember { mutableStateOf(PackageStateFilter.All) }
+    var browseCategory by remember { mutableStateOf<String?>(null) }
+    var browseArch by remember { mutableStateOf<String?>(null) }
     var detailFor by remember { mutableStateOf<Package?>(null) }
     var detailAutoPlan by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
     var quota by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var updates by remember { mutableStateOf<LinuxUpdates?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -114,19 +119,25 @@ fun PackagesScreen(
         }
     }
     val searching = loaded?.first != query.trim()
+    val aptTotal by produceState<Int?>(null, revision, query.isBlank(), browse) {
+        value = if (query.isBlank() && !browse) apt.statsAptTotal() else null
+    }
 
     fun act(block: suspend () -> Boolean) {
         scope.launch { if (block()) runtime.refreshApps() }
     }
 
     OverlayPanel(stringResource(R.string.packages_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
-        SearchField(query, onChange = { query = it }, onGo = {}, placeholder = stringResource(R.string.packages_search))
-        run {
+        if (showSearch) {
+            SearchField(query, onChange = { query = it }, onGo = {}, placeholder = stringResource(R.string.packages_search))
+        }
+        if (showSearch) {
             val all = loaded?.second.orEmpty()
             val aptCount = all.count { it.debupRepo == null }
-            Row(
+            FlowRow(
                 Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
@@ -143,7 +154,7 @@ fun PackagesScreen(
                 ) { tab = PackageTab.Debup }
             }
         }
-        if (query.isNotBlank() || browse) {
+        if (showSearch && (query.isNotBlank() || browse)) {
             val all = loaded?.second.orEmpty()
             val sourceFiltered =
                 when (tab) {
@@ -153,9 +164,10 @@ fun PackagesScreen(
                 }
             fun countFor(filter: PackageStateFilter): Int =
                 sourceFiltered.count { stateOf(it, null) == filter }
-            Row(
+            FlowRow(
                 Modifier.padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
@@ -176,11 +188,82 @@ fun PackagesScreen(
                 ) { stateFilter = PackageStateFilter.Updates }
             }
         }
-        BasicText(
-            stringResource(R.string.packages_intro),
-            Modifier.padding(vertical = 8.dp),
-            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-        )
+        if (browse) {
+            val all = loaded?.second.orEmpty()
+            val categoryOrder = listOf("browser", "chat", "media", "office", "development", "terminal", "gaming", "security", "network", "system", "other")
+            FlowRow(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PackageTabPill(
+                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
+                    browseCategory == null,
+                ) { browseCategory = null }
+                for (category in categoryOrder) {
+                    val count = all.count { (it.category ?: "other") == category }
+                    if (count > 0) {
+                        PackageTabPill(
+                            stringResource(
+                                R.string.packages_tab_count,
+                                stringResource(
+                                    when (category) {
+                                        "browser" -> R.string.packages_category_browser
+                                        "chat" -> R.string.packages_category_chat
+                                        "media" -> R.string.packages_category_media
+                                        "office" -> R.string.packages_category_office
+                                        "development" -> R.string.packages_category_development
+                                        "terminal" -> R.string.packages_category_terminal
+                                        "gaming" -> R.string.packages_category_gaming
+                                        "security" -> R.string.packages_category_security
+                                        "network" -> R.string.packages_category_network
+                                        "system" -> R.string.packages_category_system
+                                        else -> R.string.packages_category_other
+                                    },
+                                ),
+                                count,
+                            ),
+                            browseCategory == category,
+                        ) { browseCategory = category }
+                    }
+                }
+            }
+            val archOrder = listOf("arm64", "amd64", "armhf", "i386", "all")
+            FlowRow(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PackageTabPill(
+                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
+                    browseArch == null,
+                ) { browseArch = null }
+                for (arch in archOrder) {
+                    val count = all.count { arch in it.architectures }
+                    if (count > 0) {
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, arch, count),
+                            browseArch == arch,
+                        ) { browseArch = arch }
+                    }
+                }
+            }
+        }
+        if (query.isBlank() && !browse) {
+            BasicText(
+                stringResource(R.string.packages_intro),
+                Modifier.padding(vertical = 8.dp),
+                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+            )
+            aptTotal?.let { total ->
+                BasicText(
+                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_total_label), total),
+                    style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                )
+            }
+        }
         if (query.isBlank()) {
             Column(
                 Modifier
@@ -355,39 +438,8 @@ fun PackagesScreen(
                 }
                 JobLog(apt.states["dbp-upgrade"] ?: JobState.Idle)
             }
-            BracketAction(
-                stringResource(R.string.packages_history_title),
-                Palette.accent,
-                Modifier
-                    .padding(top = 8.dp)
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) { showHistory = !showHistory }
-            if (showHistory) {
-                val history by produceState<List<HistoryEntry>?>(null, revision) {
-                    value = apt.history()
-                }
-                val entries = history.orEmpty()
-                if (entries.isEmpty()) {
-                    BasicText(
-                        stringResource(R.string.packages_loading),
-                        Modifier.padding(top = 6.dp),
-                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                    )
-                } else {
-                    Column(Modifier.padding(top = 6.dp)) {
-                        for (entry in entries) {
-                            BasicText(
-                                "#${entry.id} ${entry.action} ${entry.packageName} ${entry.oldVersion ?: "-"} -> ${entry.newVersion ?: "-"}${if (entry.success) "" else " FAILED"}",
-                                style = Mono.copy(
-                                    color = if (entry.success) Palette.muted else Palette.red,
-                                    fontSize = TextSize.Small,
-                                ),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
+            if (!updatesOnly) {
+                HistorySection(apt)
             }
             Spacer(Modifier.padding(bottom = 8.dp))
         }
@@ -398,21 +450,31 @@ fun PackagesScreen(
                 PackageTab.Apt -> list.filter { it.debupRepo == null }
                 PackageTab.Debup -> list.filter { it.debupRepo != null }
             }
+        val browseFiltered =
+            if (browse) {
+                sourceFiltered
+                    .filter { browseCategory == null || (it.category ?: "other") == browseCategory }
+                    .filter { browseArch == null || browseArch in it.architectures }
+            } else {
+                sourceFiltered
+            }
         val shown =
             if ((query.isBlank() && !browse) || stateFilter == PackageStateFilter.All) {
-                sourceFiltered
+                browseFiltered
             } else {
-                sourceFiltered.filter { pkg ->
+                browseFiltered.filter { pkg ->
                     stateOf(pkg, updates?.all?.firstOrNull { it.name == pkg.name }) == stateFilter
                 }
             }
         val status =
             when {
                 searching -> stringResource(if (query.isBlank()) R.string.packages_loading else R.string.packages_searching)
-                query.isBlank() -> stringResource(R.string.packages_installed, list.size)
+                browse -> stringResource(R.string.packages_tab_count, stringResource(R.string.packages_tab_debup), shown.size)
+                query.isBlank() -> stringResource(R.string.packages_installed, sourceFiltered.size)
                 shown.isEmpty() -> stringResource(R.string.packages_none)
                 else -> pluralStringResource(R.plurals.packages_results, shown.size, shown.size)
             }
+        if (!updatesOnly) {
         BasicText(status, Modifier.padding(bottom = 6.dp), style = Mono.copy(color = Palette.muted))
         LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Linux apt lists a package in two repos (one the user added) twice.
@@ -423,6 +485,7 @@ fun PackagesScreen(
                     core = pkg.name in apt.core || pkg.name in apt.protectedPkgs,
                     state = apt.states[pkg.name] ?: JobState.Idle,
                     update = update,
+                    browse = browse,
                     onOpen = {
                         detailFor = pkg
                         detailAutoPlan = false
@@ -442,6 +505,7 @@ fun PackagesScreen(
                 )
             }
         }
+        }
     }
     detailFor?.let { pkg ->
         PackageDetailOverlay(
@@ -451,6 +515,7 @@ fun PackagesScreen(
             update = updates?.all?.firstOrNull { it.name == pkg.name },
             apt = apt,
             autoStartPlan = detailAutoPlan,
+            browse = browse,
             onDismiss = {
                 detailFor = null
                 detailAutoPlan = false
@@ -478,7 +543,7 @@ fun PackagesScreen(
 }
 
 @Composable
-private fun DetailLine(
+internal fun DetailLine(
     label: String,
     value: String,
 ) {
@@ -490,6 +555,52 @@ private fun DetailLine(
 }
 
 @Composable
+internal fun HistorySection(
+    apt: Apt,
+    startOpen: Boolean = false,
+    fixedOpen: Boolean = false,
+) {
+    var show by remember { mutableStateOf(startOpen || fixedOpen) }
+    val revision = apt.revision.intValue
+    if (!fixedOpen) {
+        BracketAction(
+            stringResource(R.string.packages_history_title),
+            Palette.accent,
+            Modifier
+                .padding(top = 8.dp)
+                .takesPassedKeys()
+                .passesKeys(),
+        ) { show = !show }
+    }
+    if (show) {
+        val history by produceState<List<HistoryEntry>?>(null, revision) {
+            value = apt.history()
+        }
+        val entries = history.orEmpty()
+        if (entries.isEmpty()) {
+            BasicText(
+                stringResource(R.string.packages_loading),
+                Modifier.padding(top = 6.dp),
+                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+            )
+        } else {
+            Column(Modifier.padding(top = 6.dp)) {
+                for (entry in entries) {
+                    BasicText(
+                        "#${entry.id} ${entry.action} ${entry.packageName} ${entry.oldVersion ?: "-"} -> ${entry.newVersion ?: "-"}${if (entry.success) "" else " FAILED"}",
+                        style = Mono.copy(
+                            color = if (entry.success) Palette.muted else Palette.red,
+                            fontSize = TextSize.Small,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PackageDetailOverlay(
     pkg: Package,
     core: Boolean,
@@ -497,6 +608,7 @@ private fun PackageDetailOverlay(
     update: LinuxUpdate?,
     apt: Apt,
     autoStartPlan: Boolean = false,
+    browse: Boolean = false,
     onDismiss: () -> Unit,
     onApplyPlan: suspend (PlanInfo) -> Boolean,
     onInstall: () -> Unit,
@@ -533,8 +645,12 @@ private fun PackageDetailOverlay(
     }
     var inspectInfo by remember(pkg.debupRepo) { mutableStateOf<InspectInfo?>(null) }
     var inspectLoaded by remember(pkg.debupRepo) { mutableStateOf(false) }
+    var inspectSupported by remember(pkg.debupRepo) { mutableStateOf(true) }
     LaunchedEffect(pkg.debupRepo) {
-        inspectInfo = pkg.debupRepo?.let { apt.inspect(it) }
+        if (pkg.debupRepo != null) {
+            inspectSupported = apt.inspectSupported()
+            inspectInfo = apt.inspect(pkg.debupRepo)
+        }
         inspectLoaded = true
     }
     OverlayPanel(pkg.name, onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
@@ -652,6 +768,7 @@ private fun PackageDetailOverlay(
                                     ) { fallbackIntent = null }
                                 }
                             }
+                            browse && pkg.debupRepo != null && inspectLoaded && inspectSupported && inspectInfo == null -> BasicText(stringResource(R.string.packages_inspect_unavailable), style = Mono.copy(color = Palette.muted))
                             pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
                             pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
                             pkg.installed && update != null -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
@@ -711,7 +828,7 @@ private fun PackageDetailOverlay(
 }
 
 @Composable
-private fun PackageTabPill(
+internal fun PackageTabPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -738,6 +855,7 @@ private fun PackageRow(
     core: Boolean,
     state: JobState,
     update: LinuxUpdate?,
+    browse: Boolean = false,
     onOpen: () -> Unit,
     onInstall: () -> Unit,
     onRemove: () -> Unit,
@@ -754,15 +872,16 @@ private fun PackageRow(
                     .takesPassedKeys()
                     .passesKeys(),
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    BasicText(pkg.name, style = Mono.copy(fontSize = TextSize.Item))
-                    Spacer(Modifier.padding(start = 8.dp))
-                    BasicText(
-                        listOfNotNull(pkg.repo, pkg.architecture, pkg.version.takeIf { it.isNotEmpty() }).joinToString(" "),
-                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                        maxLines = 1,
-                    )
-                }
+                BasicText(pkg.name, style = Mono.copy(fontSize = TextSize.Item), maxLines = 1)
+                BasicText(
+                    listOfNotNull(
+                        pkg.repo,
+                        pkg.architecture ?: pkg.architectures.firstOrNull(),
+                        pkg.version.takeIf { it.isNotEmpty() },
+                    ).joinToString(" · "),
+                    style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    maxLines = 1,
+                )
                 if (pkg.description.isNotEmpty()) {
                     BasicText(pkg.description, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 2)
                 }
@@ -781,6 +900,7 @@ private fun PackageRow(
             }
             when {
                 state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
+                browse && !pkg.installed -> BracketAction(stringResource(R.string.packages_detail_inspect), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onOpen)
                 pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
                 pkg.installed && update != null -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
