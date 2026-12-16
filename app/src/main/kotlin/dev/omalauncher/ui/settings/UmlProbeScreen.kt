@@ -1,9 +1,5 @@
 package dev.omalauncher.ui.settings
 
-import dev.omalauncher.linux.DiskPhase
-import dev.omalauncher.linux.UmlDisk
-import dev.omalauncher.linux.umlManifest
-import dev.omalauncher.linux.validateUmlDisk
 import android.content.Context
 import android.content.Intent
 import android.system.Os
@@ -32,6 +28,12 @@ import androidx.core.content.FileProvider
 import dev.omalauncher.PickActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.linux.DiskPhase
+import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.probeDebupDisk
+import dev.omalauncher.linux.umlDiagnostics
+import dev.omalauncher.linux.umlManifest
+import dev.omalauncher.linux.validateUmlDisk
 import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.LocalPanelScrollEnd
 import dev.omalauncher.ui.Mono
@@ -143,7 +145,7 @@ fun UmlProbeScreen(
         job.start()
     }
 
-    fun boot() {
+    fun boot(diagnostics: Boolean = false) {
         if (Probe.running || Probe.transfer != null || (debian && !ready)) return
         val useDebian = debian
         Probe.running = true
@@ -152,7 +154,14 @@ fun UmlProbeScreen(
                 log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version")
                 disk.exclusive {
                     if (useDebian) audit("boot")
-                    runUmlBoot(context.applicationContext, useDebian, disk.target, ::log) { Probe.proc = it }
+                    val media = if (diagnostics && useDebian) {
+                        runCatching { probeDebupDisk(dir) }
+                            .onFailure { log("Debup: ${it.message}") }.getOrNull()
+                    } else {
+                        null
+                    }
+                    val extra = if (diagnostics && useDebian) umlDiagnostics(media != null) else ""
+                    runUmlBoot(context.applicationContext, useDebian, disk.target, media, extra, ::log) { Probe.proc = it }
                 }
             } catch (e: Exception) {
                 log(e.stackTraceToString())
@@ -227,6 +236,9 @@ fun UmlProbeScreen(
                 }
             } else if (!debian || ready) {
                 BracketAction(stringResource(if (debian) R.string.uml_probe_start_debian else R.string.uml_probe_boot), Palette.accent, keys) { boot() }
+                if (debian) {
+                    BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(diagnostics = true) }
+                }
             }
             val shareLabel = stringResource(R.string.uml_probe_share)
             BracketAction(shareLabel, Palette.muted, keys) {
@@ -294,7 +306,7 @@ private fun shutdown(debian: Boolean) =
         "poweroff -f\n"
     }
 
-internal fun probeCommands(debian: Boolean): String {
+internal fun probeCommands(debian: Boolean, extra: String = ""): String {
     val common = "echo UML_BOOT_OK_MARKER\nuname -a\nid\ncat /etc/os-release\n"
     if (!debian) return common + shutdown(false)
     return common + """
@@ -309,13 +321,15 @@ internal fun probeCommands(debian: Boolean): String {
         if grep -qx UML_PERSIST_V1 /var/lib/uml-probe-state; then echo UML_PERSIST_OK; fi
         printf '%s\n' UML_PERSIST_V1 > /var/lib/uml-probe-state && grep -qx UML_PERSIST_V1 /var/lib/uml-probe-state && echo UML_RW_OK
         sync
-    """.trimIndent() + "\n" + shutdown(true)
+    """.trimIndent() + "\n" + extra + shutdown(true)
 }
 
 private fun runUmlBoot(
     context: Context,
     debian: Boolean,
     debianDisk: File,
+    media: File?,
+    extra: String,
     log: (String) -> Unit,
     onProcess: (Process?) -> Unit,
 ) {
@@ -352,6 +366,10 @@ private fun runUmlBoot(
             "con=null",
             "con0=fd:0,fd:1",
         )
+    if (media != null) {
+        log("Debup 5.0.0: verified read-only /dev/ubdb")
+        builder.command().add("ubd1r=${media.absolutePath}")
+    }
     builder.environment().apply {
         put("TMPDIR", File(dir, "tmp").apply { mkdirs() }.absolutePath)
         put("HOME", dir.absolutePath)
@@ -372,7 +390,7 @@ private fun runUmlBoot(
     thread {
         try {
             proc.outputStream.use { out ->
-                out.write(probeCommands(debian).toByteArray())
+                out.write(probeCommands(debian, extra).toByteArray())
                 out.flush()
                 while (proc.isAlive) {
                     Thread.sleep(250)

@@ -118,6 +118,7 @@
     <string name="uml_probe_share">Поділитися журналом</string>
     <string name="uml_probe_rootfs_busybox">BusyBox мінімальний</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">Перевірити PTY, мережу, APT і Debup 5</string>
     <string name="uml_probe_import">Імпортувати ext4</string>
     <string name="uml_probe_download_rootfs">Завантажити Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">Запустити Debian</string>

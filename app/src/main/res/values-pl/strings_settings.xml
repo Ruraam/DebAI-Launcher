@@ -134,6 +134,7 @@
     <string name="uml_probe_share">Udostępnij dziennik</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimalny</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">Przetestuj PTY, sieć, APT i Debup 5</string>
     <string name="uml_probe_import">Importuj ext4</string>
     <string name="uml_probe_download_rootfs">Pobierz Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">Uruchom Debian</string>

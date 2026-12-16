@@ -112,6 +112,7 @@
     <string name="uml_probe_share">Napló megosztása</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimális</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">PTY, hálózat, APT és Debup 5 tesztelése</string>
     <string name="uml_probe_import">ext4 importálása</string>
     <string name="uml_probe_download_rootfs">Debian 13 ARM64 letöltése</string>
     <string name="uml_probe_start_debian">Debian indítása</string>

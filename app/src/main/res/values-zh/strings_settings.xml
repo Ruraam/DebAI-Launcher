@@ -115,6 +115,7 @@
     <string name="uml_probe_share">分享日志</string>
     <string name="uml_probe_rootfs_busybox">BusyBox 最小</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">测试 PTY、网络、APT 和 Debup 5</string>
     <string name="uml_probe_import">导入 ext4</string>
     <string name="uml_probe_download_rootfs">下载 Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">启动 Debian</string>

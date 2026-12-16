@@ -111,6 +111,7 @@
     <string name="uml_probe_share">แชร์บันทึก</string>
     <string name="uml_probe_rootfs_busybox">BusyBox ขั้นต่ำ</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">ทดสอบ PTY เครือข่าย APT และ Debup 5</string>
     <string name="uml_probe_import">นำเข้า ext4</string>
     <string name="uml_probe_download_rootfs">ดาวน์โหลด Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">เริ่ม Debian</string>

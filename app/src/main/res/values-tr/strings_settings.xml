@@ -116,6 +116,7 @@
     <string name="uml_probe_share">Günlüğü paylaş</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">PTY, ağ, APT ve Debup 5 testi</string>
     <string name="uml_probe_import">ext4 içe aktar</string>
     <string name="uml_probe_download_rootfs">Debian 13 ARM64 indir</string>
     <string name="uml_probe_start_debian">Debian başlat</string>

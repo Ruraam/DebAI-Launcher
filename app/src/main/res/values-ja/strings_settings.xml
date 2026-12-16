@@ -115,6 +115,7 @@
     <string name="uml_probe_share">ログを共有</string>
     <string name="uml_probe_rootfs_busybox">BusyBox 最小</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_diagnostics">PTY、ネットワーク、APT、Debup 5 をテスト</string>
     <string name="uml_probe_import">ext4 をインポート</string>
     <string name="uml_probe_download_rootfs">Debian 13 ARM64 をダウンロード</string>
     <string name="uml_probe_start_debian">Debian を起動</string>

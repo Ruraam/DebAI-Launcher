@@ -1,5 +1,6 @@
 package dev.omalauncher.ui.settings
 
+import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlManifest
 import dev.omalauncher.linux.verifyUmlManifest
@@ -115,6 +116,19 @@ class UmlDiskTest {
         assertEquals("1", reopen().version.readText())
         assertTrue(raw.contentEquals(reopen().target.readBytes()))
         assertFalse(part.exists())
+    }
+
+    @Test
+    fun diagnosticsAreOptInAndDoNotInstallPackages() {
+        val checks = umlDiagnostics(true)
+        assertFalse("UML_DIAGNOSTICS_BEGIN" in probeCommands(true))
+        assertFalse("UML_DIAGNOSTICS_BEGIN" in probeCommands(false, checks))
+        val commands = probeCommands(true, checks)
+        assertTrue(commands.indexOf("UML_DIAGNOSTICS_END") in 1 until commands.indexOf("remount,ro"))
+        assertTrue("apt-get -s --no-download install" in commands)
+        assertTrue("sha256sum -c" in commands)
+        assertFalse("apt-get update" in commands)
+        assertFalse("/dev/ubdb" in umlDiagnostics(false))
     }
 
     @Test

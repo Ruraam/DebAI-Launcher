@@ -8,6 +8,9 @@ on:
     paths:
       - .github/workflows/uml-probe-apk.yml
       - app/src/main/kotlin/dev/omalauncher/ui/settings/UmlProbeScreen.kt
+      - app/src/main/kotlin/dev/omalauncher/linux/Uml*.kt
+      - app/src/main/kotlin/dev/omalauncher/linux/RootfsTransfer.kt
+      - app/src/main/kotlin/dev/omalauncher/linux/LinuxEngine.kt
 
 permissions:
   contents: read
@@ -67,6 +70,7 @@ jobs:
       - name: Record kernel artifacts
         working-directory: kernel
         run: |
+          cp .config uml-build.config
           file linux
           llvm-strip linux || strip linux || true
           readelf -h linux | grep -q "Type:.*EXEC" || { echo "kernel is not ET_EXEC"; exit 1; }
@@ -83,6 +87,7 @@ jobs:
           name: uml-bionic-kernel
           path: |
             kernel/linux
+            kernel/uml-build.config
             stub_exe-bionic
           if-no-files-found: error
 
