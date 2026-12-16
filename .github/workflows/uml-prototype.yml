@@ -97,21 +97,28 @@ jobs:
           NDK: ${{ env.NDK }}
         run: |
           make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
-          scripts/config --disable LD_SCRIPT_STATIC --enable LD_SCRIPT_DYN || true
+          scripts/config --enable STATIC_LINK
+          grep -q "CONFIG_STATIC_LINK=y" .config || { echo "STATIC_LINK not enabled"; exit 1; }
           make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+          grep -q "CONFIG_STATIC_LINK=y" .config
+          grep -q "CONFIG_LD_SCRIPT_STATIC=y" .config
 
       - name: Build bionic kernel
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
         run: |
-          grep LD_SCRIPT .config || true
+          grep -E "CONFIG_STATIC_LINK=y|CONFIG_LD_SCRIPT_STATIC=y" .config
           make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
 
       - name: Record bionic artifact
         working-directory: kernel
         run: |
           file linux
+          llvm-strip linux || strip linux || true
+          readelf -h linux | grep -q "Type:.*EXEC" || { echo "kernel is not ET_EXEC"; exit 1; }
+          if readelf -l linux | grep -q INTERP; then echo "kernel has PT_INTERP"; exit 1; fi
+          if readelf -d linux 2>/dev/null | grep -q NEEDED; then echo "kernel has dynamic dependencies"; exit 1; fi
           sha256sum linux | tee linux-bionic.sha256
           find . -maxdepth 8 -name 'stub_exe' -type f -exec cp {} ../stub_exe-bionic \;
           test -s ../stub_exe-bionic
