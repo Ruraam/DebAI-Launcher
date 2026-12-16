@@ -1,11 +1,10 @@
-package dev.omalauncher.ui.settings
+package dev.omalauncher.linux
 
+import dev.omalauncher.net.openHttp
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.RandomAccessFile
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -50,9 +49,7 @@ internal fun validateUmlDisk(file: File) {
 }
 
 private fun connection(version: Int, asset: String) =
-    (URL("$BASE$version/$asset").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15000
-        readTimeout = 20000
+    openHttp("$BASE$version/$asset", readTimeout = 20000).apply {
         setRequestProperty("Accept-Encoding", "identity")
     }
 
@@ -114,19 +111,11 @@ internal class UmlDisk(
         Files.deleteIfExists(stagedVersion.toPath())
     }
 
-    private fun copy(input: InputStream, file: File, total: Long, offset: Long = 0, phase: DiskPhase = DiskPhase.Download): String {
+    private fun copy(input: InputStream, file: File, total: Long, phase: DiskPhase): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(131072)
-        if (offset > 0) file.inputStream().use { previous ->
-            while (true) {
-                val n = previous.read(buffer)
-                if (n < 0) break
-                digest.update(buffer, 0, n)
-                tick(phase, offset, total)
-            }
-        }
-        var count = offset
-        FileOutputStream(file, offset > 0).use { output ->
+        var count = 0L
+        FileOutputStream(file).use { output ->
             while (true) {
                 val n = input.read(buffer)
                 if (n < 0) break
@@ -167,6 +156,15 @@ internal class UmlDisk(
         }
     }
 
+    fun ensureInstalled(fetch: (Int) -> UmlManifest? = ::umlManifest): String? {
+        if (target.isFile) return null
+        requireVacant()
+        var manifest = checkNotNull(fetch(1))
+        while (true) manifest = fetch(manifest.version + 1) ?: break
+        audit("Verified UML manifest v${manifest.version}")
+        return download(manifest)
+    }
+
     fun download(manifest: UmlManifest): String = exclusive {
         prepare()
         val part = File(dir, "${manifest.hash}.part")
@@ -174,26 +172,15 @@ internal class UmlDisk(
         val have = part.length()
         audit("archive bytes=$have/${manifest.size}")
         check(dir.usableSpace >= manifest.rawSize + manifest.size - have + 16777216L) { "Insufficient space" }
-        val c = connection(manifest.version, "debian-trixie-arm64.ext4.gz")
-        val hash = try {
-            if (have == manifest.size) {
-                copy(java.io.ByteArrayInputStream(byteArrayOf()), part, manifest.size, have)
-            } else {
-                if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-                val offset = when (c.responseCode) {
-                    206 -> {
-                        require(c.getHeaderField("Content-Range") == "bytes $have-${manifest.size - 1}/${manifest.size}")
-                        have
-                    }
-                    200 -> 0L
-                    else -> error("HTTP ${c.responseCode}")
-                }
-                c.inputStream.use { copy(it, part, manifest.size, offset) }
+        if (have < manifest.size) {
+            val c = connection(manifest.version, "debian-trixie-arm64.ext4.gz")
+            try {
+                receiveRootfs(c, part, signedSize = manifest.size) { done, total -> tick(DiskPhase.Download, done, total) }
+            } finally {
+                c.disconnect()
             }
-        } finally {
-            c.disconnect()
         }
-        check(part.length() == manifest.size) { "Interrupted transfer" }
+        val hash = rootfsSha256(part) { tick(DiskPhase.Download, manifest.size, manifest.size) }
         if (hash != manifest.hash) {
             part.delete()
             error("Invalid gzip SHA-256")

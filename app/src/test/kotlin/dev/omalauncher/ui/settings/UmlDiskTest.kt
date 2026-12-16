@@ -1,5 +1,8 @@
 package dev.omalauncher.ui.settings
 
+import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.UmlManifest
+import dev.omalauncher.linux.verifyUmlManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,5 +1,9 @@
 package dev.omalauncher.ui.settings
 
+import dev.omalauncher.linux.DiskPhase
+import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.umlManifest
+import dev.omalauncher.linux.validateUmlDisk
 import android.content.Context
 import android.content.Intent
 import android.system.Os
@@ -184,10 +188,7 @@ fun UmlProbeScreen(
                 if (!ready && !busy) {
                     BracketAction(stringResource(R.string.uml_probe_download_rootfs), Palette.accent, keys) {
                         transfer { installer ->
-                            var manifest = checkNotNull(umlManifest(1))
-                            while (true) manifest = umlManifest(manifest.version + 1) ?: break
-                            log("Verified UML manifest v${manifest.version}")
-                            log("Installed SHA-256 ${installer.download(manifest)}")
+                            installer.ensureInstalled()?.let { log("Installed SHA-256 $it") }
                         }
                     }
                     BracketAction(stringResource(R.string.uml_probe_import), Palette.muted, keys) {

@@ -6,7 +6,7 @@ key=$(realpath "${3:?path to the private UML signing key}")
 [[ "$version" =~ ^[1-9][0-9]{0,8}$ ]] || exit 1
 public=$(openssl pkey -in "$key" -pubout -outform DER | base64 -w0)
 grep -Fqx "private const val KEY = \"$public\"" \
-  "$(dirname "$0")/../app/src/main/kotlin/dev/omalauncher/ui/settings/UmlDisk.kt"
+  "$(dirname "$0")/../app/src/main/kotlin/dev/omalauncher/linux/UmlDisk.kt"
 cd "$dir"
 test ! -e uml.manifest.sig
 image=debian-trixie-arm64.ext4.gz
