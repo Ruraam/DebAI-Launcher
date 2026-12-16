@@ -244,6 +244,11 @@ internal object DebupJson {
         )
     }
 
+    fun parsePlanCancelled(out: String): Boolean {
+        val root = rootOf(out, "plan") ?: return false
+        return root["cancelled"] == true && root["action"] == "cancel"
+    }
+
     fun parseDoctor(out: String): List<DoctorCheck>? {
         val root = rootOf(out, "doctor") ?: return null
         val checks = root["checks"] as? List<*> ?: return null

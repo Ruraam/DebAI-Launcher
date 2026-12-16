@@ -330,8 +330,19 @@
     <string name="debup_updates_checked">Utolsó ellenőrzés: %1$s</string>
     <string name="packages_update_plan_unavailable">A frissítési terv nem érhető el ebben a Debup-verzióban</string>
     <string name="packages_config_token_replace">Token cseréje</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup-információk</string>
     <string name="packages_config_quota_title">GitHub-kvóta</string>
+    <string name="packages_detail_compat">Kompatibilitás</string>
+    <string name="packages_compat_verified">Ellenőrzött kompatibilitás</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">Ellenőrzi a csomagadatbázist sérülésre</string>
+    <string name="packages_doctor_summary_half_configured">Félbemaradt csomagokat keres</string>
+    <string name="packages_doctor_summary_apt_lock">Ellenőrzi, hogy a csomagkezelő szabad-e</string>
+    <string name="packages_doctor_summary_sources_list">Ellenőrzi a követett források formátumát</string>
+    <string name="packages_doctor_summary_catalog">Ellenőrzi a beépített katalógus meglétét</string>
+    <string name="packages_doctor_summary_github_api">Ellenőrzi a GitHub API kvóta elérhetőségét</string>
+    <string name="packages_doctor_summary_history">Ellenőrzi a korábbi tranzakciókat hibákra</string>
+    <string name="packages_doctor_summary_transaction_plans">Megszámolja a függő terveket</string>
 </resources>

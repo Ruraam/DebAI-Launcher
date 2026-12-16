@@ -156,6 +156,34 @@ class DebupJsonTest {
         assertEquals("", upgrade?.packageName)
     }
 
+    @Test fun readsMultipleArchitecturesAndPlanCancellation() {
+        val catalog =
+            DebupJson.parseCatalog(
+                """{"schema":1,"command":"catalog","entries":[{"name":"ali","repo":"owner/ali","architectures":["amd64","arm64","armhf","i386"]},{"name":"bleachbit","repo":"owner/bleachbit","architectures":["all"]},{"name":"mystery","repo":"owner/mystery"}],"errors":[],"complete":true}""",
+            )
+        assertEquals(listOf("amd64", "arm64", "armhf", "i386"), catalog?.firstOrNull()?.architectures)
+        assertEquals(listOf("all"), catalog?.getOrNull(1)?.architectures)
+        assertEquals(emptyList<String>(), catalog?.getOrNull(2)?.architectures)
+        val entry =
+            DebupJson.parseEntryEvent(
+                """{"event":"entry","entry":{"name":"ali","source":"github","repo":"owner/ali","version_available":"1.0","version_installed":null,"architecture":"arm64","architectures":["amd64","arm64"],"state":"available"}}""",
+            )
+        assertEquals(listOf("amd64", "arm64"), entry?.architectures)
+        assertEquals(
+            true,
+            DebupJson.parsePlanCancelled("""{"schema":1,"command":"plan","action":"cancel","transaction_id":"t-1","cancelled":true,"errors":[],"complete":true}"""),
+        )
+        assertEquals(
+            false,
+            DebupJson.parsePlanCancelled("""{"schema":1,"command":"plan","action":"cancel","cancelled":false}"""),
+        )
+        assertEquals(
+            false,
+            DebupJson.parsePlanCancelled("""{"schema":2,"command":"plan","action":"cancel","cancelled":true}"""),
+        )
+        assertEquals(false, DebupJson.parsePlanCancelled("not json"))
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))

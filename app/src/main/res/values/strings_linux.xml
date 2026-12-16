@@ -397,8 +397,19 @@
     <string name="debup_updates_checked">Last checked %1$s</string>
     <string name="packages_update_plan_unavailable">Update plan unavailable on this Debup version</string>
     <string name="packages_config_token_replace">Replace token</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup information</string>
     <string name="packages_config_quota_title">GitHub quota</string>
+    <string name="packages_detail_compat">Compatibility</string>
+    <string name="packages_compat_verified">Compatibility verified</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">Checks the package database for damage</string>
+    <string name="packages_doctor_summary_half_configured">Checks for packages left half-installed</string>
+    <string name="packages_doctor_summary_apt_lock">Checks the package manager is not busy</string>
+    <string name="packages_doctor_summary_sources_list">Checks tracked sources are well formed</string>
+    <string name="packages_doctor_summary_catalog">Checks the built-in catalog is present</string>
+    <string name="packages_doctor_summary_github_api">Checks the GitHub API quota is reachable</string>
+    <string name="packages_doctor_summary_history">Reviews past transactions for failures</string>
+    <string name="packages_doctor_summary_transaction_plans">Counts plans waiting to be applied</string>
 </resources>

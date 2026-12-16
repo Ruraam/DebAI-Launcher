@@ -355,8 +355,19 @@
     <string name="debup_updates_checked">Kiểm tra lần cuối: %1$s</string>
     <string name="packages_update_plan_unavailable">Kế hoạch cập nhật không khả dụng trong phiên bản Debup này</string>
     <string name="packages_config_token_replace">Thay thế mã thông báo</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Thông tin Debup</string>
     <string name="packages_config_quota_title">Hạn mức GitHub</string>
+    <string name="packages_detail_compat">Tính tương thích</string>
+    <string name="packages_compat_verified">Đã xác minh khả năng tương thích</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">Kiểm tra cơ sở dữ liệu gói có bị hỏng không</string>
+    <string name="packages_doctor_summary_half_configured">Kiểm tra các gói cài đặt dở dang</string>
+    <string name="packages_doctor_summary_apt_lock">Kiểm tra trình quản lý gói có đang bận không</string>
+    <string name="packages_doctor_summary_sources_list">Kiểm tra định dạng các nguồn được theo dõi</string>
+    <string name="packages_doctor_summary_catalog">Kiểm tra danh mục tích hợp có sẵn không</string>
+    <string name="packages_doctor_summary_github_api">Kiểm tra hạn mức GitHub API có truy cập được không</string>
+    <string name="packages_doctor_summary_history">Xem lại các giao dịch trước để tìm lỗi</string>
+    <string name="packages_doctor_summary_transaction_plans">Đếm các kế hoạch đang chờ áp dụng</string>
 </resources>

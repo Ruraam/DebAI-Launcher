@@ -17,7 +17,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +65,8 @@ import dev.omalauncher.ui.TextSize
 import dev.omalauncher.ui.home.SearchField
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -122,25 +127,31 @@ fun DebupCenterScreen(
                     },
                 )
             DebupSection.Search ->
-                PackagesContent(
-                    runtime = runtime,
-                    initialTab = PackageTab.All,
-                    initialQuery = searchSeed,
-                    embedded = true,
-                )
+                key("debup-search") {
+                    PackagesContent(
+                        runtime = runtime,
+                        initialTab = PackageTab.All,
+                        initialQuery = searchSeed,
+                        embedded = true,
+                    )
+                }
             DebupSection.Catalog ->
-                PackagesContent(
-                    runtime = runtime,
-                    initialTab = PackageTab.Debup,
-                    preferCompatible = true,
-                    embedded = true,
-                )
+                key("debup-catalog") {
+                    PackagesContent(
+                        runtime = runtime,
+                        initialTab = PackageTab.Debup,
+                        preferCompatible = true,
+                        embedded = true,
+                    )
+                }
             DebupSection.Installed ->
-                PackagesContent(
-                    runtime = runtime,
-                    initialTab = PackageTab.All,
-                    embedded = true,
-                )
+                key("debup-installed") {
+                    PackagesContent(
+                        runtime = runtime,
+                        initialTab = PackageTab.All,
+                        embedded = true,
+                    )
+                }
             DebupSection.Updates -> UpdatesSection(runtime, Modifier.weight(1f))
             DebupSection.History ->
                 HistorySection(apt, startOpen = true, fixedOpen = true, modifier = Modifier.weight(1f))
@@ -534,6 +545,20 @@ private fun UpdatesSection(
         checking = false
     }
     LaunchedEffect(Unit) { recheck() }
+    val latestPlanAll by rememberUpdatedState(planAll)
+    val latestPlanOne by rememberUpdatedState(planOne)
+    DisposableEffect(Unit) {
+        onDispose {
+            val preparedAll = latestPlanAll
+            val preparedOne = latestPlanOne
+            if (preparedAll != null || preparedOne != null) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    preparedAll?.let { apt.cancelPlan(it.transactionId) }
+                    preparedOne?.let { apt.cancelPlan(it.transactionId) }
+                }
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier,
@@ -562,6 +587,8 @@ private fun UpdatesSection(
                             Modifier.takesPassedKeys().passesKeys(),
                         ) {
                             scope.launch {
+                                planAll?.let { apt.cancelPlan(it.transactionId) }
+                                planOne?.let { apt.cancelPlan(it.transactionId) }
                                 planAll = null
                                 planOne = null
                                 planUnavailable = false
@@ -688,7 +715,11 @@ private fun UpdatesSection(
                                     stringResource(R.string.linux_cancel),
                                     Palette.muted,
                                     Modifier.takesPassedKeys().passesKeys(),
-                                ) { planAll = null }
+                                ) {
+                                    val toCancel = prepared
+                                    planAll = null
+                                    scope.launch { apt.cancelPlan(toCancel.transactionId) }
+                                }
                             }
                         }
                     } else if (current.complete) {
@@ -777,7 +808,11 @@ private fun UpdatesSection(
                             stringResource(R.string.linux_cancel),
                             Palette.muted,
                             Modifier.takesPassedKeys().passesKeys(),
-                        ) { planOne = null }
+                        ) {
+                            val toCancel = preparedOne
+                            planOne = null
+                            scope.launch { apt.cancelPlan(toCancel.transactionId) }
+                        }
                     }
                 }
             }
@@ -797,6 +832,23 @@ private fun doctorLabel(name: String): String =
         "history" -> stringResource(R.string.packages_doctor_history)
         "transaction_plans" -> stringResource(R.string.packages_doctor_transaction_plans)
         else -> name
+    }
+
+@Composable
+private fun doctorSummary(
+    name: String,
+    detail: String,
+): String =
+    when (name) {
+        "dpkg_audit" -> stringResource(R.string.packages_doctor_summary_dpkg_audit)
+        "half_configured" -> stringResource(R.string.packages_doctor_summary_half_configured)
+        "apt_lock" -> stringResource(R.string.packages_doctor_summary_apt_lock)
+        "sources_list" -> stringResource(R.string.packages_doctor_summary_sources_list)
+        "catalog" -> stringResource(R.string.packages_doctor_summary_catalog)
+        "github_api" -> stringResource(R.string.packages_doctor_summary_github_api)
+        "history" -> stringResource(R.string.packages_doctor_summary_history)
+        "transaction_plans" -> stringResource(R.string.packages_doctor_summary_transaction_plans)
+        else -> detail
     }
 
 @Composable
@@ -945,16 +997,23 @@ private fun DiagnosticSection(
                             doctorLabel(check.name),
                             Modifier.weight(1f),
                             style = Mono.copy(fontSize = TextSize.Item),
-                            maxLines = 1,
+                            maxLines = 2,
                         )
                         BasicText(statusText, style = Mono.copy(color = statusColor, fontSize = TextSize.Small), maxLines = 1)
                     }
                     BasicText(
-                        check.detail,
+                        doctorSummary(check.name, check.detail),
                         Modifier.padding(top = 6.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                        maxLines = if (expanded) Int.MAX_VALUE else 2,
+                        maxLines = 2,
                     )
+                    if (expanded) {
+                        BasicText(
+                            check.detail,
+                            Modifier.padding(top = 4.dp),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                    }
                     BracketAction(
                         stringResource(R.string.packages_history_details),
                         Palette.muted,
@@ -1013,8 +1072,7 @@ private fun ConfigurationSection(
             val current = loaded
             item {
                 SectionCard(stringResource(R.string.packages_config_token)) {
-                    DetailLine(
-                        stringResource(R.string.packages_config_token),
+                    BasicText(
                         stringResource(
                             if (current.authenticated) {
                                 R.string.packages_config_authenticated
@@ -1022,6 +1080,7 @@ private fun ConfigurationSection(
                                 R.string.packages_config_anonymous
                             },
                         ),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
                     if (showTokenField) {
                         BasicTextField(
@@ -1115,30 +1174,22 @@ private fun ConfigurationSection(
             }
             item {
                 val cacheText =
-                    if (current.cacheSizeBytes < 1024 * 1024) {
-                        stringResource(
-                            R.string.packages_size_kb,
-                            (current.cacheSizeBytes / 1024).toInt().coerceAtLeast(1),
-                        )
-                    } else {
-                        stringResource(
-                            R.string.packages_size_mb,
-                            (current.cacheSizeBytes / 1024 / 1024).toInt(),
-                        )
+                    when {
+                        current.cacheSizeBytes < 1024 -> stringResource(R.string.packages_size_b, current.cacheSizeBytes.toInt())
+                        current.cacheSizeBytes < 1024 * 1024 -> stringResource(R.string.packages_size_kb, current.cacheSizeBytes / 1024f)
+                        else -> stringResource(R.string.packages_size_mb, current.cacheSizeBytes / 1024f / 1024f)
                     }
                 SectionCard(stringResource(R.string.packages_config_cache)) {
-                    DetailLine(stringResource(R.string.packages_config_cache), cacheText)
+                    BasicText(
+                        cacheText,
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
                 }
             }
             item {
                 SectionCard(stringResource(R.string.packages_config_concurrency)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(
-                            stringResource(R.string.packages_config_concurrency),
-                            Modifier.weight(1f),
-                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                            maxLines = 1,
-                        )
+                        Spacer(Modifier.weight(1f))
                         BracketAction(
                             stringResource(R.string.packages_config_concurrency_dec),
                             Palette.muted,
@@ -1187,7 +1238,7 @@ private fun ConfigurationSection(
                             BasicText(
                                 "${source.packageName} · ${source.repo} · ${source.status}",
                                 style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                                maxLines = 1,
+                                maxLines = 2,
                             )
                         }
                     }

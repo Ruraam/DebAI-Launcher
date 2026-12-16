@@ -392,8 +392,19 @@
     <string name="debup_updates_checked">마지막 확인: %1$s</string>
     <string name="packages_update_plan_unavailable">이 Debup 버전에서는 업데이트 계획을 사용할 수 없음</string>
     <string name="packages_config_token_replace">토큰 교체</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup 정보</string>
     <string name="packages_config_quota_title">GitHub 할당량</string>
+    <string name="packages_detail_compat">호환성</string>
+    <string name="packages_compat_verified">호환성 확인됨</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">패키지 데이터베이스 손상 검사</string>
+    <string name="packages_doctor_summary_half_configured">중단된 패키지 검사</string>
+    <string name="packages_doctor_summary_apt_lock">패키지 관리자가 사용 중이 아닌지 검사</string>
+    <string name="packages_doctor_summary_sources_list">추적 중인 소스 형식 검사</string>
+    <string name="packages_doctor_summary_catalog">내장 카탈로그 존재 검사</string>
+    <string name="packages_doctor_summary_github_api">GitHub API 할당량 도달 가능 검사</string>
+    <string name="packages_doctor_summary_history">과거 거래 실패 검토</string>
+    <string name="packages_doctor_summary_transaction_plans">적용 대기 중인 계획 개수 세기</string>
 </resources>
