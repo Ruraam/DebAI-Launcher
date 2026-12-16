@@ -4,6 +4,19 @@ The most important changes in each release. The Play Store notes for a release
 are in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Dates are when the build was uploaded to Play.
 
+## 1.22.0 (versionCode 62) – 2026-12-16
+
+- Debup 5.0 is integrated as a full software centre: a main menu with live system status, tracked and
+  dpkg counters and GitHub quota opens Search, Catalog, Installed, Updates, History, Diagnostic and
+  Configuration sections, each with its real content and a back-to-menu arrow.
+- Package transactions are planned before they apply: installs, removals and updates show a preview
+  and need explicit confirmation, plans can be cancelled, and system packages stay protected.
+- Search is multisource (APT + Debup/GitHub) with All/APT/Debup tabs, compact filters, catalog
+  categories and architecture compatibility states based on the guest dpkg architecture, streamed
+  results and per-package inspection.
+- The Installed section lists only really installed packages with provenance tabs (All/APT/Debup),
+  while Updates, History and Diagnostic present counts, transactions and checks as translated cards.
+
 ## 1.21.3 (versionCode 61) – 2026-12-15
 
 - Package search gains All, APT and Debup tabs with per-source counts (All selected by default) that
