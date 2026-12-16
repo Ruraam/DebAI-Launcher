@@ -41,10 +41,14 @@ DebAI-Launcher's own work on top.
   never overwritten by an update.
 - **Debian 13 under PRoot**: a signed Debian archive (trixie + security)
   installed on first setup, maintained with **APT** for Debian packages and
-  **Debup** (`dbp`) for verified GitHub `.deb` releases. One update surface
-  in Settings › Packages checks and applies both (Debian updates and tracked
-  GitHub packages), with a simulation before anything is removed and
-  Essential/Protected packages refused. No Arch, no pacman, no AUR.
+  **[Debup 5.0](https://github.com/Ruraam/debup)** (`dbp`) for verified
+  GitHub `.deb` releases. Settings › Packages opens the Debup centre — a
+  status menu (system state, dpkg and tracked counters, GitHub quota) with
+  Search, Catalog, Installed, Updates, History, Diagnostic and
+  Configuration sections over Debup's JSON API. Every install, removal and
+  update is planned, simulated and previewed before it applies, Essential/
+  Protected packages are refused, and abandoned plans can be cancelled.
+  No Arch, no pacman, no AUR.
 - **Widgets in OWL**: a small declarative language you can edit on the phone
   (or ask an agent to), with a widget store, faces that fill a page, panels
   on gestures, animated wallpapers (opt-in), widgets that read Android
@@ -102,9 +106,14 @@ Settings › Packages › **Linux updates** checks Debian (trixie) updates and
 every Debup-tracked GitHub package in one pass (`dbp -d -u` underneath:
 `apt dist-upgrade` plus the tracked releases), shows installed →
 available versions, simulates before applying, and refuses to remove
-Essential or Protected packages. In a terminal, `dbp upgrade` does the
-same without the launcher. APK updates stay separate (Settings › About /
-the release you installed from) and never touch the rootfs.
+Essential or Protected packages. The Debup centre's Updates section adds
+per-source counts, the GitHub quota and the last-check time, and every
+transaction lands in a History section you can audit; search is
+multisource (APT + GitHub) with a 591-entry catalog, compact filters and
+architecture compatibility based on the guest's `dpkg` architecture. In a
+terminal, `dbp upgrade` does the same without the launcher. APK updates
+stay separate (Settings › About / the release you installed from) and
+never touch the rootfs.
 
 ## Building
 
@@ -127,8 +136,11 @@ rules of the road in this codebase.
 
 - Xclipse GPU acceleration ported to Debian (`docs/XCLIPSE-DEBIAN-PORT.md`)
 - Nested Wayland desktop mode (`docs/DESKTOP-MODE.md`)
-- `debai-guest` published as a Debup-tracked release `.deb`, and Debup
-  surfaced in the launcher's own update flow (`docs/ROADMAP.md`)
+- `debai-guest` published as a Debup-tracked release `.deb`
+  (`docs/ROADMAP.md`)
+- Experimental embedded-kernel runtimes (UML ARM64, Unkernel/Wasm)
+  evaluated as a possible PRoot replacement — research branch only,
+  PRoot remains the default engine
 - Emulator-based clean-install validation in CI (planned; the
   maintainer's device is only ever updated in place)
 
