@@ -40,6 +40,14 @@ data class PlanInfo(
     val sizeBytes: Long?,
 )
 
+data class UndoProposal(
+    val packageName: String,
+    val repo: String,
+    val tag: String,
+    val fromVersion: String,
+    val currentVersion: String?,
+)
+
 data class DoctorCheck(
     val name: String,
     val status: String,
@@ -221,6 +229,18 @@ internal object DebupJson {
             versionTo = plan["version_to"] as? String,
             removals = (plan["removals"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
             sizeBytes = (plan["size_bytes"] as? Number)?.toLong(),
+        )
+    }
+
+    fun parseUndo(out: String): UndoProposal? {
+        val root = rootOf(out, "undo") ?: return null
+        val proposal = root["proposal"] as? Map<*, *> ?: return null
+        return UndoProposal(
+            packageName = proposal["package"] as? String ?: return null,
+            repo = proposal["repo"] as? String ?: return null,
+            tag = proposal["tag"] as? String ?: "",
+            fromVersion = proposal["from_version"] as? String ?: return null,
+            currentVersion = proposal["current_version"] as? String,
         )
     }
 

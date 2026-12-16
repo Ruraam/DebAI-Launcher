@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,7 +45,11 @@ import dev.omalauncher.Runtime
 import dev.omalauncher.linux.Apt
 import dev.omalauncher.linux.DebupConfig
 import dev.omalauncher.linux.DoctorCheck
+import dev.omalauncher.linux.JobState
+import dev.omalauncher.linux.LinuxUpdates
+import dev.omalauncher.linux.PlanInfo
 import dev.omalauncher.ui.BracketAction
+import dev.omalauncher.ui.JobLog
 import dev.omalauncher.ui.Icons
 import dev.omalauncher.ui.LauncherStyle
 import dev.omalauncher.ui.LocalPanelScrollEnd
@@ -57,6 +62,8 @@ import dev.omalauncher.ui.home.SearchField
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 private enum class DebupSection {
     Search,
@@ -74,39 +81,28 @@ fun DebupCenterScreen(
     onDismiss: () -> Unit,
 ) {
     var section by remember { mutableStateOf<DebupSection?>(null) }
-    var showPackages by remember { mutableStateOf(false) }
-    var packagesTab by remember { mutableStateOf(PackageTab.All) }
-    var packagesUpdatesOnly by remember { mutableStateOf(false) }
-    var packagesSeed by remember { mutableStateOf("") }
+    var searchSeed by remember { mutableStateOf("") }
     val apt = runtime.apt
-
-    fun openPackages(
-        forSection: DebupSection,
-        seed: String = "",
-    ) {
-        packagesTab =
-            when (forSection) {
-                DebupSection.Catalog -> PackageTab.Debup
-                else -> PackageTab.All
-            }
-        packagesUpdatesOnly = forSection == DebupSection.Updates
-        packagesSeed = seed
-        showPackages = true
-    }
+    val revision = apt.revision.intValue
+    val centerConfig by produceState<DebupConfig?>(null, revision) { value = apt.config() }
+    val centerVersion = centerConfig?.version?.takeIf { it.isNotEmpty() }
 
     OverlayPanel(
-        stringResource(
-            when (section) {
-                null -> R.string.debup_center_title
-                DebupSection.Search -> R.string.debup_section_search
-                DebupSection.Catalog -> R.string.debup_section_catalog
-                DebupSection.Installed -> R.string.debup_section_installed
-                DebupSection.Updates -> R.string.debup_section_updates
-                DebupSection.History -> R.string.debup_section_history
-                DebupSection.Diagnostic -> R.string.debup_section_diagnostic
-                DebupSection.Configuration -> R.string.debup_section_configuration
-            },
-        ),
+        when (section) {
+            null ->
+                if (centerVersion != null) {
+                    stringResource(R.string.debup_center_title_version, centerVersion)
+                } else {
+                    stringResource(R.string.debup_center_title)
+                }
+            DebupSection.Search -> stringResource(R.string.debup_section_search)
+            DebupSection.Catalog -> stringResource(R.string.debup_section_catalog)
+            DebupSection.Installed -> stringResource(R.string.debup_section_installed)
+            DebupSection.Updates -> stringResource(R.string.debup_section_updates)
+            DebupSection.History -> stringResource(R.string.debup_section_history)
+            DebupSection.Diagnostic -> stringResource(R.string.debup_section_diagnostic)
+            DebupSection.Configuration -> stringResource(R.string.debup_section_configuration)
+        },
         onDismiss,
         contentWidth = ReadingWidth,
         scrollsUnderBars = true,
@@ -118,45 +114,38 @@ fun DebupCenterScreen(
                     modifier = Modifier.weight(1f),
                     apt = apt,
                     runtime = runtime,
-                    onSection = { target ->
-                        section = target
-                        if (target == DebupSection.Search || target == DebupSection.Catalog ||
-                            target == DebupSection.Installed || target == DebupSection.Updates
-                        ) {
-                            openPackages(target)
-                        }
-                    },
+                    onSection = { target -> section = target },
                     onSearchGo = { seed ->
+                        searchSeed = seed
                         section = DebupSection.Search
-                        openPackages(DebupSection.Search, seed)
                     },
                 )
-            DebupSection.History -> HistorySection(apt, startOpen = true, fixedOpen = true)
-            DebupSection.Diagnostic -> DiagnosticSection(apt)
-            DebupSection.Configuration -> ConfigurationSection(apt)
-            else ->
-                BasicText(
-                    stringResource(
-                        when (section) {
-                            DebupSection.Search -> R.string.debup_section_search
-                            DebupSection.Catalog -> R.string.debup_section_catalog
-                            DebupSection.Installed -> R.string.debup_section_installed
-                            else -> R.string.debup_section_updates
-                        },
-                    ),
-                    Modifier.padding(top = 12.dp),
-                    style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+            DebupSection.Search ->
+                PackagesContent(
+                    runtime = runtime,
+                    initialTab = PackageTab.All,
+                    initialQuery = searchSeed,
+                    embedded = true,
                 )
+            DebupSection.Catalog ->
+                PackagesContent(
+                    runtime = runtime,
+                    initialTab = PackageTab.Debup,
+                    preferCompatible = true,
+                    embedded = true,
+                )
+            DebupSection.Installed ->
+                PackagesContent(
+                    runtime = runtime,
+                    initialTab = PackageTab.All,
+                    embedded = true,
+                )
+            DebupSection.Updates -> UpdatesSection(runtime, Modifier.weight(1f))
+            DebupSection.History ->
+                HistorySection(apt, startOpen = true, fixedOpen = true, modifier = Modifier.weight(1f))
+            DebupSection.Diagnostic -> DiagnosticSection(apt, Modifier.weight(1f))
+            DebupSection.Configuration -> ConfigurationSection(apt, Modifier.weight(1f))
         }
-    }
-    if (showPackages) {
-        PackagesScreen(
-            runtime,
-            onDismiss = { showPackages = false },
-            initialTab = packagesTab,
-            updatesOnly = packagesUpdatesOnly,
-            initialQuery = packagesSeed,
-        )
     }
 }
 
@@ -229,6 +218,8 @@ private fun MenuCard(
 ) {
     Column(
         Modifier
+            .height(132.dp)
+            .fillMaxWidth()
             .clip(LauncherStyle.shape(18.dp))
             .background(Palette.surface)
             .clickable(onClick = onClick)
@@ -390,7 +381,7 @@ private fun MenuContent(
                 Box(Modifier.weight(1f)) {
                     MenuCard(
                         title = stringResource(R.string.debup_section_history),
-                        subtitle = stringResource(R.string.debup_section_history),
+                        subtitle = stringResource(R.string.debup_menu_history_sub),
                         onClick = { onSection(DebupSection.History) },
                     ) {
                         Image(Icons.Undo, contentDescription = null, modifier = Modifier.size(26.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.accent))
@@ -429,7 +420,7 @@ private fun MenuContent(
                 Box(Modifier.weight(1f)) {
                     MenuCard(
                         title = stringResource(R.string.debup_section_configuration),
-                        subtitle = config?.let { stringResource(R.string.packages_config_cache) } ?: stringResource(R.string.packages_loading),
+                        subtitle = config?.let { stringResource(R.string.debup_menu_config_sub) } ?: stringResource(R.string.packages_loading),
                         onClick = { onSection(DebupSection.Configuration) },
                     ) {
                         Image(Icons.Gear, contentDescription = null, modifier = Modifier.size(26.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.accent))
@@ -499,47 +490,293 @@ private fun MenuContent(
 }
 
 @Composable
-private fun DiagnosticSection(apt: Apt) {
-    var refreshKey by remember { mutableIntStateOf(0) }
-    val revision = apt.revision.intValue
-    val checks by produceState<List<DoctorCheck>?>(null, refreshKey, revision) {
-        value = apt.doctor()
+private fun SectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(LauncherStyle.shape(18.dp))
+            .background(Palette.surface)
+            .padding(16.dp),
+    ) {
+        BasicText(title, style = Mono.copy(fontSize = TextSize.Item), maxLines = 1)
+        Spacer(Modifier.padding(top = 8.dp))
+        content()
     }
-    Column(Modifier.padding(top = 8.dp)) {
-        BracketAction(
-            stringResource(R.string.linux_updates_check),
-            Palette.accent,
-            Modifier.takesPassedKeys().passesKeys(),
-        ) { refreshKey++ }
-        val list = checks
-        if (list == null) {
-            BasicText(
-                stringResource(R.string.packages_loading),
-                Modifier.padding(top = 8.dp),
-                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-            )
-        } else {
-            for (check in list) {
-                Row(
-                    Modifier.padding(top = 8.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .background(
-                                when (check.status) {
-                                    "ok" -> Palette.accent
-                                    "fail" -> Palette.red
-                                    else -> Palette.muted
-                                },
-                                CircleShape,
-                            ),
+}
+
+private fun formatCheckedAt(millis: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+
+@Composable
+private fun UpdatesSection(
+    runtime: Runtime,
+    modifier: Modifier = Modifier,
+) {
+    val apt = runtime.apt
+    val scope = rememberCoroutineScope()
+    var updates by remember { mutableStateOf<LinuxUpdates?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var quota by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var planAll by remember { mutableStateOf<PlanInfo?>(null) }
+    var planOne by remember { mutableStateOf<PlanInfo?>(null) }
+    var planning by remember { mutableStateOf<String?>(null) }
+    var planUnavailable by remember { mutableStateOf(false) }
+    var applying by remember { mutableStateOf(false) }
+
+    suspend fun recheck() {
+        checking = true
+        updates = apt.linuxUpdates()
+        quota = apt.statsQuota()
+        checking = false
+    }
+    LaunchedEffect(Unit) { recheck() }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = LocalPanelScrollEnd.current,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(LauncherStyle.shape(18.dp))
+                    .background(Palette.surface)
+                    .padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        stringResource(R.string.linux_updates_title),
+                        Modifier.weight(1f),
+                        style = Mono.copy(fontSize = TextSize.Item),
+                        maxLines = 1,
                     )
-                    Spacer(Modifier.padding(start = 8.dp))
-                    Column(Modifier.weight(1f)) {
-                        BasicText(check.name, style = Mono.copy(fontSize = TextSize.Small))
-                        BasicText(check.detail, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+                    if (!checking) {
+                        BracketAction(
+                            stringResource(R.string.linux_updates_check),
+                            Palette.accent,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) {
+                            scope.launch {
+                                planAll = null
+                                planOne = null
+                                planUnavailable = false
+                                recheck()
+                            }
+                        }
+                    }
+                }
+                val current = updates
+                if (checking || current == null) {
+                    BasicText(
+                        stringResource(R.string.packages_loading),
+                        Modifier.padding(top = 8.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
+                } else {
+                    BasicText(
+                        pluralStringResource(R.plurals.settings_updates_apt_count, current.apt.size, current.apt.size),
+                        Modifier.padding(top = 8.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
+                    BasicText(
+                        pluralStringResource(R.plurals.settings_updates_debup_count, current.debup.size, current.debup.size),
+                        Modifier.padding(top = 2.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
+                    if (current.aptError != null) {
+                        BasicText(
+                            stringResource(R.string.settings_updates_apt_failed),
+                            Modifier.padding(top = 4.dp),
+                            style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                        )
+                    }
+                    if (current.debupError != null) {
+                        BasicText(
+                            stringResource(R.string.settings_updates_debup_failed),
+                            Modifier.padding(top = 2.dp),
+                            style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                        )
+                    }
+                    BasicText(
+                        stringResource(R.string.debup_updates_checked, formatCheckedAt(current.checkedAt)),
+                        Modifier.padding(top = 4.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        maxLines = 1,
+                    )
+                    quota?.let { (remaining, limit) ->
+                        BasicText(
+                            stringResource(R.string.packages_quota, remaining, limit),
+                            Modifier.padding(top = 2.dp),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                            maxLines = 1,
+                        )
+                    }
+                    if (planUnavailable) {
+                        BasicText(
+                            stringResource(R.string.packages_update_plan_unavailable),
+                            Modifier.padding(top = 6.dp),
+                            style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                        )
+                    }
+                    if (current.total > 0) {
+                        val prepared = planAll
+                        if (prepared == null) {
+                            if (planning == "all") {
+                                BasicText(
+                                    stringResource(R.string.packages_loading),
+                                    Modifier.padding(top = 8.dp),
+                                    style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small),
+                                )
+                            } else {
+                                BracketAction(
+                                    stringResource(R.string.linux_updates_all),
+                                    Palette.accent,
+                                    Modifier
+                                        .padding(top = 8.dp)
+                                        .takesPassedKeys()
+                                        .passesKeys(),
+                                ) {
+                                    scope.launch {
+                                        planning = "all"
+                                        planUnavailable = false
+                                        val preparedPlan = apt.planUpgrade()
+                                        planning = null
+                                        if (preparedPlan != null) {
+                                            planAll = preparedPlan
+                                        } else {
+                                            planUnavailable = true
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            BasicText(
+                                stringResource(R.string.linux_updates_all),
+                                Modifier.padding(top = 8.dp),
+                                style = Mono.copy(fontSize = TextSize.Item),
+                                maxLines = 1,
+                            )
+                            prepared.sourceTo?.let { sourceTo ->
+                                DetailLine(stringResource(R.string.packages_detail_source), sourceTo)
+                            }
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                BracketAction(
+                                    stringResource(R.string.packages_confirm),
+                                    Palette.accent,
+                                    Modifier.takesPassedKeys().passesKeys(),
+                                ) {
+                                    if (!applying) {
+                                        applying = true
+                                        scope.launch {
+                                            val ok = apt.applyUpgradePlan(prepared)
+                                            applying = false
+                                            planAll = null
+                                            if (ok) {
+                                                runtime.refreshApps()
+                                                recheck()
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.padding(start = 8.dp))
+                                BracketAction(
+                                    stringResource(R.string.linux_cancel),
+                                    Palette.muted,
+                                    Modifier.takesPassedKeys().passesKeys(),
+                                ) { planAll = null }
+                            }
+                        }
+                    } else if (current.complete) {
+                        BasicText(
+                            stringResource(R.string.linux_updates_none),
+                            Modifier.padding(top = 6.dp),
+                            style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small),
+                        )
+                    }
+                }
+                JobLog(apt.states["dbp-upgrade"] ?: JobState.Idle)
+            }
+        }
+        val list = updates?.all.orEmpty()
+        items(list, key = { it.name }) { update ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(LauncherStyle.shape(18.dp))
+                    .background(Palette.surface)
+                    .padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(update.name, Modifier.weight(1f), style = Mono.copy(fontSize = TextSize.Item), maxLines = 1)
+                    if (planning == update.name) {
+                        BasicText(stringResource(R.string.packages_loading), style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small))
+                    } else if (planOne?.packageName != update.name) {
+                        BracketAction(
+                            stringResource(R.string.linux_updates_update_one),
+                            Palette.accent,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) {
+                            scope.launch {
+                                planning = update.name
+                                planUnavailable = false
+                                val preparedPlan = apt.planInstall(update.repo ?: update.name)
+                                planning = null
+                                if (preparedPlan != null) {
+                                    planOne = preparedPlan
+                                } else {
+                                    planUnavailable = true
+                                }
+                            }
+                        }
+                    }
+                }
+                BasicText(
+                    "${update.installed} → ${update.available} · ${update.repo ?: stringResource(R.string.linux_updates_apt)}",
+                    Modifier.padding(top = 4.dp),
+                    style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    maxLines = 1,
+                )
+                val preparedOne = planOne
+                if (preparedOne != null && preparedOne.packageName == update.name) {
+                    DetailLine(
+                        stringResource(R.string.packages_detail_version),
+                        "${preparedOne.versionFrom ?: "-"} → ${preparedOne.versionTo ?: "-"}",
+                    )
+                    if (preparedOne.sourceFrom != preparedOne.sourceTo) {
+                        DetailLine(
+                            stringResource(R.string.packages_detail_source),
+                            "${preparedOne.sourceFrom ?: "-"} → ${preparedOne.sourceTo ?: "-"}",
+                        )
+                    }
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BracketAction(
+                            stringResource(R.string.packages_confirm),
+                            Palette.accent,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) {
+                            if (!applying) {
+                                applying = true
+                                scope.launch {
+                                    val ok = apt.applyPlan("install", preparedOne, R.string.linux_job_installing)
+                                    applying = false
+                                    planOne = null
+                                    if (ok) {
+                                        runtime.refreshApps()
+                                        recheck()
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.padding(start = 8.dp))
+                        BracketAction(
+                            stringResource(R.string.linux_cancel),
+                            Palette.muted,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) { planOne = null }
                     }
                 }
             }
@@ -548,146 +785,425 @@ private fun DiagnosticSection(apt: Apt) {
 }
 
 @Composable
-private fun ConfigurationSection(apt: Apt) {
+private fun doctorLabel(name: String): String =
+    when (name) {
+        "dpkg_audit" -> stringResource(R.string.packages_doctor_dpkg_audit)
+        "half_configured" -> stringResource(R.string.packages_doctor_half_configured)
+        "apt_lock" -> stringResource(R.string.packages_doctor_apt_lock)
+        "sources_list" -> stringResource(R.string.packages_config_sources)
+        "catalog" -> stringResource(R.string.packages_config_catalog)
+        "github_api" -> stringResource(R.string.packages_doctor_github_api)
+        "history" -> stringResource(R.string.packages_doctor_history)
+        "transaction_plans" -> stringResource(R.string.packages_doctor_transaction_plans)
+        else -> name
+    }
+
+@Composable
+private fun DoctorStatusIcon(status: String) {
+    val color =
+        when (status) {
+            "ok" -> Palette.accent
+            "fail" -> Palette.red
+            else -> Palette.muted
+        }
+    Canvas(Modifier.size(26.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        when (status) {
+            "ok" -> {
+                drawCircle(color, radius = w * 0.38f, center = center, style = Stroke(sw))
+                val check =
+                    Path().apply {
+                        moveTo(w * 0.32f, h * 0.52f)
+                        lineTo(w * 0.46f, h * 0.66f)
+                        lineTo(w * 0.70f, h * 0.38f)
+                    }
+                drawPath(check, color, style = Stroke(sw))
+            }
+            "fail" -> {
+                drawCircle(color, radius = w * 0.38f, center = center, style = Stroke(sw))
+                drawLine(color, Offset(w * 0.38f, h * 0.38f), Offset(w * 0.62f, h * 0.62f), sw, StrokeCap.Round)
+                drawLine(color, Offset(w * 0.62f, h * 0.38f), Offset(w * 0.38f, h * 0.62f), sw, StrokeCap.Round)
+            }
+            else -> {
+                val triangle =
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.12f)
+                        lineTo(w * 0.86f, h * 0.80f)
+                        lineTo(w * 0.14f, h * 0.80f)
+                        close()
+                    }
+                drawPath(triangle, color, style = Stroke(sw))
+                drawLine(color, Offset(w * 0.5f, h * 0.38f), Offset(w * 0.5f, h * 0.62f), sw, StrokeCap.Round)
+                drawCircle(color, radius = w * 0.045f, center = Offset(w * 0.5f, h * 0.72f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticSection(
+    apt: Apt,
+    modifier: Modifier = Modifier,
+) {
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var expandedNames by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val revision = apt.revision.intValue
+    val checks by produceState<List<DoctorCheck>?>(null, refreshKey, revision) {
+        value = apt.doctor()
+    }
+    val list = checks
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = LocalPanelScrollEnd.current,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(LauncherStyle.shape(18.dp))
+                    .background(Palette.surface)
+                    .padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        stringResource(R.string.debup_section_diagnostic),
+                        Modifier.weight(1f),
+                        style = Mono.copy(fontSize = TextSize.Item),
+                        maxLines = 1,
+                    )
+                    BracketAction(
+                        stringResource(R.string.linux_updates_check),
+                        Palette.accent,
+                        Modifier.takesPassedKeys().passesKeys(),
+                    ) { refreshKey++ }
+                }
+                if (list == null) {
+                    BasicText(
+                        stringResource(R.string.packages_loading),
+                        Modifier.padding(top = 8.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
+                } else {
+                    BasicText(
+                        stringResource(
+                            R.string.packages_checks_count,
+                            list.count { it.status == "ok" },
+                            list.size,
+                        ),
+                        Modifier.padding(top = 8.dp),
+                        style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small),
+                    )
+                    val warnCount = list.count { it.status == "warn" }
+                    val failCount = list.count { it.status == "fail" }
+                    if (warnCount > 0) {
+                        BasicText(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_doctor_warn), warnCount),
+                            Modifier.padding(top = 2.dp),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                    }
+                    if (failCount > 0) {
+                        BasicText(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_history_failed), failCount),
+                            Modifier.padding(top = 2.dp),
+                            style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
+                        )
+                    }
+                }
+            }
+        }
+        if (list != null) {
+            items(list, key = { it.name }) { check ->
+                val expanded = check.name in expandedNames
+                val statusColor =
+                    when (check.status) {
+                        "ok" -> Palette.accent
+                        "fail" -> Palette.red
+                        else -> Palette.muted
+                    }
+                val statusText =
+                    when (check.status) {
+                        "ok" -> stringResource(R.string.packages_history_success)
+                        "fail" -> stringResource(R.string.packages_history_failed)
+                        else -> stringResource(R.string.packages_doctor_warn)
+                    }
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(LauncherStyle.shape(18.dp))
+                        .background(Palette.surface)
+                        .padding(16.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DoctorStatusIcon(check.status)
+                        Spacer(Modifier.padding(start = 10.dp))
+                        BasicText(
+                            doctorLabel(check.name),
+                            Modifier.weight(1f),
+                            style = Mono.copy(fontSize = TextSize.Item),
+                            maxLines = 1,
+                        )
+                        BasicText(statusText, style = Mono.copy(color = statusColor, fontSize = TextSize.Small), maxLines = 1)
+                    }
+                    BasicText(
+                        check.detail,
+                        Modifier.padding(top = 6.dp),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        maxLines = if (expanded) Int.MAX_VALUE else 2,
+                    )
+                    BracketAction(
+                        stringResource(R.string.packages_history_details),
+                        Palette.muted,
+                        Modifier
+                            .padding(top = 4.dp)
+                            .takesPassedKeys()
+                            .passesKeys(),
+                    ) {
+                        expandedNames =
+                            if (expanded) {
+                                expandedNames - check.name
+                            } else {
+                                expandedNames + check.name
+                            }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfigurationSection(
+    apt: Apt,
+    modifier: Modifier = Modifier,
+) {
     var refreshKey by remember { mutableIntStateOf(0) }
     var tokenField by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
+    var showTokenField by remember { mutableStateOf(false) }
     val revision = apt.revision.intValue
     val scope = rememberCoroutineScope()
     val config by produceState<DebupConfig?>(null, refreshKey, revision) {
         value = apt.config()
     }
     val loaded = config
-    Column(Modifier.padding(top = 8.dp)) {
-        if (loaded == null) {
-            BasicText(
-                stringResource(R.string.packages_loading),
-                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-            )
-            return@Column
-        }
-        DetailLine(stringResource(R.string.packages_detail_version), loaded.version)
-        DetailLine(
-            stringResource(R.string.packages_config_token),
-            stringResource(
-                if (loaded.authenticated) {
-                    R.string.packages_config_authenticated
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = LocalPanelScrollEnd.current,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SectionCard(stringResource(R.string.debup_config_info_title)) {
+                if (loaded == null) {
+                    BasicText(
+                        stringResource(R.string.packages_loading),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                    )
                 } else {
-                    R.string.packages_config_anonymous
-                },
-            ),
-        )
-        val remaining = loaded.quotaRemaining
-        val limit = loaded.quotaLimit
-        if (remaining != null && limit != null) {
-            BasicText(
-                stringResource(R.string.packages_quota, remaining, limit),
-                Modifier.padding(top = 4.dp),
-                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-            )
-        }
-        DetailLine(stringResource(R.string.packages_config_cache), "${loaded.cacheSizeBytes} B")
-        DetailLine(stringResource(R.string.packages_config_catalog), "${loaded.catalogEntries}")
-        Row(
-            Modifier.padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                stringResource(R.string.packages_config_concurrency),
-                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-            )
-            Spacer(Modifier.padding(start = 8.dp))
-            BracketAction(
-                stringResource(R.string.packages_config_concurrency_dec),
-                Palette.muted,
-                Modifier.takesPassedKeys().passesKeys(),
-            ) {
-                if (loaded.probeConcurrency > 1 && !saving) {
-                    saving = true
-                    scope.launch {
-                        apt.setProbeConcurrency(loaded.probeConcurrency - 1)
-                        saving = false
-                        refreshKey++
-                    }
-                }
-            }
-            BasicText(
-                "${loaded.probeConcurrency}",
-                Modifier.padding(horizontal = 8.dp),
-                style = Mono.copy(fontSize = TextSize.Small),
-            )
-            BracketAction(
-                stringResource(R.string.packages_config_concurrency_inc),
-                Palette.muted,
-                Modifier.takesPassedKeys().passesKeys(),
-            ) {
-                if (loaded.probeConcurrency < 16 && !saving) {
-                    saving = true
-                    scope.launch {
-                        apt.setProbeConcurrency(loaded.probeConcurrency + 1)
-                        saving = false
-                        refreshKey++
-                    }
+                    DetailLine(stringResource(R.string.packages_detail_version), loaded.version)
+                    DetailLine(stringResource(R.string.packages_config_catalog), "${loaded.catalogEntries}")
                 }
             }
         }
-        BasicText(
-            stringResource(R.string.packages_config_locked),
-            Modifier.padding(top = 10.dp),
-            style = Mono.copy(fontSize = TextSize.Item),
-        )
-        if (loaded.lockedPackages.isNotEmpty()) {
-            for (name in loaded.lockedPackages.take(20)) {
-                BasicText(name, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 1)
-            }
-        }
-        BasicText(
-            stringResource(R.string.packages_config_sources),
-            Modifier.padding(top = 10.dp),
-            style = Mono.copy(fontSize = TextSize.Item),
-        )
-        for (source in loaded.sources.take(30)) {
-            BasicText(
-                "${source.packageName} — ${source.repo} (${source.status})",
-                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                maxLines = 1,
-            )
-        }
-        BasicText(
-            stringResource(R.string.packages_config_token),
-            Modifier.padding(top = 12.dp, bottom = 4.dp),
-            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-        )
-        BasicTextField(
-            value = tokenField,
-            onValueChange = { tokenField = it },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            textStyle = Mono.copy(color = Palette.accent, fontSize = TextSize.Item),
-            cursorBrush = SolidColor(Palette.accent),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier =
-                Modifier
-                    .clip(LauncherStyle.shape(12.dp))
-                    .background(Palette.surface)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
-        if (tokenField.isNotBlank() && !saving) {
-            BracketAction(
-                stringResource(R.string.packages_config_token_set),
-                Palette.accent,
-                Modifier
-                    .padding(top = 8.dp)
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                saving = true
-                scope.launch {
-                    if (apt.setToken(tokenField)) {
-                        tokenField = ""
-                        refreshKey++
+        if (loaded != null) {
+            val current = loaded
+            item {
+                SectionCard(stringResource(R.string.packages_config_token)) {
+                    DetailLine(
+                        stringResource(R.string.packages_config_token),
+                        stringResource(
+                            if (current.authenticated) {
+                                R.string.packages_config_authenticated
+                            } else {
+                                R.string.packages_config_anonymous
+                            },
+                        ),
+                    )
+                    if (showTokenField) {
+                        BasicTextField(
+                            value = tokenField,
+                            onValueChange = { tokenField = it },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            textStyle = Mono.copy(color = Palette.accent, fontSize = TextSize.Item),
+                            cursorBrush = SolidColor(Palette.accent),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier =
+                                Modifier
+                                    .padding(top = 8.dp)
+                                    .clip(LauncherStyle.shape(12.dp))
+                                    .background(Palette.border)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BracketAction(
+                                stringResource(R.string.packages_config_token_set),
+                                Palette.accent,
+                                Modifier.takesPassedKeys().passesKeys(),
+                            ) {
+                                if (tokenField.isNotBlank() && !saving) {
+                                    saving = true
+                                    scope.launch {
+                                        if (apt.setToken(tokenField)) {
+                                            tokenField = ""
+                                            showTokenField = false
+                                            refreshKey++
+                                        }
+                                        saving = false
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.padding(start = 8.dp))
+                            BracketAction(
+                                stringResource(R.string.linux_cancel),
+                                Palette.muted,
+                                Modifier.takesPassedKeys().passesKeys(),
+                            ) {
+                                tokenField = ""
+                                showTokenField = false
+                            }
+                        }
+                    } else {
+                        BracketAction(
+                            stringResource(R.string.packages_config_token_replace),
+                            Palette.accent,
+                            Modifier
+                                .padding(top = 8.dp)
+                                .takesPassedKeys()
+                                .passesKeys(),
+                        ) { showTokenField = true }
                     }
-                    saving = false
+                }
+            }
+            item {
+                SectionCard(stringResource(R.string.packages_config_quota_title)) {
+                    val remaining = current.quotaRemaining
+                    val limit = current.quotaLimit
+                    if (remaining != null && limit != null) {
+                        BasicText(
+                            stringResource(R.string.packages_quota, remaining, limit),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                        if (limit > 0) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp)
+                                    .height(3.dp)
+                                    .clip(LauncherStyle.shape(2.dp))
+                                    .background(Palette.border),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth((remaining.toFloat() / limit.toFloat()).coerceIn(0f, 1f))
+                                        .height(3.dp)
+                                        .background(Palette.accent),
+                                )
+                            }
+                        }
+                    } else {
+                        BasicText(
+                            stringResource(R.string.packages_config_anonymous),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                    }
+                }
+            }
+            item {
+                val cacheText =
+                    if (current.cacheSizeBytes < 1024 * 1024) {
+                        stringResource(
+                            R.string.packages_size_kb,
+                            (current.cacheSizeBytes / 1024).toInt().coerceAtLeast(1),
+                        )
+                    } else {
+                        stringResource(
+                            R.string.packages_size_mb,
+                            (current.cacheSizeBytes / 1024 / 1024).toInt(),
+                        )
+                    }
+                SectionCard(stringResource(R.string.packages_config_cache)) {
+                    DetailLine(stringResource(R.string.packages_config_cache), cacheText)
+                }
+            }
+            item {
+                SectionCard(stringResource(R.string.packages_config_concurrency)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(
+                            stringResource(R.string.packages_config_concurrency),
+                            Modifier.weight(1f),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                            maxLines = 1,
+                        )
+                        BracketAction(
+                            stringResource(R.string.packages_config_concurrency_dec),
+                            Palette.muted,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) {
+                            if (current.probeConcurrency > 1 && !saving) {
+                                saving = true
+                                scope.launch {
+                                    apt.setProbeConcurrency(current.probeConcurrency - 1)
+                                    saving = false
+                                    refreshKey++
+                                }
+                            }
+                        }
+                        BasicText(
+                            "${current.probeConcurrency}",
+                            Modifier.padding(horizontal = 8.dp),
+                            style = Mono.copy(fontSize = TextSize.Small),
+                        )
+                        BracketAction(
+                            stringResource(R.string.packages_config_concurrency_inc),
+                            Palette.muted,
+                            Modifier.takesPassedKeys().passesKeys(),
+                        ) {
+                            if (current.probeConcurrency < 16 && !saving) {
+                                saving = true
+                                scope.launch {
+                                    apt.setProbeConcurrency(current.probeConcurrency + 1)
+                                    saving = false
+                                    refreshKey++
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                SectionCard(stringResource(R.string.packages_config_sources)) {
+                    if (current.sources.isEmpty()) {
+                        BasicText(
+                            stringResource(R.string.packages_none),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                    } else {
+                        for (source in current.sources.take(30)) {
+                            BasicText(
+                                "${source.packageName} · ${source.repo} · ${source.status}",
+                                style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                SectionCard(stringResource(R.string.packages_config_locked)) {
+                    if (current.lockedPackages.isEmpty()) {
+                        BasicText(
+                            stringResource(R.string.packages_locked_none),
+                            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        )
+                    } else {
+                        for (name in current.lockedPackages.take(20)) {
+                            BasicText(name, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 1)
+                        }
+                    }
                 }
             }
         }

@@ -419,6 +419,18 @@ class Apt(
         return removalSet(output("apt-get -s dist-upgrade")).intersect(prot).isNotEmpty()
     }
 
+    suspend fun planUpgrade(): PlanInfo? =
+        DebupJson.parsePlan(output("dbp --json upgrade", timeoutSeconds = 240))
+
+    suspend fun applyUpgradePlan(plan: PlanInfo): Boolean =
+        run("dbp-upgrade", R.string.linux_job_updating, "dbp --json upgrade --apply ${shellQuote(plan.transactionId)}")
+
+    suspend fun undoProposal(): UndoProposal? =
+        DebupJson.parseUndo(output("dbp --json undo --dry-run", timeoutSeconds = 120))
+
+    suspend fun applyUndo(): Boolean =
+        run("dbp-undo", R.string.linux_job_updating, "dbp --json undo --apply")
+
     suspend fun debupUpgrade(): Boolean {
         upgradeBlocked = false
         if (distUpgradeThreatensProtected()) {

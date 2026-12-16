@@ -136,6 +136,26 @@ class DebupJsonTest {
         assertNull(DebupJson.parseDoctor("""{"schema":2,"command":"doctor","checks":[]}"""))
     }
 
+    @Test fun readsUndoProposalAndUpgradePlan() {
+        val proposal =
+            DebupJson.parseUndo(
+                """{"schema":1,"command":"undo","proposal":{"action":"reinstall","package":"termscp","repo":"veeso/termscp","tag":"v1.2.3","from_version":"1.2.3-1","current_version":"1.2.4-1"},"limitations":[],"errors":[],"complete":true}""",
+            )
+        assertEquals("termscp", proposal?.packageName)
+        assertEquals("1.2.3-1", proposal?.fromVersion)
+        assertEquals("1.2.4-1", proposal?.currentVersion)
+        assertNull(DebupJson.parseUndo("""{"schema":1,"command":"undo","proposal":null,"limitations":["apt_downgrade_not_supported"],"errors":[],"complete":true}"""))
+        assertNull(DebupJson.parseUndo("""{"schema":2,"command":"undo","proposal":{"package":"x","repo":"a/b","from_version":"1"}}"""))
+        val upgrade =
+            DebupJson.parsePlan(
+                """{"event":"stage","stage":"plan_ready"}""" + "\n" +
+                    """{"schema":1,"command":"upgrade","action":"plan","plan":{"transaction_id":"up-1","action":"upgrade","package":null,"repo":null,"source_from":"installed","source_to":"apt+github","version_from":null,"version_to":null},"applied":false,"complete":true}""",
+            )
+        assertEquals("up-1", upgrade?.transactionId)
+        assertEquals("upgrade", upgrade?.action)
+        assertEquals("", upgrade?.packageName)
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))
