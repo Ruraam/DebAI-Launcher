@@ -505,3 +505,52 @@ stage instead of raising timeouts:
   tokens (`HOST_PSS_DEBUG`) and a late sample after the backend test;
   totals still must not be read as certain while passt/stubs are
   non-dumpable (see above).
+
+## Backend v0.1 hardware result at 2513387b (2026-12-16)
+
+Maintainer-reported from `uml-probe (6).log` (6104 cumulative lines):
+ordinary boot, persistence, IPv4/DNS-direct/HTTPS, APT, Debup online
+and clean `EXIT=0` in NET mode all still pass. The backend transport
+and first stages now work on device (`UML_BACKEND_TRANSPORT_OK`,
+`_STAGE_SHELL_OK`, `_STAGE_TTY_OK`, `_STAGE_NET_OK`) and fail at
+`UML_BACKEND_STAGE_SUPERVISOR_FAILED` with `EXIT=143` (SIGTERM from
+the old destroy-first path; graceful guest shutdown now runs first).
+
+Root causes established for this round:
+
+- **No `/proc` in BACKEND mode**: the staged bootstrap never mounted
+  it (NET mode mounts it in `probeCommands`), so the TTY stage's
+  `/proc/sys/kernel/printk` write failed — yet `STAGE_TTY_OK` was
+  emitted because the stage line used `;` sequencing. Guest init is
+  now one shared script (`umlGuestInitScript`: PATH, `/proc` gated by
+  its marker, best-effort `/sys`, `/dev/pts`, `/run/user/0`, mounts
+  dump) used by NET diagnostics and the backend INIT stage alike; the
+  TTY stage is `&&`-gated and can fail honestly.
+- **Supervisor deb install**: failure output was redirected to a file
+  and only catted briefly, so the exact dpkg error is not in the
+  report. The stage now lists `/dev/ubdc`, copies the exact deb size
+  to a regular file, prints its SHA-256 (compared with the host-side
+  `SUPERVISOR_DEB bytes=… sha256=…` line), and runs `dpkg -i`
+  unredirected. Installing straight from the padded block device and
+  the missing `/proc` were both plausible contributors; neither is
+  claimed as the sole cause without the new log.
+- **passt DNS relay**: resolved from upstream source. Modern passt
+  rewrites flows only when the destination equals `dns_match` (a
+  loopback shadow, `fwd.c`); queries to the gateway `10.0.2.2:53`
+  have no listener and draw ICMP refused — by design there is no gw
+  DNS proxy. The supported path is the advertised resolver itself
+  (our DIRECT probe, which works), so the via-passt probe is removed
+  and the static config stays direct. No resolver is hardcoded; the
+  Android resolver at boot remains the source (changes still need a
+  guest restart in the probe).
+- **IPv6**: `Bad arg length … length is 3` reproduced locally —
+  `pack_sockaddr_in6` takes (port, packed-address); the old call
+  passed the address first, so `"443"` was read as the address.
+  Fixed with an `inet_pton` scalar and port-first order (verified:
+  clean connect attempt, no argument error). Default route is now
+  also installed statically (`ip -6 route add default via fe80::1
+  dev vec0`, with `accept_ra=2`), since RA alone did not produce a
+  `vec0` default route; AAAA resolution is attempted whenever any
+  resolver is configured (a v4 nameserver can answer AAAA), and
+  every IPv6 marker can fail separately from IPv4, which is
+  unaffected.

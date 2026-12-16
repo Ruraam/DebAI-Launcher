@@ -48,8 +48,10 @@ Superviseur permanent en sonde (bouton dédié), corrigé après le premier
 paquet Debian interne `debai-uml-supervisor` (Perl cœur uniquement,
 `guest/uml/supervisor.pl`) intégré à la recette commune pour les
 nouvelles images et livré aux disques existants par le média
-secondaire `ubd2r` (patron Debup), boot étagé acquitté par marqueurs
-(shell → tty/printk → réseau → installation → exec). Le protocole
+secondaire `ubd2r` (patron Debup, copie à taille exacte + sha256
+comparé), boot étagé acquitté par marqueurs (shell → init commune
+`/proc`/`/sys`/`devpts`/`/run` → tty/printk → réseau → installation →
+exec), arrêt gracieux du guest avant toute destruction. Le protocole
 trames JSON+base64 passe désormais par le canal série dédié
 `ssl0=fd:N` (`/dev/ttyS64`) via le launcher `uml-run` dérivé d’umnet
 (`patches/uml/umnet-supervisor.patch`, thread relais vers un socket

@@ -158,7 +158,13 @@ mobile) exige un redémarrage du guest : le DNS est fixé au lancement de
 passt, il n’y a pas de canal de mise à jour à chaud dans cette sonde.
 Politique de confidentialité : le guest ne voit que le DNS que le réseau
 Android utiliserait de toute façon pour l’application ; aucun service
-entrant n’est publié sur le réseau du téléphone.
+entrant n’est publié sur le réseau du téléphone. Le relais DNS « via
+passt » n’existe pas dans le passt moderne : seul un flux dont la
+destination égale `dns_match` (ombre loopback) est réécrit vers le
+résolveur amont (`fwd.c`) ; interroger la passerelle `10.0.2.2:53`
+répond ICMP refused par construction. La voie supportée est la requête
+directe au résolveur annoncé — celle que la configuration statique du
+guest utilise déjà, et qui fonctionne sur matériel.
 
 Côté guest, la voie normale est désormais l’outil Debian standard :
 `iproute2` est ajouté à la recette commune `build-debian-rootfs.sh`
