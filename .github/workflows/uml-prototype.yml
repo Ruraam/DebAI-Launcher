@@ -2,6 +2,11 @@ name: UML prototype kernel
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/linux-runtime-experimental
+    paths:
+      - .github/workflows/uml-prototype.yml
 
 permissions:
   contents: read
