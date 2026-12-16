@@ -190,7 +190,8 @@ fun UmlProbeScreen(
             } else if (!debian || ready) {
                 BracketAction(stringResource(if (debian) R.string.uml_probe_start_debian else R.string.uml_probe_boot), Palette.accent, keys) { boot() }
             }
-            BracketAction(stringResource(R.string.uml_probe_share), Palette.muted, keys) {
+            val shareLabel = stringResource(R.string.uml_probe_share)
+            BracketAction(shareLabel, Palette.muted, keys) {
                 if (logFile.isFile) {
                     val uri = FileProvider.getUriForFile(context, context.packageName + ".files", logFile)
                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -198,7 +199,7 @@ fun UmlProbeScreen(
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    context.startActivity(Intent.createChooser(send, context.getString(R.string.uml_probe_share)))
+                    context.startActivity(Intent.createChooser(send, shareLabel))
                 }
             }
         }
