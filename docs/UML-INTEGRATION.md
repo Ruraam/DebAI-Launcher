@@ -13,7 +13,10 @@ Generic-Net ci-dessous. Le moteur ordinaire reste PRoot.
 Le seul moteur actif de `Runtime` reste `Proot`. La sonde exécute une
 séquence finie avec `init=/bin/sh` et arrêt. La sélectionner comme moteur
 normal aujourd’hui couperait les sessions interactives. Aucun sélecteur
-supplémentaire ni second parcours de première installation.
+supplémentaire ni second parcours de première installation. L’audit
+fonctionnalité par fonctionnalité et l’état de parité PRoot/UML vivent
+dans [PARITY-MATRIX.md](PARITY-MATRIX.md) ; le superviseur UML v0 de la
+sonde backend y est décrit en fin de document.
 
 ## Cartographie du code
 

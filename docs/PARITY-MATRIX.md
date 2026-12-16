@@ -1,0 +1,67 @@
+# Matrice de parité PRoot/UML — intégration dans l’architecture OmaLauncher
+
+État du 16 décembre 2026, branche `feat/linux-runtime-experimental`.
+Exigence directrice : **même launcher, mêmes interfaces, même expérience
+utilisateur ; seul le moteur Linux change.** Aucune application Linux
+parallèle, aucune seconde UI, aucun nouveau compositeur, aucun agent IA
+réécrit. La sonde UML reste un outil de diagnostic, pas un produit.
+
+Inventaire reproductible :
+`git grep -nE '\b[Pp]root\b|libproot|PROOT_|proot' -- app/src/main/kotlin app/build.gradle.kts scripts .github`
+(compter les appels, pas les commentaires). Fichiers les plus couplés au
+type concret `Proot` au jour de l’audit : `Bootstrap.kt` (21),
+`Runtime.kt` (18), `Gpu.kt` (13), `PhoneBridge.kt` (11),
+`ComputerLink.kt` (10), `WidgetEngine.kt` (9), `Agents.kt` (9).
+Déjà mutualisés sur `LinuxEngine` (Codex, commits antérieurs) :
+`Shell.kt` (`run`/`runJob`/`trackedJob`), `GuestShell.kt`, `Apt.kt`,
+`SystemUpdates.kt`, `SessionBus.kt`, `TerminalSession.kt`,
+`Runtime.engine` (préparation/arrêt). Statuts ci-dessous :
+**PRoot** = uniquement PRoot aujourd’hui · **Mutualisé** = passe par
+`LinuxEngine` · **Sonde** = validé dans la sonde UML seulement ·
+**Conception** = documenté, non commencé.
+
+| Fonctionnalité | Implémentation actuelle | Dépendance PRoot directe | Réutilisable tel quel | Adaptation UML requise | Limites | Tests de non-régression | Critère matériel | État |
+|---|---|---|---|---|---|---|---|---|
+| Cycle de vie Linux | `Runtime.kt`, `Proot.prepare/stop/killAll` | `proot.stopped`, `procShim`, `prepare()` (binds, faux /proc, /sys) | `engine.prepare/stop/killAll` déjà appelés par Runtime | `prepare` = instances/placeholder guest ; `stop` = arrêt superviseur propre + sync | Distinguer disque présent / guest joignable / setup terminé | Suite JVM + smoke PRoot terminal/drawer | Démarrage auto à la 1ʳᵉ demande, arrêt sans orphelins | Mutualisé (interface), impl. sonde |
+| Installation 1ʳᵉ utilisation | `Bootstrap.kt`, `StepJournal`, `Provisioner`, `ManagedFiles` | Étapes tar, écritures `/etc`, journal `rootfs-steps-debian.json`, suppressions directes du rootfs | `RootfsTransfer` (reprise, SHA-256), `UmlDisk.ensureInstalled` (manifeste ECDSA, publication atomique) | Branche ext4 dans le même parcours ; `Download`/`Extract` = étapes existantes ; aucun re-téléchargement si disque présent | Deux formats issus de la même recette (`build-debian-rootfs.sh`) pendant la transition | `UmlDiskTest` (publication atomique, reprise, offline) | Installation propre depuis zéro avec le même parcours UX | Sonde validée ; Bootstrap PRoot |
+| Commandes one-shot | `Shell.kt`, `GuestShell.kt`, `ShellPool` | `process()` rend un `ProcessBuilder` par commande — incompatible avec un guest durable | Sémantique `run`/`runJob`/`trackedJob`, `OutputTail`, codes de sortie | Sessions superviseur identifiées (voir backend v0) derrière la même sémantique ; l’interface `process()` devra évoluer sans casser les appelants | Une commande perdue après envoi ne se rejoue pas (effets de bord) | `UmlBackendTest` + suite | Plusieurs commandes simultanées dans un même guest | Backend v0 sonde |
+| Terminal | `TerminalSession.kt`, `pty.c`/`PtyNative`, Ghostty | PTY Android ouvert par l’hôte, `resize` ioctl hôte | UI terminal, Ghostty, `ptyCommand` via engine | PTY créé dans le guest (`script(1)` en v0), octets + taille transportés par le superviseur ; resize en session à implémenter (v0 : taille initiale) | Ctrl-C/Z, fg/bg, UTF-8, réouverture à valider | Test PTY sonde (`UML_PTY_RESIZE_OK`), suite | Terminal interactif identique, resize/sous-tâches | Sonde (partiel) |
+| Centre Debup / APT | `Apt.kt`, `DebupJson.kt`, `SystemUpdates.kt`, écrans existants | Aucune pour les jobs (`engine.trackedJob`) ; `readGuestText` dpkg | Tout le Centre, formats JSON Debup 5.0, transactions/annulation | Aucune adaptation UI ; exécution via backend | Cache par installation à isoler pendant la transition | Séries Debup CI + sonde (`UML_DEBUP_*`) | Recherche APT/GitHub, install/retrait/update réels dans UML, persistance | Mutualisé ; ops réelles sonde validées |
+| Agents IA | `Agents.kt`, `AgentStore`, `VoiceSession`, `AgentLink` (ACP), `WidgetPrompts` | Type `Proot` concret : `home`, `launcherConfig`, `applications`, `rootfs` (config Codex écrite hôte), `proot.trackedJob` | **Toute** l’implémentation agents : sélection, modèles, fournisseurs, auth, configs, historiques, intégration terminal/OWL/voix | Uniquement les chemins d’exécution : fichiers via ops guest, lancement via sessions backend ; profils vides d’abord, aucun token copié automatiquement | Sandbox Codex sous PRoot déjà contourné par des commentaires existants — à revalider sous UML, pas à réécrire | Suite JVM agents + smoke PRoot | OpenCode/Codex lancés à l’identique sous UML, session vide puis autorisée | PRoot — **ne pas toucher** |
+| mise | `Agents.kt` (`curl https://mise.run \| sh`, `mise self-update`) | Chemins `~/.local/bin/mise`, shims `~/.local/share/mise/shims` vérifiés sans suivre les liens | Mécanisme actuel complet | **Aucune** : l’amont jdx/mise v2026.12.10 ne publie aucun `.deb` (binaires glibc/musl + `install.sh`, SHASUMS signés) ; un `.deb` maison créerait une maintenance parallèle et casserait les chemins shim | `mise` reste géré par lui-même, Debup ne le remplace pas | Suite agents | Installation agents via mise inchangée sous UML | Décidé : inchangé |
+| OWL / widgets | `WidgetEngine.kt`, `WidgetServices.kt`, `Streams.kt` | `Managed` écrits dans `proot.home/rootfs` (guides agents, scripts `omalauncher*.sh`) | Compilateur OWL, rendu, services | Écritures via ops guest bornées ; instructions générées selon le moteur ; shells via sessions backend | Source de vérité widgets/style reste Android | Suite widgets + sonde shells | Widget shell + flux à l’identique | PRoot |
+| D-Bus session | `SessionBus.kt` | Adresse socket guest constante ; daemon lancé via `engine.run` (processus one-shot bloquant côté PRoot) | Adresse, clients, contrat | Daemon long-vie lancé en session superviseur détachée au démarrage du backend | Le modèle one-shot PRoot ne se transpose pas tel quel | Suite + smoke | `dbus-daemon` répondant pour les flux existants | Mutualisé (contrat), session à câbler |
+| Wayland / fenêtres | `WaylandServer`, `Compositor`, `wlbridge.c`, `Input`, `Clipboard`, `Gpu` | Socket + passage de FD (`SCM_RIGHTS`), surfaces `wl_shm` partagées en mémoire hôte ; `proot.waylandSocket/graphicsEnv` | Compositor, rendu, entrées, presse-papiers — **rien à réécrire** | Relais conscient du protocole : recréer objets/fd côté Android, copier les buffers `wl_shm`, respecter commit/release/tailles ; DMA-BUF/Vulkan non promis, Xclipse/Mesa/Zink en étude ultérieure | Un FD invité n’a aucun sens côté hôte ; latence/copies à mesurer | Suite + smoke graphique PRoot | App simple affichée, entrées, resize, multi-fenêtres, presse-papiers, audio | Audit seulement |
+| Drawer / apps Linux | `LinuxAppCatalog`, `LinuxApps`, `CliApps`, `AppRemovals`, `DefaultApps`, icônes | Lecture directe `rootfs/**/*.desktop`, suppressions de fichiers Android, `proot.applications/home` | Recherche, drawer, icônes, lancement | Lecture `.desktop` dans le guest via backend ; suppression = transaction guest ; lancement = session détachée (sémantique `keepChildren`) | Ne jamais présenter un chemin Android comme un fichier ext4 | Suite catalogue | App du drawer affichée dans le launcher comme aujourd’hui | PRoot |
+| Fichiers partagés | `PhoneBridge`, `OpenBridge`, `ShareInActivity`, `FilesFs`, éditeur, `PhoneFolders` | `guestFile`/`guestFs` = mapping chemin hôte (le rootfs PRoot *est* un répertoire) | Autorisations SAF, UI fichiers/éditeur, règles anti-traversée | Ops bornées dans le guest via backend ; transferts explicites vers les dossiers autorisés ; refus liens sortants | Aucun accès hôte implicite depuis le guest | Suite fichiers | `omalauncher ls/get/put/pick`, partage entrant dans `~/Downloads` guest | PRoot |
+| Audio | `AudioBridge.kt` | FIFO `pulse.fifo` hôte + PulseAudio guest via `proot.run` | Config PulseAudio générée, contrat FIFO | PulseAudio dans le guest ; flux PCM borné via le canal backend (pas de FIFO hôte dans l’ext4) | Latence/jitter à mesurer | Smoke voix PRoot | Audio voix/agents à l’identique | PRoot |
+| Sync/SSH appareils | `ComputerLink.kt`, `DeviceSync.kt` | Chemins rootfs directs, `proot.process(START)`, fichiers d’état lus en hôte | Protocole, UI, scripts `omalauncher*.sh` | sshd et scripts dans le guest via backend ; état lu/écrit dans le guest | Services entrants désactivés pendant les essais | Suite sync | Appareil lié, widgets synchronisés | PRoot |
+| GPU/Zink | `Gpu.kt`, `GpuDrivers.kt`, `graphicsEnv` | `hostFile` des pilotes/ICD, variables d’env PRoot par commande | Détection pilotes, sélection, écrans | Env guest via backend ; pilotes = paquets Debian guest ; Xclipse seulement après transport de base | Aucune promesse GPU avant mesure | Smoke graphique | Rendu logiciel d’abord, puis accélération mesurée | PRoot |
+| TimeMachine | `assets/timemachine`, script installé par `WidgetEngine` | Export par fichiers du répertoire PRoot | Sélection versionnée existante | Export cohérent **depuis le guest** (sync, sélection, empreintes) ; jamais de copie à chaud de l’image ext4 ; restauration en profil séparé ; secrets seulement explicites | Image + runtime nécessaire à la restauration à journaliser | Smoke TimeMachine PRoot | Export/restore UML + retour arrière PRoot testés | PRoot |
+| Paramètres Linux | `LinuxScreen`, `LicensesScreen`, réglages `Runtime` | Références `proot.*` résiduelles (4+1) | Tous les écrans — aucun écran UML parallèle | Afficher `engine.id`/capacités ; la sonde reste l’outil de diagnostic | — | `HardcodedTextTest`, suite | Aucun changement UX | PRoot |
+| Construction/retrait | `fetch-proot.sh`, `patches/proot`, workflows | `libproot*`, chargeur, fastpath, checks APK | NDK déjà lu depuis `fetch-proot.sh` par les workflows (point de découplage prêt) | Retrait en dernier, par morceaux, après parité complète | Ne pas retirer de composants OmaLauncher utilisés avec PRoot | CI complète | APK sans PRoot seulement en Phase E | PRoot |
+
+## Backend UML permanent — v0 sonde (cette livraison)
+
+Premier pas du superviseur permanent, validé en sonde (bouton dédié) :
+une seule instance UML par boot, superviseur Perl **cœur Debian**
+(aucun paquet ajouté ; `JSON::PP`/`MIME::Base64`/`IO::Select`/`POSIX`
+sont dans l’image), installé au démarrage par l’amorce console puis
+`exec` en PID 1. Protocole trames JSON+base64 sur la console
+(`con0=fd:0,fd:1`, aucun port réseau) : requêtes identifiées exécutées
+en parallèle (foreground setsid par commande, flux stdout/stderr
+streamés, code de sortie ou `-signal`), `kill` par groupe,
+`ping`, `quit` (sync + reboot syscall), PTY via `script(1)` avec
+taille initiale (resize en session : non encore — trame `pwin`
+répondue en erreur explicite). Le client Kotlin (`UmlBackend.kt`) est
+le futur cœur du backend `LinuxEngine` ; il n’est pas encore raccordé
+aux consommateurs (PRoot reste le moteur ordinaire) — l’étape suivante
+est le canal dédié (seconde ligne série ou lanceur natif) et la
+bascule commande par commande selon la matrice ci-dessus.
+
+Avec VPN et NextDNS activés (configuration validée matériellement),
+le DNS direct fonctionne (`198.18.53.53`), le DNS via le forwarder
+passt est refusé : la configuration statique contourne ce forwarder
+(le guest interroge le DNS Android directement), le marqueur reste
+informatif. La compatibilité sans VPN ni NextDNS reste à valider avant
+remplacement définitif de PRoot, sans bloquer le backend.

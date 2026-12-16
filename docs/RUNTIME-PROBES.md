@@ -424,3 +424,41 @@ umnet/passt start, `vec0` exists and frames flow. Partial results:
   reader now batches file appends per read chunk instead of opening
   the log per line, and the guest script disables console echo
   (`stty -echo`, empty prompt) so output lines stay anchored.
+
+## Generic-Net network validation at 744ac779 (2026-12-16)
+
+Maintainer-reported from the cumulative `uml-probe (4).log` (4056 lines,
+several boots appended) on the S24+ with VPN and NextDNS re-enabled.
+The last session confirms end-to-end Internet from Debian UML with no
+PRoot, KVM or Android root: `UML_NET_V4_CONFIG_IP_OK` (iproute2 path,
+not the Perl fallback — the previous boot's APT install converged the
+disk), `UML_NET_V4_CONFIG_OK`, `UML_DNS_DIRECT_OK`,
+`UML_IPV4_DIRECT_TCP_OK`, `UML_DNS_OK`, `UML_HTTPS_OK`,
+`UML_NET_READY_OK`, `UML_APT_UPDATE_OK`,
+`UML_APT_INSTALL_HELLO_OK`, `UML_IPROUTE2_OK`,
+`UML_DEBUP_PERSISTED_OK`, `UML_DEBUP_INSTALL_OK`,
+`UML_DEBUP_NETWORK_OK`, `UML_DEBUP_ONLINE_SEARCH_OK`,
+`UML_PERSIST_OK`, `UML_READ_ONLY`, `EXIT=0`. Debup 5.0 stats:
+`apt_packages: 324`, `github_tracked: [debup]`, `catalog: 591`,
+quota `56/60`, `network_ok: true`, `complete: true`. Android DNS in
+this configuration: `198.18.53.53`; the direct resolver path works, the
+passt forwarder path is refused (`UML_DNS_VIA_PASST_FAILED` family) —
+the static guest config queries the Android resolver directly, so
+this is a known secondary issue, not a blocker. No public DNS is ever
+substituted; only this VPN+NextDNS configuration is hardware-validated
+so far, plain networks remain to be validated before PRoot retirement.
+
+Measured: `HOST_RSS 57140 kB`, `HOST_PSS kernel=49462 umnet=500
+total=49962 kB`, guest `MemAvailable: 231440 kB` at `mem=256M`. The
+PSS total still omits passt and stubs: both run non-dumpable (passt
+sets `PR_SET_DUMPABLE 0` in its postfork isolation; UML stubs exec
+under ptrace), which makes their `smaps_rollup`/`status` unreadable to
+the app even though the app is their parent. The probe now reports
+such labels explicitly (`passt=unreadable`, `total-readable=…`)
+instead of silently omitting them; a fully summed PSS is not
+obtainable from another process in this configuration and is not
+claimed. Remaining secondary items: IPv6 end-to-end (route marker was
+a loose `/proc` grep — now requires the default route on `vec0`),
+a Perl error inside one IPv6 diagnostic of an earlier appended
+session, and cumulative-log readability (rotation added above
+4 MiB; early `initcall_debug` sessions remain in old shared logs).
