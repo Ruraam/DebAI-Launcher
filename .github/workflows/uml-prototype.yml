@@ -43,9 +43,10 @@ jobs:
           file linux
           sha256sum linux | tee linux.sha256
           ./linux --version || true
-          find . -maxdepth 4 -name 'stub_exe*' -type f -exec ls -lh {} +
-          find . -maxdepth 4 -name 'stub_exe' -type f -exec cp {} ../stub_exe \;
-          sha256sum ../stub_exe | tee stub_exe.sha256 || true
+          find . -maxdepth 8 -name 'stub_exe*' -type f -exec ls -lh {} +
+          find . -maxdepth 8 -name 'stub_exe' -type f -exec cp {} ../stub_exe \;
+          test -s ../stub_exe
+          sha256sum ../stub_exe | tee stub_exe.sha256
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4
@@ -84,7 +85,7 @@ jobs:
           NDK: ${{ env.NDK }}
         run: |
           make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ defconfig
-          scripts/config --enable LD_SCRIPT_STATIC || true
+          scripts/config --disable LD_SCRIPT_STATIC --enable LD_SCRIPT_DYN || true
           make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ olddefconfig
 
       - name: Build bionic kernel
@@ -98,8 +99,9 @@ jobs:
         run: |
           file linux
           sha256sum linux | tee linux-bionic.sha256
-          find . -maxdepth 4 -name 'stub_exe' -type f -exec cp {} ../stub_exe-bionic \;
-          sha256sum ../stub_exe-bionic | tee stub_exe-bionic.sha256 || true
+          find . -maxdepth 8 -name 'stub_exe' -type f -exec cp {} ../stub_exe-bionic \;
+          test -s ../stub_exe-bionic
+          sha256sum ../stub_exe-bionic | tee stub_exe-bionic.sha256
 
       - name: Upload bionic kernel artifact
         uses: actions/upload-artifact@v4
