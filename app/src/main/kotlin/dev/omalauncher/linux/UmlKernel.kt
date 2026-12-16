@@ -28,7 +28,6 @@ internal fun umlKernelCommand(
         "root=/dev/ubda",
         "rw",
         "init=/bin/sh",
-        "initcall_debug",
         "con=null",
         "con0=fd:0,fd:1",
         "hostfs=${hostRoot.absolutePath}",

@@ -20,7 +20,8 @@ internal fun umlProcessLabel(cmdline: String): String? {
     val exe = cmdline.trim().substringBefore(' ')
     return when {
         "libumnet" in exe -> "umnet"
-        "libumpasst" in exe -> "passt"
+        exe == "passt" || "libumpasst" in exe -> "passt"
+        "libumlstub" in exe -> "stub"
         "libuml.so" in exe -> "kernel"
         else -> null
     }

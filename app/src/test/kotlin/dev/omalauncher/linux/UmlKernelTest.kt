@@ -61,7 +61,8 @@ class UmlKernelTest {
         assertEquals("kernel", umlProcessLabel("/data/app/lib/libuml.so mem=256M"))
         assertEquals("umnet", umlProcessLabel("/data/app/lib/libumnet.so --passt /data/app/lib/libumpasst.so -- /data/app/lib/libuml.so"))
         assertEquals("passt", umlProcessLabel("/data/app/lib/libumpasst.so -f -F 3"))
-        assertEquals(null, umlProcessLabel("/data/app/lib/libumlstub.so stub"))
+        assertEquals("passt", umlProcessLabel("passt -f -F 3 -t none"))
+        assertEquals("stub", umlProcessLabel("/data/app/lib/libumlstub.so stub"))
         assertEquals(null, umlProcessLabel("com.example.app"))
     }
 

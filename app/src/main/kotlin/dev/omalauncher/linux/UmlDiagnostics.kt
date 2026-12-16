@@ -62,7 +62,7 @@ internal fun umlDiagnostics(hasPackage: Boolean): String {
             die "mismatch" unless ${'$'}data eq "probe";
         ' && echo UML_TCP_LOOPBACK_OK || echo UML_TCP_LOOPBACK_FAILED
         if grep -q '^[^[:space:]]*[[:space:]]00000000[[:space:]]' /proc/net/route; then
-            timeout 6 getent ahostsv4 deb.debian.org >/dev/null && echo UML_DNS_OK || echo UML_DNS_FAILED
+            timeout 6 getent ahostsv4 deb.debian.org && echo UML_DNS_OK || echo UML_DNS_FAILED
             curl -q -4fsS --max-time 10 -o /dev/null https://deb.debian.org/debian/dists/trixie/InRelease && echo UML_HTTPS_OK || echo UML_HTTPS_FAILED
         else
             echo UML_NO_IPV4_DEFAULT_ROUTE
@@ -96,49 +96,73 @@ internal fun umlDiagnostics(hasPackage: Boolean): String {
     return "(\n$checks\n$debup\necho UML_DIAGNOSTICS_END\n) </dev/null\n"
 }
 
+private fun dnsQueryScript(server: String, ok: String, failed: String): String = """
+    timeout 8 perl -e '
+        use Socket;
+        socket(my ${'$'}s, AF_INET, SOCK_DGRAM, 0) or die "socket ${'$'}!";
+        ${'$'}SIG{ALRM} = sub { die "timeout\n" }; alarm(4);
+        connect(${'$'}s, Socket::pack_sockaddr_in(53, inet_aton("$server"))) or die "connect ${'$'}!";
+        my ${'$'}qname = join("", map { chr(length(${'$'}_)) . ${'$'}_ } split(/\./, "deb.debian.org")) . "\0";
+        send(${'$'}s, pack("n6", 0x53aa, 0x0100, 1, 0, 0, 0) . ${'$'}qname . pack("n2", 1, 1), 0) or die "send ${'$'}!";
+        my ${'$'}resp; recv(${'$'}s, ${'$'}resp, 1500, 0) or die "recv ${'$'}!";
+        alarm(0);
+        my ${'$'}flags = unpack("n", substr(${'$'}resp, 2, 2));
+        my ${'$'}an = unpack("n", substr(${'$'}resp, 6, 2));
+        die "bad answer" unless (${'$'}flags & 0xf) == 0 && ${'$'}an > 0;
+    ' && echo $ok || echo $failed
+""".trimIndent()
+
 internal fun umlNetConfigScript(net: UmlNetConfig): String {
     val dns4 = net.dns4?.let { "printf '%s\\n' 'nameserver $it' > /etc/resolv.conf\n" } ?: ""
     val dns6 = net.dns6?.let { "printf '%s\\n' 'nameserver $it' >> /etc/resolv.conf\n" } ?: ""
     val dns6Check = if (net.dns6 != null) {
         """
-        timeout 10 getent ahostsv6 deb.debian.org >/dev/null && echo UML_DNS6_OK || echo UML_DNS6_FAILED
+        timeout 10 getent ahostsv6 deb.debian.org && echo UML_DNS6_OK || echo UML_DNS6_FAILED
         """.trimIndent()
     } else {
         "echo UML_DNS6_NO_SERVER"
     }
+    val dnsViaPasst = if (net.dns4 != null) {
+        dnsQueryScript("10.0.2.2", "UML_DNS_VIA_PASST_OK", "UML_DNS_VIA_PASST_FAILED")
+    } else {
+        "echo UML_DNS_VIA_PASST_SKIPPED"
+    }
+    val dnsDirect = net.dns4?.let { dnsQueryScript(it, "UML_DNS_DIRECT_OK", "UML_DNS_DIRECT_FAILED") }
+        ?: "echo UML_DNS_DIRECT_SKIPPED"
     return """
         echo UML_NET_BEGIN
-        perl -e '
+        if command -v ip >/dev/null 2>&1; then
+          ip link set vec0 up && ip addr add 10.0.2.15/24 dev vec0 && ip route add default via 10.0.2.2 dev vec0 && echo UML_NET_V4_CONFIG_IP_OK && echo UML_NET_V4_CONFIG_OK || echo UML_NET_V4_CONFIG_FAILED
+          ip -6 addr add fd00::2/64 dev vec0 && echo UML_IPV6_ADDR_IP_OK && echo UML_IPV6_ADDR_OK || echo UML_IPV6_ADDR_FAILED
+        else
+          perl -e '
             use Socket;
             socket(my ${'$'}s, AF_INET, SOCK_DGRAM, 0) or die "socket ${'$'}!";
-            sub addr_req { my (${'$'}name, ${'$'}packed) = @_; my ${'$'}r = "\0" x 32; substr(${'$'}r, 0, 16) = pack("a16", ${'$'}name); substr(${'$'}r, 16, 16) = ${'$'}packed; ${'$'}r }
-            my ${'$'}get = ("\0" x 32); substr(${'$'}get, 0, 16) = pack("a16", "vec0");
+            sub addr_req { my (${'$'}name, ${'$'}packed) = @_; my ${'$'}r = "\0" x 48; substr(${'$'}r, 0, 16) = pack("a16", ${'$'}name); substr(${'$'}r, 16, 16) = ${'$'}packed; ${'$'}r }
+            my ${'$'}get = ("\0" x 48); substr(${'$'}get, 0, 16) = pack("a16", "vec0");
             ioctl(${'$'}s, 0x8913, ${'$'}get) or die "flags ${'$'}!";
             my ${'$'}flags = unpack("v", substr(${'$'}get, 16, 2));
-            my ${'$'}a = addr_req("vec0", sockaddr_in(0, inet_aton("10.0.2.15"))); ioctl(${'$'}s, 0x8916, ${'$'}a) or die "addr ${'$'}!";
-            my ${'$'}m = addr_req("vec0", sockaddr_in(0, inet_aton("255.255.255.0"))); ioctl(${'$'}s, 0x891c, ${'$'}m) or die "mask ${'$'}!";
-            my ${'$'}set = ("\0" x 32); substr(${'$'}set, 0, 16) = pack("a16", "vec0"); substr(${'$'}set, 16, 2) = pack("v", ${'$'}flags | 1);
+            my ${'$'}a = addr_req("vec0", Socket::pack_sockaddr_in(0, inet_aton("10.0.2.15"))); ioctl(${'$'}s, 0x8916, ${'$'}a) or die "addr ${'$'}!";
+            my ${'$'}m = addr_req("vec0", Socket::pack_sockaddr_in(0, inet_aton("255.255.255.0"))); ioctl(${'$'}s, 0x891c, ${'$'}m) or die "mask ${'$'}!";
+            my ${'$'}set = ("\0" x 48); substr(${'$'}set, 0, 16) = pack("a16", "vec0"); substr(${'$'}set, 16, 2) = pack("v", ${'$'}flags | 1);
             ioctl(${'$'}s, 0x8914, ${'$'}set) or die "up ${'$'}!";
             my ${'$'}route = "\0" x 144;
-            substr(${'$'}route, 8, 16) = sockaddr_in(0, inet_aton("0.0.0.0"));
-            substr(${'$'}route, 24, 16) = sockaddr_in(0, inet_aton("10.0.2.2"));
-            substr(${'$'}route, 40, 16) = sockaddr_in(0, inet_aton("0.0.0.0"));
+            substr(${'$'}route, 8, 16) = Socket::pack_sockaddr_in(0, inet_aton("0.0.0.0"));
+            substr(${'$'}route, 24, 16) = Socket::pack_sockaddr_in(0, inet_aton("10.0.2.2"));
+            substr(${'$'}route, 40, 16) = Socket::pack_sockaddr_in(0, inet_aton("0.0.0.0"));
             substr(${'$'}route, 56, 2) = pack("v", 3);
             ioctl(${'$'}s, 0x890b, ${'$'}route) or die "route ${'$'}!";
-        ' && echo UML_NET_V4_CONFIG_OK || echo UML_NET_V4_CONFIG_FAILED
-        $dns4
-        cat /proc/net/dev
-        cat /proc/net/route
-        perl -e '
+          ' && echo UML_NET_V4_CONFIG_PERL_OK && echo UML_NET_V4_CONFIG_OK || echo UML_NET_V4_CONFIG_FAILED
+          perl -e '
             use Socket;
             socket(my ${'$'}s4, AF_INET, SOCK_DGRAM, 0) or die "socket4 ${'$'}!";
-            my ${'$'}idxreq = ("\0" x 32); substr(${'$'}idxreq, 0, 16) = pack("a16", "vec0");
+            my ${'$'}idxreq = ("\0" x 48); substr(${'$'}idxreq, 0, 16) = pack("a16", "vec0");
             ioctl(${'$'}s4, 0x8933, ${'$'}idxreq) or die "ifindex ${'$'}!";
             my ${'$'}idx = unpack("l", substr(${'$'}idxreq, 16, 4));
-            my ${'$'}get = ("\0" x 32); substr(${'$'}get, 0, 16) = pack("a16", "vec0");
+            my ${'$'}get = ("\0" x 48); substr(${'$'}get, 0, 16) = pack("a16", "vec0");
             ioctl(${'$'}s4, 0x8913, ${'$'}get) or die "flags ${'$'}!";
             my ${'$'}flags = unpack("v", substr(${'$'}get, 16, 2));
-            my ${'$'}set = ("\0" x 32); substr(${'$'}set, 0, 16) = pack("a16", "vec0"); substr(${'$'}set, 16, 2) = pack("v", ${'$'}flags | 1);
+            my ${'$'}set = ("\0" x 48); substr(${'$'}set, 0, 16) = pack("a16", "vec0"); substr(${'$'}set, 16, 2) = pack("v", ${'$'}flags | 1);
             ioctl(${'$'}s4, 0x8914, ${'$'}set) or die "up ${'$'}!";
             socket(my ${'$'}s6, AF_INET6, SOCK_DGRAM, 0) or die "socket6 ${'$'}!";
             my ${'$'}r6 = ("\0" x 24);
@@ -146,11 +170,27 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
             substr(${'$'}r6, 16, 4) = pack("I", 64);
             substr(${'$'}r6, 20, 4) = pack("l", ${'$'}idx);
             ioctl(${'$'}s6, 0x8916, ${'$'}r6) or die "addr6 ${'$'}!";
-        ' && echo UML_IPV6_ADDR_OK || echo UML_IPV6_ADDR_FAILED
-        $dns6
+          ' && echo UML_IPV6_ADDR_OK || echo UML_IPV6_ADDR_FAILED
+        fi
+        $dns4
+        cat /etc/resolv.conf
+        cat /proc/net/dev
+        cat /proc/net/route
         for i in 1 2 3 4 5; do grep -q '^00000000000000000000000000000000 00' /proc/net/ipv6_route && break; sleep 1; done
         grep -q '^00000000000000000000000000000000 00' /proc/net/ipv6_route && echo UML_IPV6_ROUTE_OK || echo UML_IPV6_ROUTE_FAILED
+        cat /proc/net/ipv6_route
         cat /proc/net/if_inet6
+        $dns6
+        $dnsViaPasst
+        $dnsDirect
+        timeout 8 perl -MIO::Socket::INET -e 'my ${'$'}s = IO::Socket::INET->new(PeerAddr => "1.1.1.1", PeerPort => 443, Proto => "tcp", Timeout => 5); die "connect ${'$'}!" unless ${'$'}s' && echo UML_IPV4_DIRECT_TCP_OK || echo UML_IPV4_DIRECT_TCP_FAILED
+        timeout 8 perl -e '
+            use Socket;
+            socket(my ${'$'}s, AF_INET6, SOCK_STREAM, 0) or die "socket ${'$'}!";
+            ${'$'}SIG{ALRM} = sub { die "timeout\n" }; alarm(5);
+            connect(${'$'}s, Socket::pack_sockaddr_in6("2606:4700:4700::1111", 443)) or die "connect ${'$'}!";
+            alarm(0);
+        ' && echo UML_IPV6_DIRECT_TCP_OK || echo UML_IPV6_DIRECT_TCP_FAILED
         $dns6Check
         timeout 15 curl -q -6fsS -o /dev/null https://deb.debian.org/debian/dists/trixie/InRelease && echo UML_HTTPS6_OK || echo UML_HTTPS6_FAILED
         echo UML_NET_END
@@ -158,7 +198,7 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
 }
 
 internal fun umlOnlineScript(hasPackage: Boolean): String {
-    val debup = if (hasPackage) {
+    val debupLocal = if (hasPackage) {
         """
         (
           set -e
@@ -168,9 +208,6 @@ internal fun umlOnlineScript(hasPackage: Boolean): String {
           timeout 180 apt-get install -y -f >/dev/null 2>&1
           command -v dbp >/dev/null
         ) && echo UML_DEBUP_INSTALL_OK || echo UML_DEBUP_INSTALL_FAILED
-        timeout 60 dbp --json stats > /tmp/dbp-stats.json 2>/dev/null; head -c 500 /tmp/dbp-stats.json; echo
-        grep -qE '"network_ok": ?true' /tmp/dbp-stats.json && echo UML_DEBUP_NETWORK_OK || echo UML_DEBUP_NETWORK_FAILED
-        timeout 120 dbp --json search hello > /tmp/dbp-search.json 2>/dev/null && grep -qE '"complete": ?true' /tmp/dbp-search.json && echo UML_DEBUP_ONLINE_SEARCH_OK || echo UML_DEBUP_ONLINE_SEARCH_FAILED
         """.trimIndent()
     } else {
         "echo UML_DEBUP_NO_MEDIA"
@@ -178,9 +215,14 @@ internal fun umlOnlineScript(hasPackage: Boolean): String {
     return """
         echo UML_ONLINE_BEGIN
         export PATH=${'$'}PATH:/usr/local/bin
-        timeout 180 apt-get update && echo UML_APT_UPDATE_OK || echo UML_APT_UPDATE_FAILED
-        timeout 120 apt-get install -y hello >/dev/null 2>&1 && hello >/dev/null && echo UML_APT_INSTALL_HELLO_OK || echo UML_APT_INSTALL_HELLO_FAILED
-        $debup
+        if dpkg-query -W debup >/dev/null 2>&1; then dpkg-query -W debup; echo UML_DEBUP_PERSISTED_OK; else echo UML_DEBUP_NOT_INSTALLED; fi
+        ready=0
+        if grep -q '^[^[:space:]]*[[:space:]]00000000[[:space:]]' /proc/net/route && timeout 10 getent ahostsv4 deb.debian.org >/dev/null && timeout 15 curl -q -4fsS -o /dev/null https://deb.debian.org/debian/dists/trixie/InRelease; then ready=1; echo UML_NET_READY_OK; else echo UML_NET_NOT_READY; fi
+        aptok=0
+        if [ ${'$'}ready = 1 ]; then timeout 180 apt-get -o APT::Update::Error-Mode=any update && aptok=1 && echo UML_APT_UPDATE_OK || echo UML_APT_UPDATE_FAILED; else echo UML_APT_UPDATE_SKIPPED; fi
+        if [ ${'$'}aptok = 1 ]; then timeout 180 apt-get install -y iproute2 hello >/dev/null 2>&1 && hello >/dev/null && echo UML_APT_INSTALL_HELLO_OK || echo UML_APT_INSTALL_HELLO_FAILED; command -v ip >/dev/null && echo UML_IPROUTE2_OK || echo UML_IPROUTE2_FAILED; else echo UML_APT_INSTALL_HELLO_SKIPPED; echo UML_IPROUTE2_SKIPPED; fi
+        $debupLocal
+        if [ ${'$'}ready = 1 ]; then timeout 60 dbp --json stats > /tmp/dbp-stats.json 2>/dev/null; head -c 500 /tmp/dbp-stats.json; echo; grep -qE '"network_ok": ?true' /tmp/dbp-stats.json && echo UML_DEBUP_NETWORK_OK || echo UML_DEBUP_NETWORK_FAILED; timeout 120 dbp --json search hello > /tmp/dbp-search.json 2>/dev/null && grep -qE '"complete": ?true' /tmp/dbp-search.json && echo UML_DEBUP_ONLINE_SEARCH_OK || echo UML_DEBUP_ONLINE_SEARCH_FAILED; else echo UML_DEBUP_NETWORK_SKIPPED; echo UML_DEBUP_ONLINE_SEARCH_SKIPPED; fi
         echo UML_ONLINE_END
     """.trimIndent() + "\n"
 }

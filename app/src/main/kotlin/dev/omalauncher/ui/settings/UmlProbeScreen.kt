@@ -78,11 +78,15 @@ private object Probe {
     val scope = CoroutineScope(Dispatchers.IO)
 
     @Synchronized
-    fun log(file: File, line: String) {
-        lines.add(line)
-        if (lines.size > 2000) lines.removeAt(0)
-        runCatching { file.appendText(line + "\n") }.onFailure { android.util.Log.w("UML", "Log export", it) }
+    fun logLines(file: File, newLines: List<String>) {
+        if (newLines.isEmpty()) return
+        lines.addAll(newLines)
+        if (lines.size > 2000) lines.subList(0, lines.size - 2000).clear()
+        runCatching { file.appendText(newLines.joinToString("") { "$it\n" }) }
+            .onFailure { android.util.Log.w("UML", "Log export", it) }
     }
+
+    fun log(file: File, line: String) = logLines(file, listOf(line))
 }
 
 private fun auditDisk(dir: File, event: String, log: (String) -> Unit) {
@@ -185,7 +189,7 @@ fun UmlProbeScreen(
                         mode == ProbeMode.DIAGNOSTICS && useDebian -> umlDiagnostics(media != null)
                         else -> ""
                     }
-                    runUmlBoot(context.applicationContext, useDebian, disk.target, media, extra, net, mode, ::log) { Probe.proc = it }
+                    runUmlBoot(context.applicationContext, useDebian, disk.target, media, extra, net, mode, { Probe.logLines(logFile, it) }, ::log) { Probe.proc = it }
                 }
             } catch (e: Exception) {
                 log(e.stackTraceToString())
@@ -348,7 +352,7 @@ private fun shutdown(debian: Boolean) =
     }
 
 internal fun probeCommands(debian: Boolean, extra: String = ""): String {
-    val common = "echo UML_BOOT_OK_MARKER\nuname -a\nid\ncat /etc/os-release\n"
+    val common = "stty -echo 2>/dev/null; PS1=''\necho UML_BOOT_OK_MARKER\nuname -a\nid\ncat /etc/os-release\n"
     if (!debian) return common + shutdown(false)
     return common + """
         export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -373,6 +377,7 @@ private fun runUmlBoot(
     extra: String,
     net: UmlNetConfig?,
     mode: ProbeMode,
+    logLines: (List<String>) -> Unit,
     log: (String) -> Unit,
     onProcess: (Process?) -> Unit,
 ) {
@@ -414,17 +419,19 @@ private fun runUmlBoot(
                     val n = input.read(chars)
                     if (n < 0) break
                     pending += String(chars, 0, n)
+                    val chunk = mutableListOf<String>()
                     var idx = pending.indexOf('\n')
                     while (idx >= 0) {
                         val clean = pending.substring(0, idx).trimEnd('\r')
-                        if (clean.isNotEmpty()) log(clean)
+                        if (clean.isNotEmpty()) chunk.add(clean)
                         pending = pending.substring(idx + 1)
                         idx = pending.indexOf('\n')
                     }
                     if (pending.length > 65536) {
-                        log(pending)
+                        chunk.add(pending)
                         pending = ""
                     }
+                    logLines(chunk)
                 }
                 val clean = pending.trimEnd('\r')
                 if (clean.isNotEmpty()) log(clean)
