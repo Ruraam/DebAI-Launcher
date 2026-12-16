@@ -130,7 +130,8 @@
     <string name="uml_probe_share">Chia sẻ nhật ký</string>
     <string name="uml_probe_rootfs_busybox">BusyBox tối thiểu</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
-    <string name="uml_probe_download_rootfs">Download Debian 13 ARM64</string>
-    <string name="uml_probe_start_debian">Start Debian</string>
-    <string name="uml_probe_check_rootfs_update">Check for rootfs update</string>
+    <string name="uml_probe_import">Nhập ext4</string>
+    <string name="uml_probe_download_rootfs">Tải Debian 13 ARM64</string>
+    <string name="uml_probe_start_debian">Khởi động Debian</string>
+    <string name="uml_probe_check_rootfs_update">Kiểm tra bản cập nhật ảnh đĩa</string>
 </resources>

@@ -131,7 +131,8 @@
     <string name="uml_probe_share">اشتراک گذاشتن گزارش</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
-    <string name="uml_probe_download_rootfs">Download Debian 13 ARM64</string>
-    <string name="uml_probe_start_debian">Start Debian</string>
-    <string name="uml_probe_check_rootfs_update">Check for rootfs update</string>
+    <string name="uml_probe_import">وارد کردن ext4</string>
+    <string name="uml_probe_download_rootfs">دانلود Debian 13 ARM64</string>
+    <string name="uml_probe_start_debian">اجرای Debian</string>
+    <string name="uml_probe_check_rootfs_update">بررسی به‌روزرسانی تصویر</string>
 </resources>

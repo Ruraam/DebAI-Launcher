@@ -1,10 +1,15 @@
 package dev.omalauncher.ui.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import android.content.Intent
-import android.net.HttpURLConnection
-import android.os.StatFs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
@@ -16,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,19 +41,29 @@ import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStreamReader
-import java.net.URL
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 private const val PICK_MS = 110_000L
-private const val ROOTFS_RELEASE_BASE = "https://github.com/Ruraam/DebAI-Launcher/releases/download/rootfs-v1.0.0"
-private const val ROOTFS_ASSET = "debian-trixie-arm64.ext4"
-private const val ROOTFS_SHA_ASSET = "debian-trixie-arm64.ext4.sha256"
+
+private object Probe {
+    var running by mutableStateOf(false)
+    var proc by mutableStateOf<Process?>(null)
+    var transfer by mutableStateOf<Job?>(null)
+    var progress by mutableStateOf(0L to 0L)
+    val lines = mutableStateListOf<String>()
+    val scope = CoroutineScope(Dispatchers.IO)
+
+    @Synchronized
+    fun log(file: File, line: String) {
+        lines.add(line)
+        if (lines.size > 2000) lines.removeAt(0)
+        runCatching { file.appendText(line + "\n") }
+    }
+}
 
 @Composable
 fun UmlProbeScreen(
@@ -57,74 +71,55 @@ fun UmlProbeScreen(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val lines = remember { mutableStateListOf<String>() }
-    var busy by remember { mutableStateOf(false) }
-    var proc by remember { mutableStateOf<Process?>(null) }
-    var rootfsChoice by remember { mutableStateOf<String?>(null) }
-    var downloadBusy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val logFile = remember { File(context.cacheDir, "uml-probe.log") }
     val dir = remember { File(context.filesDir, "uml-probe").apply { mkdirs() } }
-    fun log(line: String) {
-        lines.add(line)
-        while (lines.size > 2000) lines.removeAt(0)
-        try {
-            logFile.appendText(line + "\n")
-        } catch (e: Exception) {
-            // The on-screen log remains the record if the cache is unavailable.
-        }
-    }
-    fun ensureDebianRootfs() {
-        val debian = File(dir, "debian13.ext4")
-        if (debian.exists()) return
-        if (context.assets.getAssetNames().contains("uml/debian13.ext4")) return
-        scope.launch {
-            val target = importRootfs(context, runtime, dir, debian)
-            if (target != null) log("debian rootfs imported ${target.name}")
-        }
-    }
-    fun startRootfsDownload() {
-        if (downloadBusy) return
-        val target = File(dir, "debian13.ext4")
-        if (target.exists()) {
-            log("debian rootfs already installed")
-            return
-        }
-        val stat = StatFs(context.filesDir.path)
-        if (stat.availableBytes < 800_000_000L) {
-            log("not enough disk space: free=${stat.availableBytes}")
-            return
-        }
-        downloadBusy = true
-        log("downloading $ROOTFS_ASSET")
-        thread {
-            val ok = downloadRootfsImage(context, target, log)
-            downloadBusy = false
-            if (ok) {
-                log("debian rootfs installed bytes=${target.length()}")
-            } else {
-                target.delete()
-                log("debian rootfs download failed")
+    val logFile = remember { File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() } }
+    var debian by remember { mutableStateOf(false) }
+    val busy = Probe.running || Probe.transfer != null
+    val disk = File(dir, "debian13.ext4")
+    val ready = disk.isFile
+    val version = if (ready) runCatching { File(dir, "debian13.version").readText() }.getOrNull() ?: "ext4" else "—"
+    fun log(line: String) = Probe.log(logFile, line)
+
+    fun transfer(action: suspend (UmlDisk) -> Unit) {
+        if (Probe.running || Probe.transfer != null) return
+        val job = Probe.scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                val jobContext = coroutineContext
+                action(UmlDisk(dir) { done, total ->
+                    jobContext.ensureActive()
+                    if (done == total || kotlin.math.abs(done - Probe.progress.first) >= 1048576L) {
+                        Probe.progress = done to total
+                    }
+                })
+            } catch (e: Exception) {
+                log("UML: ${e.javaClass.simpleName} ${e.message}")
+            } finally {
+                Probe.progress = 0L to 0L
+                Probe.transfer = null
             }
         }
+        Probe.transfer = job
+        job.start()
     }
-    fun startBoot() {
-        if (busy) return
-        busy = true
-        scope.launch(Dispatchers.IO) {
+
+    fun boot() {
+        if (Probe.running || Probe.transfer != null || (debian && !ready)) return
+        val useDebian = debian
+        Probe.running = true
+        Probe.scope.launch {
             try {
-                runUmlBoot(context, rootfsChoice, { line -> log(line) }) { started -> proc = started }
+                log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version")
+                runUmlBoot(context.applicationContext, useDebian, ::log) { Probe.proc = it }
             } catch (e: Exception) {
                 log("ERROR ${e.javaClass.simpleName}: ${e.message}")
             } finally {
-                withContext(Dispatchers.Main) {
-                    busy = false
-                    proc = null
-                }
+                Probe.proc = null
+                Probe.running = false
             }
         }
     }
-    val rootfsReady = File(dir, "debian13.ext4").exists()
+
+    val keys = Modifier.takesPassedKeys().passesKeys()
     OverlayPanel(stringResource(R.string.uml_probe_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
         FlowRow(
             Modifier.padding(top = 8.dp),
@@ -132,94 +127,86 @@ fun UmlProbeScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            BracketAction(
-                stringResource(R.string.uml_probe_rootfs_busybox),
-                if (rootfsChoice == "busybox") Palette.accent else Palette.muted,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                rootfsChoice = "busybox"
+            BracketAction(stringResource(R.string.uml_probe_rootfs_busybox), if (!debian) Palette.accent else Palette.muted, keys) {
+                if (!busy) debian = false
             }
-            BracketAction(
-                stringResource(R.string.uml_probe_rootfs_debian13),
-                if (rootfsChoice == "debian13") Palette.accent else Palette.muted,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                rootfsChoice = "debian13"
-                ensureDebianRootfs()
+            BracketAction(stringResource(R.string.uml_probe_rootfs_debian13), if (debian) Palette.accent else Palette.muted, keys) {
+                if (!busy) debian = true
             }
-            BracketAction(
-                stringResource(R.string.uml_probe_download_rootfs),
-                Palette.accent,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                if (!downloadBusy) startRootfsDownload()
-            }
-            BracketAction(
-                stringResource(R.string.uml_probe_start_debian),
-                if (rootfsReady) Palette.accent else Palette.muted,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                if (rootfsReady) {
-                    rootfsChoice = "debian13"
-                    startBoot()
+            if (debian) {
+                BasicText("v$version · ${disk.length() / 1048576} MiB", style = Mono.copy(color = Palette.muted))
+                if (!ready && !busy) {
+                    BracketAction(stringResource(R.string.uml_probe_download_rootfs), Palette.accent, keys) {
+                        transfer { installer ->
+                            var manifest = checkNotNull(umlManifest(1))
+                            while (true) manifest = umlManifest(manifest.version + 1) ?: break
+                            log("Verified UML manifest v${manifest.version}")
+                            log("Installed SHA-256 ${installer.download(manifest)}")
+                        }
+                    }
+                    BracketAction(stringResource(R.string.uml_probe_import), Palette.muted, keys) {
+                        val picked = PickActivity.picked()
+                        context.startActivity(Intent(context, PickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        transfer { installer ->
+                            val uri = withTimeoutOrNull(PICK_MS) { picked.await() }?.firstOrNull() ?: return@transfer
+                            val input = checkNotNull(context.contentResolver.openInputStream(uri))
+                            val hash = input.use { installer.install(it) }
+                            log("Manual ext4 SHA-256 $hash")
+                        }
+                    }
+                }
+                if (!busy) {
+                    BracketAction(stringResource(R.string.uml_probe_check_rootfs_update), Palette.muted, keys) {
+                        transfer {
+                            val next = (version.toIntOrNull() ?: 0) + 1
+                            val manifest = umlManifest(next)
+                            log(if (manifest == null) "No image v$next" else "Signed image available v${manifest.version}")
+                        }
+                    }
                 }
             }
-            BracketAction(
-                stringResource(R.string.uml_probe_check_rootfs_update),
-                Palette.muted,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                checkRootfsUpdate(context, dir, log)
-            }
-            BracketAction(
-                stringResource(if (busy) R.string.packages_loading else R.string.uml_probe_boot),
-                Palette.accent,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                if (!busy) startBoot()
-            }
-            BracketAction(
-                stringResource(R.string.uml_probe_stop),
-                Palette.red,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                proc?.destroyForcibly()
-            }
-            BracketAction(
-                stringResource(R.string.uml_probe_share),
-                Palette.muted,
-                Modifier
-                    .takesPassedKeys()
-                    .passesKeys(),
-            ) {
-                val send =
-                    Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
+            if (Probe.transfer != null) {
+                BracketAction(stringResource(R.string.linux_cancel), Palette.red, keys) { Probe.transfer?.cancel() }
+            } else if (Probe.running) {
+                BracketAction(stringResource(R.string.uml_probe_stop), Palette.red, keys) {
+                    Probe.proc?.let { process ->
+                        Probe.scope.launch {
+                            runCatching {
+                                process.outputStream.write(shutdown(debian).toByteArray())
+                                process.outputStream.flush()
+                            }
+                        }
                     }
-                context.startActivity(Intent.createChooser(send, context.getString(R.string.uml_probe_share)))
+                }
+            } else if (!debian || ready) {
+                BracketAction(stringResource(if (debian) R.string.uml_probe_start_debian else R.string.uml_probe_boot), Palette.accent, keys) { boot() }
+            }
+            BracketAction(stringResource(R.string.uml_probe_share), Palette.muted, keys) {
+                if (logFile.isFile) {
+                    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", logFile)
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(send, context.getString(R.string.uml_probe_share)))
+                }
+            }
+        }
+        val (done, total) = Probe.progress
+        if (total > 0) {
+            BasicText("${done / 1048576} / ${total / 1048576} MiB · ${100 * done / total}%", style = Mono.copy(color = Palette.foreground))
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Palette.muted)) {
+                Box(Modifier.fillMaxWidth(done.toFloat() / total).height(4.dp).background(Palette.accent))
             }
         }
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = LocalPanelScrollEnd.current,
             verticalArrangement = Arrangement.spacedBy(2.dp),
+            reverseLayout = true,
         ) {
-            items(lines) { line ->
+            items(Probe.lines.asReversed()) { line ->
                 BasicText(line, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
             }
         }
@@ -240,91 +227,35 @@ private fun hostRssKb(): String {
     return "not-found"
 }
 
-private fun sha256(file: File): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    file.inputStream().use { input ->
-        val buffer = ByteArray(65536)
-        while (true) {
-            val n = input.read(buffer)
-            if (n < 0) break
-            digest.update(buffer, 0, n)
-        }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
-
-private fun expectedRootfsSha(context: Context): String? {
-    return try {
-        val url = URL(ROOTFS_RELEASE_BASE + "/" + ROOTFS_SHA_ASSET)
-        val text = url.openStream().bufferedReader().use { it.readText() }
-        text.trim().split(" ")[0].takeIf { it.length == 64 }
-    } catch (e: Exception) {
-        null
-    }
-}
-
-private fun checkRootfsUpdate(context: Context, dir: File, log: (String) -> Unit) {
-    val target = File(dir, "debian13.ext4")
-    if (!target.exists()) {
-        log("no debian rootfs installed")
-        return
-    }
-    val expected = expectedRootfsSha(context)
-    if (expected == null) {
-        log("cannot read the expected sha256 from the release")
-        return
-    }
-    val actual = sha256(target)
-    if (actual != expected) {
-        log("update available: $actual")
+private fun shutdown(debian: Boolean) =
+    if (debian) {
+        "sync\nmount -n -o remount,ro /dev/ubda / && echo UML_READ_ONLY\n" +
+            "perl -e 'syscall(142,0xfee1dead,0x28121969,0x4321fedc,0); die \"poweroff failed\"'\n"
     } else {
-        log("rootfs up to date")
+        "poweroff -f\n"
     }
-}
 
-private fun downloadRootfsImage(
-    context: Context,
-    target: File,
-    log: (String) -> Unit,
-): Boolean {
-    return try {
-        val url = URL(ROOTFS_RELEASE_BASE + "/" + ROOTFS_ASSET)
-        val conn = url.openConnection() as HttpURLConnection
-        conn.connectTimeout = 15000
-        conn.readTimeout = 60000
-        conn.instanceFollowRedirects = true
-        conn.connect()
-        val total = conn.contentLength
-        target.outputStream().use { out ->
-            val input = conn.inputStream
-            val buffer = ByteArray(65536)
-            var read = input.read(buffer)
-            while (read >= 0) {
-                out.write(buffer, 0, read)
-                out.flush()
-                log("downloaded ${target.length()}/$total")
-                read = input.read(buffer)
-            }
-        }
-        val shaText = URL(ROOTFS_RELEASE_BASE + "/" + ROOTFS_SHA_ASSET).openStream().bufferedReader().use { it.readText() }
-        val expected = shaText.trim().split(" ")[0]
-        val actual = sha256(target)
-        if (actual != expected) {
-            target.delete()
-            log("sha mismatch: expected $expected actual $actual")
-            return false
-        }
-        log("sha verified: $actual")
-        true
-    } catch (e: Exception) {
-        log("download error:${e.javaClass.simpleName}:${e.message}")
-        return false
-    }
+internal fun probeCommands(debian: Boolean): String {
+    val common = "echo UML_BOOT_OK_MARKER\nuname -a\nid\ncat /etc/os-release\n"
+    if (!debian) return common + shutdown(false)
+    return common + """
+        export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+        mount -t proc proc /proc
+        bash --version
+        getconf GNU_LIBC_VERSION
+        ps -e -o pid,ppid,comm
+        bash -c 'trap "echo UML_SIGNAL_OK" USR1; kill -USR1 $$'
+        bash -c '(exec /bin/true) && echo UML_FORK_EXEC_OK'
+        perl -Mthreads -e 'print threads->create(sub { "UML_THREADS_OK" })->join(), "\n"'
+        if grep -qx UML_PERSIST_V1 /var/lib/uml-probe-state; then echo UML_PERSIST_OK; fi
+        printf '%s\n' UML_PERSIST_V1 > /var/lib/uml-probe-state && grep -qx UML_PERSIST_V1 /var/lib/uml-probe-state && echo UML_RW_OK
+        sync
+    """.trimIndent() + "\n" + shutdown(true)
 }
 
 private fun runUmlBoot(
     context: Context,
-    choice: String?,
+    debian: Boolean,
     log: (String) -> Unit,
     onProcess: (Process?) -> Unit,
 ) {
@@ -338,44 +269,15 @@ private fun runUmlBoot(
         return
     }
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
-    val debian = File(dir, "debian13.ext4")
-    if (!debian.exists()) {
-        try {
-            context.assets.open("uml/debian13.ext4").use { input ->
-                debian.outputStream().use { output -> input.copyTo(output) }
-            }
-            log("debian rootfs extracted bytes=${debian.length()}")
-        } catch (e: Exception) {
-            log("debian asset unavailable:${e.javaClass.simpleName}")
+    val rootfs = File(dir, if (debian) "debian13.ext4" else "rootfs.ext4")
+    if (!debian && !rootfs.exists()) {
+        val temp = File(dir, "busybox.install")
+        context.assets.open("uml/rootfs.ext4").use { input ->
+            temp.outputStream().use { output -> input.copyTo(output) }
         }
+        check(temp.renameTo(rootfs))
     }
-    val busybox = File(dir, "rootfs.ext4")
-    if (!busybox.exists()) {
-        try {
-            context.assets.open("uml/rootfs.ext4").use { input ->
-                busybox.outputStream().use { output -> input.copyTo(output) }
-            }
-            log("busybox rootfs extracted bytes=${busybox.length()}")
-        } catch (e: Exception) {
-            log("busybox asset unavailable:${e.javaClass.simpleName}")
-        }
-    }
-    val rootfs =
-        when (choice) {
-            null -> if (debian.exists() && debian.length() > 0) debian else busybox.takeIf { it.exists() && it.length() > 0 }
-            "busybox" -> busybox.takeIf { it.exists() && it.length() > 0 }
-            "debian13" -> debian.takeIf { it.exists() && it.length() > 0 }
-            else -> null
-        }
-    if (rootfs == null) {
-        val what = when (choice) {
-            "busybox" -> "BusyBox"
-            "debian13" -> "Debian 13"
-            else -> "rootfs"
-        }
-        log("no $what rootfs; import it with the image picker")
-        return
-    }
+    if (debian) validateUmlDisk(rootfs)
     log("rootfs=${rootfs.name}")
     val builder =
         ProcessBuilder(
@@ -410,15 +312,7 @@ private fun runUmlBoot(
     thread {
         try {
             proc.outputStream.use { out ->
-                out.write(
-                    (
-                        "echo UML_BOOT_OK_MARKER\n" +
-                            "uname -a\n" +
-                            "id\n" +
-                            "cat /etc/os-release\n" +
-                            "poweroff -f\n"
-                    ).toByteArray(),
-                )
+                out.write(probeCommands(debian).toByteArray())
                 out.flush()
                 while (proc.isAlive) {
                     Thread.sleep(250)
@@ -441,29 +335,4 @@ private fun runUmlBoot(
     reader.join(2000)
     onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
-}
-
-private suspend fun importRootfs(
-    context: Context,
-    runtime: Runtime,
-    dir: File,
-    target: File,
-): File? {
-    val picked = PickActivity.picked()
-    try {
-        context.startActivity(Intent(context, PickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: ActivityNotFoundException) {
-        return null
-    }
-    val uris = withTimeoutOrNull(PICK_MS) { picked.await() } ?: return null
-    if (uris.isEmpty()) return null
-    val uri = uris[0]
-    val src = runtime.phoneFolders.copyIn(uri, dir)
-    if (src != target) {
-        if (target.exists()) target.delete()
-        if (!src.renameTo(target)) {
-            src.copyTo(target, overwrite = true)
-        }
-    }
-    return target
 }

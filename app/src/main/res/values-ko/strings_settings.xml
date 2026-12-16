@@ -131,7 +131,8 @@
     <string name="uml_probe_share">로그 공유</string>
     <string name="uml_probe_rootfs_busybox">BusyBox 최소</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
-    <string name="uml_probe_download_rootfs">Download Debian 13 ARM64</string>
-    <string name="uml_probe_start_debian">Start Debian</string>
-    <string name="uml_probe_check_rootfs_update">Check for rootfs update</string>
+    <string name="uml_probe_import">ext4 가져오기</string>
+    <string name="uml_probe_download_rootfs">Debian 13 ARM64 다운로드</string>
+    <string name="uml_probe_start_debian">Debian 시작</string>
+    <string name="uml_probe_check_rootfs_update">이미지 업데이트 확인</string>
 </resources>
