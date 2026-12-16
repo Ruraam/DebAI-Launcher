@@ -32,7 +32,7 @@ class Proot(
     override val rootfsDir: File
         get() = rootfs
     private val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-    val filesDir: File = context.filesDir
+    override val filesDir: File = context.filesDir
     val rootfs = File(filesDir, "debian")
     val tmpDir = File(filesDir, "tmp")
 
@@ -289,7 +289,9 @@ class Proot(
         }
     }
 
-    fun process(script: String): ProcessBuilder = process(script, false)
+    override fun readGuestText(guestPath: String): String = hostFile(guestPath).readText()
+
+    override fun terminate(process: Process) = killTree(process)
 
     override fun ptyCommand(script: String): Pair<List<String>, List<String>> {
         val builder = process(script)

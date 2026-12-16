@@ -102,7 +102,7 @@ class OutputTail(
     }
 }
 
-fun Proot.run(
+fun LinuxEngine.run(
     script: String,
     keepChildren: Boolean = false,
     onLine: (String) -> Unit = {},
@@ -133,7 +133,7 @@ internal fun forEachOutputLine(
     if (line.isNotEmpty()) onLine(line.toString())
 }
 
-fun Proot.runJob(
+fun LinuxEngine.runJob(
     script: String,
     tail: OutputTail = OutputTail(),
     report: (List<String>) -> Unit = {},
@@ -147,7 +147,7 @@ fun Proot.runJob(
     return ok to tail
 }
 
-suspend fun Proot.trackedJob(
+suspend fun LinuxEngine.trackedJob(
     @StringRes action: Int,
     script: String,
     lock: Mutex? = null,

@@ -2,6 +2,7 @@ package dev.omalauncher.linux
 
 import android.os.SystemClock
 import android.util.Log
+import dev.omalauncher.linux.Proot.Companion.GUEST_RUNTIME_DIR
 import kotlin.concurrent.thread
 
 private const val TAG = "session-bus"
@@ -17,7 +18,7 @@ private const val MAX_BACKOFF_MS = 60_000L
  * environment. Services start on it on demand, as their packages register them.
  */
 class SessionBus(
-    private val proot: Proot,
+    private val engine: LinuxEngine,
 ) {
     private var running = false
     private val runLock = Object()
@@ -43,7 +44,7 @@ class SessionBus(
             val started = SystemClock.elapsedRealtime()
             val code =
                 runCatching {
-                    proot.run("exec dbus-daemon --session --address=$ADDRESS --nofork --nopidfile") { Log.i(TAG, "[dbus-daemon] $it") }
+                    engine.run("exec dbus-daemon --session --address=$ADDRESS --nofork --nopidfile") { Log.i(TAG, "[dbus-daemon] $it") }
                 }.getOrElse { -1 }
             if (SystemClock.elapsedRealtime() - started > MAX_BACKOFF_MS) backoff = 1000L
             Log.w(TAG, "dbus-daemon exited $code; restarting in ${backoff / 1000} s")
@@ -54,6 +55,6 @@ class SessionBus(
 
     companion object {
         /** DBUS_SESSION_BUS_ADDRESS in the guest: where systemd puts a user's bus, so what looks there without asking finds it too. */
-        const val ADDRESS = "unix:path=${Proot.GUEST_RUNTIME_DIR}/bus"
+        const val ADDRESS = "unix:path=${GUEST_RUNTIME_DIR}/bus"
     }
 }

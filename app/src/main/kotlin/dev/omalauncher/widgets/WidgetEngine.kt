@@ -120,7 +120,7 @@ class WidgetEngine(
         }
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e("widgets", "a widget's job failed", e) })
-    private val services = WidgetServices(context, proot, runtime, scope)
+    private val services = WidgetServices(context, runtime.engine, runtime, scope)
 
     var launcherAction by services::launcherAction
 
@@ -1106,7 +1106,7 @@ class WidgetEngine(
         if (packages.isEmpty() || installs[name] == Install.Running) return
         installs[name] = Install.Running
         scope.launch {
-            val (ok, tail) = runtime.apt.lock.withLock { withContext(Dispatchers.IO) { proot.runJob(aptInstall(packages)) } }
+            val (ok, tail) = runtime.apt.lock.withLock { withContext(Dispatchers.IO) { runtime.engine.runJob(aptInstall(packages)) } }
             if (ok) installs.remove(name) else installs[name] = Install.Failed(tail.toString())
             checkDependencies(specs.toList())
         }

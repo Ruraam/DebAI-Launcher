@@ -1,6 +1,6 @@
 package dev.omalauncher.terminal
 
-import dev.omalauncher.linux.Proot
+import dev.omalauncher.linux.LinuxEngine
 import dev.omalauncher.linux.shellQuote
 import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
@@ -143,7 +143,7 @@ class TerminalSession(
          * shell when its terminal closes.
          */
         fun guest(
-            proot: Proot,
+            engine: LinuxEngine,
             command: String?,
             cols: Int,
             rows: Int,
@@ -153,8 +153,8 @@ class TerminalSession(
             onExit: (Int) -> Unit = {},
         ): TerminalSession {
             if (!TerminalLibrary.available) throw IOException("no built-in terminal in this build")
-            val (argv, env) = proot.ptyCommand(guestScript(command))
-            return TerminalSession(argv, env, proot.filesDir.path, cols, rows, cellWidth, cellHeight, false, onOutput, onExit)
+            val (argv, env) = engine.ptyCommand(guestScript(command))
+            return TerminalSession(argv, env, engine.filesDir.path, cols, rows, cellWidth, cellHeight, false, onOutput, onExit)
         }
 
         /** foot also sets COLORTERM. */

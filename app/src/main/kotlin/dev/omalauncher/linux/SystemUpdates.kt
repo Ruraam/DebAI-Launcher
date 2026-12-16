@@ -43,11 +43,11 @@ data class PendingUpdates(
 
 /** Updating is one job the user starts, never automatic: Debian upgrades are big and now and then need attention. */
 class SystemUpdates(
-    private val proot: Proot,
+    private val engine: LinuxEngine,
     private val apt: Apt,
     private val agents: AgentStore,
 ) {
-    private val file = File(proot.filesDir, "updates.json")
+    private val file = File(engine.filesDir, "updates.json")
 
     var pending by mutableStateOf<PendingUpdates?>(null)
         private set
@@ -111,7 +111,7 @@ class SystemUpdates(
     private suspend fun runCheck(): PendingUpdates {
         val unified = apt.linuxUpdates()
         val miseOut = StringBuilder()
-        val miseCode = runCatching { proot.run(MISE_SCRIPT) { miseOut.appendLine(it) } }.getOrElse { -1 }
+        val miseCode = runCatching { engine.run(MISE_SCRIPT) { miseOut.appendLine(it) } }.getOrElse { -1 }
         val miseOk = miseCode == 0
         if (!unified.complete) {
             Log.w(TAG, "check incomplete: apt=${unified.aptError} debup=${unified.debupError} mise=$miseOk")
@@ -174,7 +174,7 @@ class SystemUpdates(
         }
         // mise's too, as agents install and remove with it: mise's first, as agent jobs never take apt's.
         job = JobState.Working(R.string.linux_job_waiting, emptyList())
-        val (ok, _) = agents.lock.withLock { proot.trackedJob(R.string.linux_job_updating, UPDATE_SCRIPT, apt.lock) { job = it } }
+        val (ok, _) = agents.lock.withLock { engine.trackedJob(R.string.linux_job_updating, UPDATE_SCRIPT, apt.lock) { job = it } }
         withContext(Dispatchers.IO) { agents.load() }
         check(force = true)
         return ok

@@ -131,7 +131,7 @@ class Runtime(
     val usage = AppUsage(context)
     val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = ::syncGuest)
     private val audio = AudioBridge(proot)
-    private val sessionBus = SessionBus(proot)
+    private val sessionBus = SessionBus(engine)
     private val openBridge =
         OpenBridge(
             context,
@@ -142,7 +142,7 @@ class Runtime(
             onEdit = ::edit,
         )
     val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
-    val apt = Apt(context, proot)
+    val apt = Apt(context, engine)
     val widgets = WidgetEngine(context, proot, this)
 
     internal val shaderGuard by lazy { ShaderGuard.of(context) }
@@ -171,7 +171,7 @@ class Runtime(
     init {
         agents.release = { agent -> voiceSession.isInitialized() && voice.release(agent.bin) }
     }
-    val updates = SystemUpdates(proot, apt, agents)
+    val updates = SystemUpdates(engine, apt, agents)
 
     val launcherUpdates = LauncherUpdates(context)
 
@@ -226,7 +226,7 @@ class Runtime(
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
 
-    val terminalWindows = TerminalWindows(proot, scope)
+    val terminalWindows = TerminalWindows(engine, scope)
     private var started = false
     private var prepared = false
 
@@ -380,7 +380,7 @@ class Runtime(
         linuxJob =
             scope.launch {
                 install?.cancel()
-                withContext(Dispatchers.IO) { proot.killAll() }
+                withContext(Dispatchers.IO) { engine.killAll() }
                 install?.join()
                 bootstrap.remove()
                 setService(false)
@@ -396,7 +396,7 @@ class Runtime(
         setService(true)
         withContext(Dispatchers.IO) {
             if (!prepared) {
-                proot.prepare()
+                engine.prepare()
                 prepared = true
             }
         }
@@ -417,7 +417,7 @@ class Runtime(
                 sessionBus.stop()
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
-                withContext(Dispatchers.IO) { proot.stop() }
+                withContext(Dispatchers.IO) { engine.stop() }
                 setService(false)
             }
     }
@@ -445,7 +445,7 @@ class Runtime(
                 sessionBus.stop()
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
-                withContext(Dispatchers.IO) { proot.killAll() }
+                withContext(Dispatchers.IO) { engine.killAll() }
                 bootstrap.remove()
                 withContext(Dispatchers.IO) {
                     updates.forget()
@@ -837,7 +837,7 @@ class Runtime(
             var lines = 0
             val code =
                 runCatching {
-                    proot.run("exec $command", keepChildren) {
+                    engine.run("exec $command", keepChildren) {
                         lines++
                         if (BuildConfig.DEBUG) Log.i(TAG, "[${command.take(24)}] $it")
                     }

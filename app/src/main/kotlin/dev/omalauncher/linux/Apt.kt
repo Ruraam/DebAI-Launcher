@@ -13,7 +13,6 @@ import dev.omalauncher.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import java.io.File
 
 data class Package(
     val name: String,
@@ -51,7 +50,7 @@ data class LinuxUpdates(
 
 class Apt(
     private val context: Context,
-    private val proot: Proot,
+    private val engine: LinuxEngine,
 ) {
     val lock = Mutex()
 
@@ -67,7 +66,7 @@ class Apt(
     var upgradeBlocked by mutableStateOf(false)
         private set
 
-    private val statusFile = File(proot.rootfs, "var/lib/dpkg/status")
+    private fun dpkgStatus() = engine.readGuestText("/var/lib/dpkg/status")
 
     private val debupSearchCache = HashMap<String, List<Package>>()
 
@@ -88,7 +87,7 @@ class Apt(
 
     private suspend fun installedVersions(): Map<String, String> =
         withContext(Dispatchers.IO) {
-            runCatching { parseDpkgStatus(statusFile.readText()).associate { it.name to it.version } }.getOrDefault(emptyMap())
+            runCatching { parseDpkgStatus(dpkgStatus()).associate { it.name to it.version } }.getOrDefault(emptyMap())
         }
 
     suspend fun searchAptOnly(query: String): List<Package> {
@@ -261,7 +260,7 @@ class Apt(
         if (manual.isEmpty()) return emptyList()
         val tracked = debupTracked()
         return withContext(Dispatchers.IO) {
-            val status = runCatching { statusFile.readText() }.getOrDefault("")
+            val status = runCatching { dpkgStatus() }.getOrDefault("")
             protectedPkgs = protectedFromStatus(status, core)
             parseDpkgStatus(status)
                 .filter { it.name in manual || it.name in tracked }
@@ -279,7 +278,7 @@ class Apt(
     }
 
     suspend fun protectedNames(): Set<String> {
-        val status = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+        val status = withContext(Dispatchers.IO) { runCatching { dpkgStatus() }.getOrDefault("") }
         return protectedFromStatus(status, core).also { protectedPkgs = it }
     }
 
@@ -344,7 +343,7 @@ class Apt(
         withContext(Dispatchers.IO) {
             val acc = mutableListOf<Package>()
             var processed = 0
-            proot.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
+            engine.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
                 while (processed < lines.size) {
                     DebupJson.parseEntryEvent(lines[processed++])?.let { pkg ->
                         acc += pkg
@@ -378,7 +377,7 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Pair<Boolean, List<String>> {
-        val (ok, tail) = proot.trackedJob(action, script, lock) { state ->
+        val (ok, tail) = engine.trackedJob(action, script, lock) { state ->
             when (state) {
                 is JobState.Idle -> states.remove(name)
                 is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
@@ -414,7 +413,7 @@ class Apt(
         }
     }
 
-    private val shell = GuestShell(proot)
+    private val shell = GuestShell(engine)
 
     suspend fun linuxUpdates(): LinuxUpdates {
         val now = System.currentTimeMillis()
@@ -479,7 +478,7 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Boolean {
-        val (ok, _) = proot.trackedJob(action, script, lock) { state ->
+        val (ok, _) = engine.trackedJob(action, script, lock) { state ->
             when (state) {
                 is JobState.Idle -> states.remove(name)
                 is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))

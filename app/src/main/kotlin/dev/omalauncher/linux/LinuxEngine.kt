@@ -29,13 +29,15 @@ interface LinuxEngine {
 
     val capabilities: EngineCapabilities
 
+    val filesDir: File
+
     val rootfsDir: File
 
     fun prepare()
 
     fun process(
         script: String,
-        keepChildren: Boolean,
+        keepChildren: Boolean = false,
     ): ProcessBuilder
 
     fun ptyCommand(script: String): Pair<List<String>, List<String>>
@@ -45,6 +47,10 @@ interface LinuxEngine {
     fun guestPath(host: File): String?
 
     fun hostFile(guestPath: String): File
+
+    fun readGuestText(guestPath: String): String
+
+    fun terminate(process: Process)
 
     fun stop()
 
