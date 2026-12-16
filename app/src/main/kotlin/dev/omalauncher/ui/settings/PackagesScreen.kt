@@ -52,6 +52,7 @@ import dev.omalauncher.ui.Palette
 import dev.omalauncher.ui.ReadingWidth
 import dev.omalauncher.ui.TextSize
 import dev.omalauncher.ui.card
+import android.os.Build
 import dev.omalauncher.ui.home.SearchField
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
@@ -68,6 +69,29 @@ private enum class PackageStateFilter {
     Available,
     Updates,
 }
+
+private enum class PackageCompatFilter {
+    All,
+    Compatible,
+    Unknown,
+    Incompatible,
+}
+
+private val DEVICE_ARCH: String =
+    when (Build.SUPPORTED_ABIS.firstOrNull()) {
+        "aarch64" -> "arm64"
+        "x86_64" -> "amd64"
+        "armeabi-v7a" -> "armhf"
+        "x86" -> "i386"
+        else -> Build.SUPPORTED_ABIS.firstOrNull()?.lowercase() ?: "arm64"
+    }
+
+private fun compatOf(pkg: Package): PackageCompatFilter =
+    when {
+        pkg.architectures.isEmpty() -> PackageCompatFilter.Unknown
+        DEVICE_ARCH in pkg.architectures || "all" in pkg.architectures -> PackageCompatFilter.Compatible
+        else -> PackageCompatFilter.Incompatible
+    }
 
 private fun stateOf(
     pkg: Package,
@@ -86,12 +110,15 @@ fun PackagesScreen(
     initialTab: PackageTab = PackageTab.All,
     updatesOnly: Boolean = false,
     showSearch: Boolean = true,
+    initialQuery: String = "",
 ) {
     val apt = runtime.apt
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var tab by remember { mutableStateOf(initialTab) }
     var stateFilter by remember { mutableStateOf(PackageStateFilter.All) }
+    var compatFilter by remember { mutableStateOf(PackageCompatFilter.All) }
+    var filtersOpen by remember { mutableStateOf(false) }
     var browseCategory by remember { mutableStateOf<String?>(null) }
     var browseArch by remember { mutableStateOf<String?>(null) }
     var detailFor by remember { mutableStateOf<Package?>(null) }
@@ -164,89 +191,183 @@ fun PackagesScreen(
                 }
             fun countFor(filter: PackageStateFilter): Int =
                 sourceFiltered.count { stateOf(it, null) == filter }
-            FlowRow(
-                Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                PackageTabPill(
-                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), sourceFiltered.size),
-                    stateFilter == PackageStateFilter.All,
-                ) { stateFilter = PackageStateFilter.All }
-                PackageTabPill(
-                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_installed), countFor(PackageStateFilter.Installed)),
-                    stateFilter == PackageStateFilter.Installed,
-                ) { stateFilter = PackageStateFilter.Installed }
-                PackageTabPill(
-                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_available), countFor(PackageStateFilter.Available)),
-                    stateFilter == PackageStateFilter.Available,
-                ) { stateFilter = PackageStateFilter.Available }
-                PackageTabPill(
-                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_updates), countFor(PackageStateFilter.Updates)),
-                    stateFilter == PackageStateFilter.Updates,
-                ) { stateFilter = PackageStateFilter.Updates }
+            fun compatCountFor(filter: PackageCompatFilter): Int =
+                sourceFiltered.count { compatOf(it) == filter }
+            fun categoryLabelRes(category: String): Int =
+                when (category) {
+                    "browser" -> R.string.packages_category_browser
+                    "chat" -> R.string.packages_category_chat
+                    "media" -> R.string.packages_category_media
+                    "office" -> R.string.packages_category_office
+                    "development" -> R.string.packages_category_development
+                    "terminal" -> R.string.packages_category_terminal
+                    "gaming" -> R.string.packages_category_gaming
+                    "security" -> R.string.packages_category_security
+                    "network" -> R.string.packages_category_network
+                    "system" -> R.string.packages_category_system
+                    "audio" -> R.string.packages_category_audio
+                    "video" -> R.string.packages_category_video
+                    "graphics" -> R.string.packages_category_graphics
+                    "ai" -> R.string.packages_category_ai
+                    "filemanager" -> R.string.packages_category_filemanager
+                    "virtualization" -> R.string.packages_category_virtualization
+                    "utilities" -> R.string.packages_category_utilities
+                    else -> R.string.packages_category_other
+                }
+            val activeLabels = ArrayList<String>()
+            if (stateFilter != PackageStateFilter.All) {
+                activeLabels.add(
+                    stringResource(
+                        when (stateFilter) {
+                            PackageStateFilter.Installed -> R.string.packages_state_installed
+                            PackageStateFilter.Available -> R.string.packages_state_available
+                            else -> R.string.packages_state_updates
+                        },
+                    ),
+                )
             }
-        }
-        if (browse) {
-            val all = loaded?.second.orEmpty()
-            val categoryOrder = listOf("browser", "chat", "media", "office", "development", "terminal", "gaming", "security", "network", "system", "other")
-            FlowRow(
+            if (compatFilter != PackageCompatFilter.All) {
+                activeLabels.add(
+                    stringResource(
+                        when (compatFilter) {
+                            PackageCompatFilter.Compatible -> R.string.packages_compat_ok
+                            PackageCompatFilter.Unknown -> R.string.packages_compat_unknown
+                            else -> R.string.packages_incompatible
+                        },
+                    ),
+                )
+            }
+            browseCategory?.let { activeLabels.add(stringResource(categoryLabelRes(it))) }
+            browseArch?.let { activeLabels.add(it) }
+            Row(
                 Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
-                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
-                    browseCategory == null,
-                ) { browseCategory = null }
-                for (category in categoryOrder) {
-                    val count = all.count { (it.category ?: "other") == category }
-                    if (count > 0) {
-                        PackageTabPill(
-                            stringResource(
-                                R.string.packages_tab_count,
-                                stringResource(
-                                    when (category) {
-                                        "browser" -> R.string.packages_category_browser
-                                        "chat" -> R.string.packages_category_chat
-                                        "media" -> R.string.packages_category_media
-                                        "office" -> R.string.packages_category_office
-                                        "development" -> R.string.packages_category_development
-                                        "terminal" -> R.string.packages_category_terminal
-                                        "gaming" -> R.string.packages_category_gaming
-                                        "security" -> R.string.packages_category_security
-                                        "network" -> R.string.packages_category_network
-                                        "system" -> R.string.packages_category_system
-                                        else -> R.string.packages_category_other
-                                    },
-                                ),
-                                count,
-                            ),
-                            browseCategory == category,
-                        ) { browseCategory = category }
-                    }
+                    if (activeLabels.isEmpty()) {
+                        stringResource(R.string.packages_filters_title)
+                    } else {
+                        stringResource(R.string.packages_tab_count, stringResource(R.string.packages_filters_title), activeLabels.size)
+                    },
+                    filtersOpen,
+                ) { filtersOpen = !filtersOpen }
+                if (activeLabels.isNotEmpty() && !filtersOpen) {
+                    BasicText(
+                        activeLabels.joinToString(" · "),
+                        Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
+                            .clickable { filtersOpen = true }
+                            .takesPassedKeys()
+                            .passesKeys(),
+                        style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+                        maxLines = 1,
+                    )
                 }
             }
-            val archOrder = listOf("arm64", "amd64", "armhf", "i386", "all")
-            FlowRow(
-                Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                PackageTabPill(
-                    stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
-                    browseArch == null,
-                ) { browseArch = null }
-                for (arch in archOrder) {
-                    val count = all.count { arch in it.architectures }
-                    if (count > 0) {
+            if (filtersOpen) {
+                Column(Modifier.padding(top = 4.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
                         PackageTabPill(
-                            stringResource(R.string.packages_tab_count, arch, count),
-                            browseArch == arch,
-                        ) { browseArch = arch }
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), sourceFiltered.size),
+                            stateFilter == PackageStateFilter.All,
+                        ) { stateFilter = PackageStateFilter.All }
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_installed), countFor(PackageStateFilter.Installed)),
+                            stateFilter == PackageStateFilter.Installed,
+                        ) { stateFilter = PackageStateFilter.Installed }
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_available), countFor(PackageStateFilter.Available)),
+                            stateFilter == PackageStateFilter.Available,
+                        ) { stateFilter = PackageStateFilter.Available }
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_updates), countFor(PackageStateFilter.Updates)),
+                            stateFilter == PackageStateFilter.Updates,
+                        ) { stateFilter = PackageStateFilter.Updates }
+                    }
+                    FlowRow(
+                        Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), sourceFiltered.size),
+                            compatFilter == PackageCompatFilter.All,
+                        ) { compatFilter = PackageCompatFilter.All }
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_compat_ok), compatCountFor(PackageCompatFilter.Compatible)),
+                            compatFilter == PackageCompatFilter.Compatible,
+                        ) { compatFilter = PackageCompatFilter.Compatible }
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_compat_unknown), compatCountFor(PackageCompatFilter.Unknown)),
+                            compatFilter == PackageCompatFilter.Unknown,
+                        ) { compatFilter = PackageCompatFilter.Unknown }
+                        PackageTabPill(
+                            stringResource(R.string.packages_tab_count, stringResource(R.string.packages_incompatible), compatCountFor(PackageCompatFilter.Incompatible)),
+                            compatFilter == PackageCompatFilter.Incompatible,
+                        ) { compatFilter = PackageCompatFilter.Incompatible }
+                    }
+                    if (browse) {
+                        val categoryOrder = listOf("browser", "chat", "media", "office", "development", "terminal", "gaming", "security", "network", "system", "audio", "video", "graphics", "ai", "filemanager", "virtualization", "utilities", "other")
+                        FlowRow(
+                            Modifier.padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PackageTabPill(
+                                stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
+                                browseCategory == null,
+                            ) { browseCategory = null }
+                            for (category in categoryOrder) {
+                                val count = all.count { (it.category ?: "other") == category }
+                                if (count > 0) {
+                                    PackageTabPill(
+                                        stringResource(R.string.packages_tab_count, stringResource(categoryLabelRes(category)), count),
+                                        browseCategory == category,
+                                    ) { browseCategory = category }
+                                }
+                            }
+                        }
+                        val archOrder = listOf("arm64", "amd64", "armhf", "i386", "all")
+                        FlowRow(
+                            Modifier.padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PackageTabPill(
+                                stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
+                                browseArch == null,
+                            ) { browseArch = null }
+                            for (arch in archOrder) {
+                                val count = all.count { arch in it.architectures }
+                                if (count > 0) {
+                                    PackageTabPill(
+                                        stringResource(R.string.packages_tab_count, arch, count),
+                                        browseArch == arch,
+                                    ) { browseArch = arch }
+                                }
+                            }
+                        }
+                    }
+                    BracketAction(
+                        stringResource(R.string.packages_filter_reset),
+                        Palette.muted,
+                        Modifier
+                            .padding(top = 6.dp)
+                            .takesPassedKeys()
+                            .passesKeys(),
+                    ) {
+                        stateFilter = PackageStateFilter.All
+                        compatFilter = PackageCompatFilter.All
+                        browseCategory = null
+                        browseArch = null
                     }
                 }
             }
@@ -458,11 +579,17 @@ fun PackagesScreen(
             } else {
                 sourceFiltered
             }
-        val shown =
-            if ((query.isBlank() && !browse) || stateFilter == PackageStateFilter.All) {
+        val compatFiltered =
+            if (compatFilter == PackageCompatFilter.All) {
                 browseFiltered
             } else {
-                browseFiltered.filter { pkg ->
+                browseFiltered.filter { compatOf(it) == compatFilter }
+            }
+        val shown =
+            if ((query.isBlank() && !browse) || stateFilter == PackageStateFilter.All) {
+                compatFiltered
+            } else {
+                compatFiltered.filter { pkg ->
                     stateOf(pkg, updates?.all?.firstOrNull { it.name == pkg.name }) == stateFilter
                 }
             }
@@ -476,7 +603,11 @@ fun PackagesScreen(
             }
         if (!updatesOnly) {
         BasicText(status, Modifier.padding(bottom = 6.dp), style = Mono.copy(color = Palette.muted))
-        LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = LocalPanelScrollEnd.current,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             // Linux apt lists a package in two repos (one the user added) twice.
             items(shown, key = { "${it.repo}/${it.name}" }) { pkg ->
                 val update = updates?.all?.firstOrNull { it.name == pkg.name }
@@ -768,6 +899,7 @@ private fun PackageDetailOverlay(
                                     ) { fallbackIntent = null }
                                 }
                             }
+                            pkg.debupRepo != null && compatOf(pkg) == PackageCompatFilter.Incompatible -> BasicText(stringResource(R.string.packages_incompatible), style = Mono.copy(color = Palette.muted))
                             browse && pkg.debupRepo != null && inspectLoaded && inspectSupported && inspectInfo == null -> BasicText(stringResource(R.string.packages_inspect_unavailable), style = Mono.copy(color = Palette.muted))
                             pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
                             pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
@@ -900,6 +1032,7 @@ private fun PackageRow(
             }
             when {
                 state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
+                browse && !pkg.installed && compatOf(pkg) == PackageCompatFilter.Incompatible -> BracketAction(stringResource(R.string.packages_incompatible), Palette.muted, Modifier.takesPassedKeys().passesKeys(), onOpen)
                 browse && !pkg.installed -> BracketAction(stringResource(R.string.packages_detail_inspect), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onOpen)
                 pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))

@@ -116,6 +116,26 @@ class DebupJsonTest {
         assertEquals(null, DebupJson.parsePlan("{\"schema\":1,\"plan\":null}"))
     }
 
+    @Test fun readsDoctorConfigAndTotals() {
+        val checks =
+            DebupJson.parseDoctor(
+                """{"schema":1,"command":"doctor","checks":[{"name":"dpkg_audit","status":"ok","detail":"clean"},{"name":"github_api","status":"warn","detail":"offline"}],"errors":[],"complete":true}""",
+            )
+        assertEquals(2, checks?.size)
+        assertEquals("warn", checks?.getOrNull(1)?.status)
+        val config =
+            DebupJson.parseConfig(
+                """{"schema":1,"command":"config","data":{"version":"5.0.0~exp2","authenticated":true,"quota":{"remaining":4997,"limit":5000,"reset_at":1},"sources":[{"package":"termscp","repo":"veeso/termscp","status":"active"}],"tracked_count":1,"cache_size_bytes":2048,"catalog_entries":591,"probe_concurrency":6,"locked_packages":["lockedpkg"]},"errors":[],"complete":true}""",
+            )
+        assertEquals("5.0.0~exp2", config?.version)
+        assertEquals(4997, config?.quotaRemaining)
+        assertEquals(6, config?.probeConcurrency)
+        assertEquals(listOf("lockedpkg"), config?.lockedPackages)
+        assertEquals(591, config?.catalogEntries)
+        assertEquals(406, DebupJson.parseAptTotal("""{"schema":1,"command":"stats","apt_packages":406}"""))
+        assertNull(DebupJson.parseDoctor("""{"schema":2,"command":"doctor","checks":[]}"""))
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))
