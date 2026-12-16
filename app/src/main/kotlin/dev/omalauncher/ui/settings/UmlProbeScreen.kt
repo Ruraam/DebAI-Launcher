@@ -3,6 +3,8 @@ package dev.omalauncher.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import android.system.Os
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,10 +35,10 @@ import dev.omalauncher.linux.DiskPhase
 import dev.omalauncher.linux.UmlBackend
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
-import dev.omalauncher.linux.umlBackendBootstrap
 import dev.omalauncher.linux.parseKbField
 import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
+import dev.omalauncher.linux.probeSupervisorDisk
 import dev.omalauncher.linux.selectGuestDns
 import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.umlKernelCommand
@@ -182,7 +184,7 @@ fun UmlProbeScreen(
                     } else {
                         null
                     }
-                    val net = if (mode == ProbeMode.NET) {
+                    val net = if (mode == ProbeMode.NET || mode == ProbeMode.BACKEND) {
                         val cm = context.getSystemService(ConnectivityManager::class.java)
                         val servers = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
                             ?.mapNotNull { it.hostAddress }.orEmpty()
@@ -362,6 +364,20 @@ private fun hostPssKb(): String {
     return (parts + if (unreadable.isEmpty()) "total=$total" else "total-readable=$total").joinToString(" ")
 }
 
+private fun hostPssDebug(): String {
+    val tokens = mutableListOf<String>()
+    for (dir in File("/proc").listFiles().orEmpty()) {
+        if (dir.name.toIntOrNull() == null) continue
+        val cmdline =
+            runCatching { File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ') }.getOrNull()
+                ?: continue
+        if ("libuml" in cmdline || "libumpasst" in cmdline || "libumnet" in cmdline || cmdline.startsWith("passt")) {
+            tokens.add(cmdline.trim().substringBefore(' ').take(40))
+        }
+    }
+    return tokens.take(10).joinToString(" | ").ifEmpty { "none" }
+}
+
 private fun shutdown(debian: Boolean) =
     if (debian) {
         "sync\nmount -n -o remount,ro /dev/ubda / && echo UML_READ_ONLY\n" +
@@ -413,6 +429,10 @@ private fun runUmlBoot(
         log("MISSING_NET_HELPERS")
         return
     }
+    if (mode == ProbeMode.BACKEND && (!File(nativeLib, "libumlrun.so").exists() || !File(nativeLib, "libumpasst.so").exists())) {
+        log("MISSING_NET_HELPERS")
+        return
+    }
     if (mode == ProbeMode.NET) log("NET dns4=${net?.dns4} dns6=${net?.dns6}")
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
     val rootfs = if (debian) debianDisk else File(dir, "rootfs.ext4")
@@ -426,25 +446,37 @@ private fun runUmlBoot(
     if (debian) validateUmlDisk(rootfs)
     log("rootfs=${rootfs.name}")
     if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
-    val bootstrap = if (mode == ProbeMode.BACKEND) {
-        val perl = runCatching {
-            context.assets.open("uml/supervisor.pl").bufferedReader().readText()
+    val supervisorMedia = if (mode == ProbeMode.BACKEND) {
+        runCatching {
+            val deb = context.assets.open("uml/supervisor.deb").use { it.readBytes() }
+            probeSupervisorDisk(dir, deb)
         }.getOrElse {
-            log("MISSING_SUPERVISOR ${it.message}")
+            log("MISSING_SUPERVISOR_DEB ${it.message}")
             return
         }
-        umlBackendBootstrap(perl)
     } else {
         null
     }
-    val proc = umlKernelCommand(nativeLib, dir, rootfs, media, net.takeIf { mode == ProbeMode.NET }).start()
+    val supervisorSock = if (mode == ProbeMode.BACKEND) {
+        File(dir, "supervisor.sock").apply { delete() }
+    } else {
+        null
+    }
+    val proc = umlKernelCommand(
+        nativeLib, dir, rootfs, media,
+        net.takeIf { mode == ProbeMode.NET || mode == ProbeMode.BACKEND },
+        supervisorMedia,
+        supervisorSock,
+    ).start()
     onProcess(proc)
+    val transportSocket = java.util.concurrent.atomic.AtomicReference<LocalSocket?>(null)
     val backend = if (mode == ProbeMode.BACKEND) {
         UmlBackend(
             sendFrame = { line ->
-                synchronized(proc.outputStream) {
-                    proc.outputStream.write(line.toByteArray())
-                    proc.outputStream.flush()
+                val socket = transportSocket.get() ?: throw java.io.IOException("supervisor transport not connected")
+                synchronized(socket.outputStream) {
+                    socket.outputStream.write(line.toByteArray())
+                    socket.outputStream.flush()
                 }
             },
             onOutput = { id, stream, text ->
@@ -456,6 +488,37 @@ private fun runUmlBoot(
         )
     } else {
         null
+    }
+    val seenLines = java.util.Collections.synchronizedSet(HashSet<String>())
+    if (backend != null && supervisorSock != null) {
+        val backendClient = backend
+        val sockPath = supervisorSock.absolutePath
+        thread {
+            var connectedSocket: LocalSocket? = null
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+            while (System.nanoTime() < deadline && connectedSocket == null) {
+                try {
+                    connectedSocket = LocalSocket().apply {
+                        connect(LocalSocketAddress(sockPath, LocalSocketAddress.Namespace.FILESYSTEM))
+                    }
+                } catch (e: Exception) {
+                    Thread.sleep(250)
+                }
+            }
+            if (connectedSocket == null) {
+                log("UML_BACKEND_TRANSPORT_FAILED")
+                return@thread
+            }
+            transportSocket.set(connectedSocket)
+            log("UML_BACKEND_TRANSPORT_OK")
+            try {
+                connectedSocket.inputStream.bufferedReader().forEachLine { line ->
+                    backendClient.onLine(line.trimEnd('\r'))
+                }
+            } catch (e: Exception) {
+                if (proc.isAlive) log("BACKEND_TRANSPORT ${e.javaClass.simpleName}")
+            }
+        }
     }
     val reader =
         thread {
@@ -471,8 +534,10 @@ private fun runUmlBoot(
                     var idx = pending.indexOf('\n')
                     while (idx >= 0) {
                         val clean = pending.substring(0, idx).trimEnd('\r')
-                        val consumed = backend != null && backend.onLine(clean)
-                        if (!consumed && clean.isNotEmpty()) chunk.add(clean)
+                        if (clean.isNotEmpty()) {
+                            seenLines.add(clean)
+                            chunk.add(clean)
+                        }
                         pending = pending.substring(idx + 1)
                         idx = pending.indexOf('\n')
                     }
@@ -483,15 +548,18 @@ private fun runUmlBoot(
                     logLines(chunk)
                 }
                 val clean = pending.trimEnd('\r')
-                if (clean.isNotEmpty()) log(clean)
+                if (clean.isNotEmpty()) {
+                    seenLines.add(clean)
+                    log(clean)
+                }
             } catch (e: Exception) {
-                log("reader:${e.javaClass.simpleName}")
+                if (proc.isAlive) log("reader:${e.javaClass.simpleName}")
             }
         }
     thread {
         try {
             proc.outputStream.use { out ->
-                out.write((bootstrap ?: probeCommands(debian, extra)).toByteArray())
+                if (mode != ProbeMode.BACKEND) out.write(probeCommands(debian, extra).toByteArray())
                 out.flush()
                 while (proc.isAlive) {
                     Thread.sleep(250)
@@ -506,14 +574,18 @@ private fun runUmlBoot(
         if (proc.isAlive) {
             log("HOST_RSS ${hostRssKb()}")
             log("HOST_PSS ${hostPssKb()}")
+            log("HOST_PSS_DEBUG ${hostPssDebug()}")
         }
     }
     if (backend != null) {
         try {
+            runBackendStages(backend, proc, seenLines, net, log)
             runBackendTest(backend, log)
+            log("HOST_PSS ${hostPssKb()}")
+            log("HOST_PSS_DEBUG ${hostPssDebug()}")
         } catch (e: Exception) {
             log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
-            proc.destroyForcibly()
+            proc.destroy()
         }
     }
     val timeoutSeconds = when (mode) {
@@ -524,8 +596,11 @@ private fun runUmlBoot(
     val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
     if (!finished) {
         log("TIMEOUT destroying")
-        proc.destroyForcibly()
-        proc.waitFor(5, TimeUnit.SECONDS)
+        proc.destroy()
+        if (!proc.waitFor(5, TimeUnit.SECONDS)) {
+            proc.destroyForcibly()
+            proc.waitFor(5, TimeUnit.SECONDS)
+        }
     }
     reader.join(5000)
     onProcess(null)
@@ -543,9 +618,78 @@ private fun awaitSnapshot(backend: UmlBackend, id: String, needle: String, secon
     return out
 }
 
-private fun runBackendTest(backend: UmlBackend, log: (String) -> Unit) {
+private fun awaitSeen(seen: Set<String>, marker: String, seconds: Long): Boolean {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
+    while (System.nanoTime() < deadline) {
+        if (marker in seen) return true
+        Thread.sleep(100)
+    }
+    return marker in seen
+}
+
+private fun runBackendStages(
+    backend: UmlBackend,
+    proc: Process,
+    seen: Set<String>,
+    net: UmlNetConfig?,
+    log: (String) -> Unit,
+) {
+    fun sendLine(line: String) {
+        synchronized(proc.outputStream) {
+            proc.outputStream.write((line + "\n").toByteArray())
+            proc.outputStream.flush()
+        }
+    }
+    var shellReady = false
+    val shellDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+    while (!shellReady && System.nanoTime() < shellDeadline) {
+        sendLine("echo UML_SHELL_READY")
+        shellReady = awaitSeen(seen, "UML_SHELL_READY", 1)
+    }
+    if (!shellReady) {
+        log("UML_BACKEND_STAGE_SHELL_FAILED")
+        throw IllegalStateException("guest shell not ready")
+    }
+    log("UML_BACKEND_STAGE_SHELL_OK")
+    sendLine("stty -echo; PS1=''; echo 0 > /proc/sys/kernel/printk; echo UML_STAGE_TTY_OK")
+    if (!awaitSeen(seen, "UML_STAGE_TTY_OK", 10)) {
+        log("UML_BACKEND_STAGE_TTY_FAILED")
+        throw IllegalStateException("tty stage not acknowledged")
+    }
+    log("UML_BACKEND_STAGE_TTY_OK")
+    if (net != null) {
+        synchronized(proc.outputStream) {
+            proc.outputStream.write(umlNetConfigScript(net).toByteArray())
+            proc.outputStream.flush()
+        }
+        if (!awaitSeen(seen, "UML_NET_END", 60)) {
+            log("UML_BACKEND_STAGE_NET_FAILED")
+            throw IllegalStateException("network stage not acknowledged")
+        }
+        log("UML_BACKEND_STAGE_NET_OK")
+    }
+    sendLine("dpkg -i /dev/ubdc > /tmp/sup.log 2>&1 && echo UML_STAGE_SUPERVISOR_INSTALLED || echo UML_STAGE_SUPERVISOR_FAILED")
+    var installed = false
+    var failed = false
+    val debDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
+    while (System.nanoTime() < debDeadline && !installed && !failed) {
+        installed = "UML_STAGE_SUPERVISOR_INSTALLED" in seen
+        failed = "UML_STAGE_SUPERVISOR_FAILED" in seen
+        if (!installed && !failed) Thread.sleep(100)
+    }
+    if (!installed) {
+        if (failed) sendLine("cat /tmp/sup.log")
+        Thread.sleep(500)
+        log("UML_BACKEND_STAGE_SUPERVISOR_FAILED")
+        throw IllegalStateException("supervisor deb install failed")
+    }
+    log("UML_BACKEND_STAGE_SUPERVISOR_OK")
+    sendLine("exec /usr/lib/debai/uml-supervisor.pl /dev/ttyS64")
     backend.hello.get(30, TimeUnit.SECONDS)
     log("UML_BACKEND_HELLO_OK")
+}
+
+private fun runBackendTest(backend: UmlBackend, log: (String) -> Unit) {
     val execJob = backend.exec(
         "pwd; printf '%s\\n' \"\$UMLTESTVAR\"",
         env = mapOf("UMLTESTVAR" to "backend-ok"),

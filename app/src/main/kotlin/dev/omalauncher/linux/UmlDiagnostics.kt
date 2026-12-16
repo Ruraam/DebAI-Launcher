@@ -34,6 +34,17 @@ internal fun probeDebupDisk(dir: File): File {
     return block
 }
 
+internal fun probeSupervisorDisk(dir: File, deb: ByteArray): File {
+    val block = File(dir, "supervisor.ubd")
+    RandomAccessFile(block, "rw").use { output ->
+        output.setLength(0)
+        output.write(deb)
+        output.setLength((deb.size + 511L) / 512 * 512)
+        output.fd.sync()
+    }
+    return block
+}
+
 internal fun umlDiagnostics(hasPackage: Boolean): String {
     val checks = """
         echo UML_DIAGNOSTICS_BEGIN
@@ -188,7 +199,7 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
             use Socket;
             socket(my ${'$'}s, AF_INET6, SOCK_STREAM, 0) or die "socket ${'$'}!";
             ${'$'}SIG{ALRM} = sub { die "timeout\n" }; alarm(5);
-            connect(${'$'}s, Socket::pack_sockaddr_in6("2606:4700:4700::1111", 443)) or die "connect ${'$'}!";
+            connect(${'$'}s, Socket::pack_sockaddr_in6(Socket::inet_pton(AF_INET6, "2606:4700:4700::1111"), 443)) or die "connect ${'$'}!";
             alarm(0);
         ' && echo UML_IPV6_DIRECT_TCP_OK || echo UML_IPV6_DIRECT_TCP_FAILED
         $dns6Check

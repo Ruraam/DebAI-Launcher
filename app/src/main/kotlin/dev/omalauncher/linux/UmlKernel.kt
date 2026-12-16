@@ -12,7 +12,10 @@ internal fun umlKernelCommand(
     rootfs: File,
     readOnlyMedia: File? = null,
     net: UmlNetConfig? = null,
+    supervisorMedia: File? = null,
+    supervisorSock: File? = null,
 ): ProcessBuilder {
+    require(supervisorSock == null || net != null) { "supervisor launcher needs a network config" }
     val hostRoot = File(dir, "hostfs")
     val tmp = File(dir, "tmp")
     for (folder in listOf(hostRoot, tmp)) {
@@ -33,20 +36,26 @@ internal fun umlKernelCommand(
         "hostfs=${hostRoot.absolutePath}",
     )
     if (readOnlyMedia != null) kernel.add("ubd1r=${readOnlyMedia.absolutePath}")
+    if (supervisorMedia != null) kernel.add("ubd2r=${supervisorMedia.absolutePath}")
     val command = if (net == null) {
         kernel
     } else {
-        mutableListOf(
-                File(nativeDir, "libumnet.so").absolutePath,
-                "--passt", File(nativeDir, "libumpasst.so").absolutePath,
-                "--mac", "02:00:00:00:00:01",
-                "--dns", net.dns4 ?: "none",
-                "--ipv6",
-                "--ipv6-addr", "fd00::2/64",
-                "--ipv6-gw", "fe80::1",
-                "--ipv6-dns", net.dns6 ?: "none",
-                "--",
-            ) + kernel
+        val launcher = mutableListOf(
+            File(nativeDir, if (supervisorSock != null) "libumlrun.so" else "libumnet.so").absolutePath,
+            "--passt", File(nativeDir, "libumpasst.so").absolutePath,
+            "--mac", "02:00:00:00:00:01",
+            "--dns", net.dns4 ?: "none",
+            "--ipv6",
+            "--ipv6-addr", "fd00::2/64",
+            "--ipv6-gw", "fe80::1",
+            "--ipv6-dns", net.dns6 ?: "none",
+        )
+        if (supervisorSock != null) {
+            launcher.add("--supervisor-sock")
+            launcher.add(supervisorSock.absolutePath)
+        }
+        launcher.add("--")
+        launcher + kernel
     }
     val builder = ProcessBuilder(command)
     builder.environment().apply {

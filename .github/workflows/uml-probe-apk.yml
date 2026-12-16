@@ -8,6 +8,9 @@ on:
     paths:
       - .github/workflows/uml-probe-apk.yml
       - patches/passt/passt-bionic.patch
+      - patches/uml/umnet-supervisor.patch
+      - guest/uml/supervisor.pl
+      - scripts/build-uml-supervisor-deb.sh
       - app/src/main/kotlin/dev/omalauncher/ui/settings/UmlProbeScreen.kt
       - app/src/main/kotlin/dev/omalauncher/linux/Uml*.kt
       - app/src/main/kotlin/dev/omalauncher/linux/RootfsTransfer.kt
@@ -151,6 +154,15 @@ jobs:
           TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           "$TOOL/clang" --target=aarch64-linux-android30 -O2 -Wall -Wextra -static -Wl,-z,max-page-size=16384 -o net-src/umnet_bionic net-src/umnet.c
 
+      - name: Build umlrun supervisor launcher
+        run: |
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p net-src/runbuild
+          cp net-src/umnet.c net-src/runbuild/umnet.c
+          cd net-src/runbuild
+          patch -p1 < "$GITHUB_WORKSPACE/patches/uml/umnet-supervisor.patch"
+          "$TOOL/clang" --target=aarch64-linux-android30 -O2 -Wall -Wextra -static -pthread -Wl,-z,max-page-size=16384 -o ../umlrun_bionic umnet.c
+
       - name: Build passt
         run: |
           TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -164,7 +176,7 @@ jobs:
       - name: Check helpers are app-executable
         run: |
           TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          for f in net-src/umnet_bionic net-src/passt_bionic; do
+          for f in net-src/umnet_bionic net-src/passt_bionic net-src/umlrun_bionic; do
             file "$f"
             if "$TOOL/llvm-readelf" -l "$f" | grep -q INTERP; then echo "$f has PT_INTERP"; exit 1; fi
             "$TOOL/llvm-readelf" -n "$f" | grep -qi android || { echo "$f has no Android ABI note"; exit 1; }
@@ -172,7 +184,7 @@ jobs:
               [ "$((align))" -ge 16384 ] || { echo "$f LOAD aligned $align"; exit 1; }
             done
           done
-          sha256sum net-src/umnet_bionic net-src/passt_bionic
+          sha256sum net-src/umnet_bionic net-src/passt_bionic net-src/umlrun_bionic
 
       - name: Upload net helpers
         uses: actions/upload-artifact@v4
@@ -181,6 +193,7 @@ jobs:
           path: |
             net-src/umnet_bionic
             net-src/passt_bionic
+            net-src/umlrun_bionic
           if-no-files-found: error
 
   apk:
@@ -231,10 +244,18 @@ jobs:
           cp "$(find uml-kernel -name 'stub_exe-bionic' -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumlstub.so
           cp "$(find uml-net -name umnet_bionic -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumnet.so
           cp "$(find uml-net -name passt_bionic -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumpasst.so
+          cp "$(find uml-net -name umlrun_bionic -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumlrun.so
           cp "$(find uml-rootfs -name rootfs.ext4 -type f | head -n 1)" app/src/main/assets/uml/rootfs.ext4
-          chmod 755 app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so
-          file app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so
-          sha256sum app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/assets/uml/rootfs.ext4
+          chmod 755 app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/jniLibs/arm64-v8a/libumlrun.so
+          file app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/jniLibs/arm64-v8a/libumlrun.so
+          sha256sum app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/jniLibs/arm64-v8a/libumlrun.so app/src/main/assets/uml/rootfs.ext4
+
+      - name: Build UML supervisor deb asset
+        run: |
+          mkdir -p app/src/main/assets/uml
+          scripts/build-uml-supervisor-deb.sh 0.1.0 app/src/main/assets/uml/supervisor.deb
+          ls -lh app/src/main/assets/uml/supervisor.deb
+          sha256sum app/src/main/assets/uml/supervisor.deb
 
       - name: Install the NDK and cmake
         run: |

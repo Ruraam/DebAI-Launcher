@@ -3,6 +3,7 @@ package dev.omalauncher.ui.settings
 import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
+import dev.omalauncher.linux.probeSupervisorDisk
 import dev.omalauncher.linux.umlNetConfigScript
 import dev.omalauncher.linux.umlOnlineScript
 import dev.omalauncher.linux.UmlManifest
@@ -154,6 +155,12 @@ class UmlDiskTest {
         assertTrue("UML_DNS_DIRECT_OK" in net)
         assertTrue("UML_IPV4_DIRECT_TCP_OK" in net)
         assertTrue("UML_IPV6_DIRECT_TCP_OK" in net)
+        assertTrue("Socket::inet_pton(AF_INET6, \"2606:4700:4700::1111\")" in net)
+        assertFalse("pack_sockaddr_in6(\"2606" in net)
+        val deb = byteArrayOf(1, 2, 3, 4, 5)
+        val supervisorBlock = probeSupervisorDisk(folder.root, deb)
+        assertEquals(512L, supervisorBlock.length())
+        assertTrue(supervisorBlock.readBytes().copyOf(5).contentEquals(deb))
         assertTrue("stty -echo" in probeCommands(true))
         assertTrue("Error-Mode=any update" in online)
         assertTrue("UML_APT_UPDATE_SKIPPED" in online)

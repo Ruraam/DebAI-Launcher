@@ -8,14 +8,6 @@ internal data class BackendExecResult(val stdout: String, val stderr: String, va
 
 internal class BackendJob(val id: String, val future: CompletableFuture<BackendExecResult>)
 
-internal fun umlBackendBootstrap(supervisorPerl: String): String = """
-    stty -echo 2>/dev/null; PS1=''
-    cat > /tmp/uml-supervisor.pl <<'UMLSVC_EOF'
-    $supervisorPerl
-    UMLSVC_EOF
-    exec perl /tmp/uml-supervisor.pl
-""".trimIndent() + "\n"
-
 internal class UmlBackend(
     private val sendFrame: (String) -> Unit,
     private val onOutput: (id: String, stream: String, text: String) -> Unit = { _, _, _ -> },

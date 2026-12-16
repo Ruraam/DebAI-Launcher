@@ -45,6 +45,25 @@ class UmlKernelTest {
     }
 
     @Test
+    fun supervisorCommandUsesUmlrunWithSocketAndSecondMedia() {
+        val dir = folder.newFolder("probe-sup")
+        val disk = folder.newFile("disk-sup")
+        val native = folder.newFolder("lib-sup")
+        val media = folder.newFile("supervisor.deb")
+        val sock = File(dir, "supervisor.sock")
+        val command = umlKernelCommand(
+            native, dir, disk,
+            net = UmlNetConfig("192.0.2.1", null),
+            supervisorMedia = media,
+            supervisorSock = sock,
+        ).command()
+        assertEquals(File(native, "libumlrun.so").absolutePath, command[0])
+        assertEquals(sock.absolutePath, command[command.indexOf("--supervisor-sock") + 1])
+        assertTrue(command.contains("ubd2r=${media.absolutePath}"))
+        assertTrue(command.none { it == File(native, "libumnet.so").absolutePath })
+    }
+
+    @Test
     fun guestDnsRejectsAnythingThatIsNotAnIpAddress() {
         val config = selectGuestDns(listOf("1.2.3.4; rm -rf /", "2001:db8::1%wlan0", "10.0.0.1", "not-an-ip"))
         assertEquals("10.0.0.1", config.dns4)

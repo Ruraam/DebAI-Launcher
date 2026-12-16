@@ -52,12 +52,4 @@ class UmlBackendTest {
         backend.quit()
         assertTrue("\"t\":\"quit\"" in decodeFrame(sent.last()))
     }
-
-    @Test
-    fun bootstrapCarriesSupervisorAndExecsIt() {
-        val script = umlBackendBootstrap("PERL_SRC_LINE")
-        assertTrue("cat > /tmp/uml-supervisor.pl <<'UMLSVC_EOF'" in script)
-        assertTrue("PERL_SRC_LINE" in script)
-        assertTrue(script.trimEnd().endsWith("exec perl /tmp/uml-supervisor.pl"))
-    }
 }
