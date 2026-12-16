@@ -462,3 +462,46 @@ a loose `/proc` grep — now requires the default route on `vec0`),
 a Perl error inside one IPv6 diagnostic of an earlier appended
 session, and cumulative-log readability (rotation added above
 4 MiB; early `initcall_debug` sessions remain in old shared logs).
+
+## Backend v0 failure at c67ceef3 and the staged/dedicated fix (2026-12-16)
+
+Maintainer-reported from `uml-probe (5).log`: ordinary boot and network
+diagnostics still pass on `c67ceef3` (same markers as `744ac779`,
+Debup `network_ok: true`, quota 59/60), but the backend boot times out
+with no `UML_BACKEND_HELLO_OK`: the supervisor heredoc is written to
+the console before the guest shell is ready, the script body mixes
+with kernel messages, `/bin/sh` starts with job control off, and the
+probe dies on `TimeoutException` (`EXIT=1`). The exact byte-loss point
+was not proven from that log alone, so the fix instruments every
+stage instead of raising timeouts:
+
+- The supervisor is no longer injected as a 6.5 KB heredoc. It ships
+  as the Debian package `debai-uml-supervisor` (`scripts/build-uml-supervisor-deb.sh`,
+  `guest/uml/supervisor.pl`, Depends: perl-base/bash/coreutils/util-linux),
+  built into the shared recipe image via `dpkg --root` in
+  `build-debian-rootfs.sh` for new installs, and delivered to existing
+  disks on the validated secondary-media path (`ubd2r`, same pattern as
+  the Debup media). Updates after that ride APT/Debup; no image rebuild
+  for a supervisor update.
+- Boot is staged and acknowledged per step:
+  `UML_BACKEND_STAGE_SHELL_OK` (shell proven responsive by repeated
+  ready probes), `_TTY_OK` (echo off, prompt empty, console printk
+  level 0), `_NET_OK` (existing net script to `UML_NET_END`),
+  `_SUPERVISOR_OK` (dpkg result explicit, failure prints the install
+  log), then exec with no further console input.
+- The protocol channel is now the dedicated serial line: the launcher
+  derived from pinned `umnet.c` (`patches/uml/umnet-supervisor.patch`,
+  thread-relayed) gives the guest `ssl0=fd:N` (`/dev/ttyS64`, minor
+  start 64 verified in the pinned ssl driver) and exposes a Unix socket
+  in the probe dir; Android connects with `LocalSocket`. Kernel
+  messages stay on the console, frames never mix with them. The relay
+  was smoke-tested locally with fake kernel/passt (bidirectional,
+  including guest bytes sent before the client connects — those stay
+  buffered in the socketpair instead of being read and dropped).
+- `pack_sockaddr_in6` now receives `Socket::inet_pton` output (packed
+  16-byte address), fixing the remaining Perl error in the IPv6 direct
+  probe. Termination on failure is SIGTERM first (umnet reaps the
+  kernel group), then SIGKILL. PSS sampling logs raw first cmdline
+  tokens (`HOST_PSS_DEBUG`) and a late sample after the backend test;
+  totals still must not be read as certain while passt/stubs are
+  non-dumpable (see above).

@@ -312,23 +312,27 @@ sonde avant généralisation :
    `umnet … -- linux …` et les diagnostics réseau valident le transport
    de bout en bout. Le canal est la console (`con0=fd:0,fd:1`), lignes
    préfixées par des marqueurs.
-2. **Superviseur console v0.** Sous `init=/bin/sh` inchangé, la sonde
-   adresse déjà des blocs de commandes à marqueurs uniques avec code de
-   sortie. Généraliser ce patron en protocole de lignes (`id`, charge
-   utile, `END <id> <exit>`) suffit pour `process`, `terminate` (groupe
-   de processus invité) et l’arrêt propre, sans nouveau binaire natif.
-   Les `printk` parasites sont filtrés par identifiant, jamais devinés.
-3. **Canal dédié.** La console mélange noyau, écho et PTY interactif.
-   Le backend durable déplace le superviseur sur une seconde ligne
-   série portée par un descripteur hérité (`con1=ssl…fd:N`, patron
-   identique au transport vector `fd` : le lanceur de l’application
-   crée la paire, le guest y voit `/dev/ttyS1`, la console reste libre
-   pour le terminal). Le lanceur devient un petit binaire natif maison
-   (extension d’`umnet` : paires vector + superviseur, enfants passt,
-   pompes bornées dans le temps), et l’application lui parle par un
-   socket Unix dans son répertoire privé. Un noyau Generic-Net2 pourra
-   comparer vsock (`CONFIG_VSOCKETS`, désactivé dans Generic et
-   Generic-Net) sur mesures, pas avant.
+2. **Superviseur en paquet Debian, boot étagé (v0.1, cette livraison).**
+   Le superviseur Perl cœur est empaqueté `debai-uml-supervisor`
+   (recette commune pour les nouvelles images, média secondaire `ubd2r`
+   pour les disques existants) au lieu d’être réinjecté en heredoc
+   console — l’injection avant que le shell soit prêt a fait échouer
+   le premier boot backend matériel. Le démarrage est acquitté par
+   étapes (`UML_BACKEND_STAGE_*` : shell prouvé → tty/printk coupé →
+   réseau → installation du paquet → `exec`), chaque étape attend son
+   marqueur avant la suivante. Protocole trames JSON+base64, jobs
+   parallèles, `kill` par groupe, PTY `script(1)`.
+3. **Canal série dédié (`ssl0=fd:N`, `/dev/ttyS64`).** Le noyau épinglé
+   expose le canal `fd` générique et le pilote ssl place `ssl0` en
+   minor 64, sans collision avec la console (`ttyS0`). Le launcher
+   `uml-run` (dérivé d’umnet épinglé par
+   `patches/uml/umnet-supervisor.patch`, thread relais borné) crée la
+   paire superviseur, ajoute `ssl0=fd:N` à la ligne du noyau et expose
+   un socket Unix dans le répertoire privé que l’application joint en
+   `LocalSocket` ; les messages du noyau restent sur la console. Le
+   relais a été fumé-testé localement (les octets guest émis avant la
+   connexion client restent bufferisés dans la socketpair). Vsock
+   reste une comparaison ultérieure sur mesures, pas avant.
 4. **Bascule des consommateurs.** Commandes, tâches Linux, terminal
    PTY (PTY créé dans le guest, octets et `SIGWINCH` transportés),
    shells OWL, `SessionBus` puis agents un par un, derrière

@@ -43,21 +43,23 @@ Déjà mutualisés sur `LinuxEngine` (Codex, commits antérieurs) :
 
 ## Backend UML permanent — v0 sonde (cette livraison)
 
-Premier pas du superviseur permanent, validé en sonde (bouton dédié) :
-une seule instance UML par boot, superviseur Perl **cœur Debian**
-(aucun paquet ajouté ; `JSON::PP`/`MIME::Base64`/`IO::Select`/`POSIX`
-sont dans l’image), installé au démarrage par l’amorce console puis
-`exec` en PID 1. Protocole trames JSON+base64 sur la console
-(`con0=fd:0,fd:1`, aucun port réseau) : requêtes identifiées exécutées
-en parallèle (foreground setsid par commande, flux stdout/stderr
-streamés, code de sortie ou `-signal`), `kill` par groupe,
-`ping`, `quit` (sync + reboot syscall), PTY via `script(1)` avec
-taille initiale (resize en session : non encore — trame `pwin`
-répondue en erreur explicite). Le client Kotlin (`UmlBackend.kt`) est
-le futur cœur du backend `LinuxEngine` ; il n’est pas encore raccordé
-aux consommateurs (PRoot reste le moteur ordinaire) — l’étape suivante
-est le canal dédié (seconde ligne série ou lanceur natif) et la
-bascule commande par commande selon la matrice ci-dessus.
+Superviseur permanent en sonde (bouton dédié), corrigé après le premier
+échec matériel (heredoc console avant shell prêt, aucun hello) :
+paquet Debian interne `debai-uml-supervisor` (Perl cœur uniquement,
+`guest/uml/supervisor.pl`) intégré à la recette commune pour les
+nouvelles images et livré aux disques existants par le média
+secondaire `ubd2r` (patron Debup), boot étagé acquitté par marqueurs
+(shell → tty/printk → réseau → installation → exec). Le protocole
+trames JSON+base64 passe désormais par le canal série dédié
+`ssl0=fd:N` (`/dev/ttyS64`) via le launcher `uml-run` dérivé d’umnet
+(`patches/uml/umnet-supervisor.patch`, thread relais vers un socket
+Unix applicatif `LocalSocket`) : les messages du noyau restent sur la
+console, les trames ne s’y mélangent plus. Requêtes parallèles, flux
+streamés, `kill` par groupe, `ping`, `quit` propre, PTY `script(1)`
+(taille initiale ; resize en session toujours en erreur explicite).
+Le client Kotlin (`UmlBackend.kt`) est le futur cœur du backend
+`LinuxEngine` ; il n’est pas encore raccordé aux consommateurs (PRoot
+reste le moteur ordinaire).
 
 Avec VPN et NextDNS activés (configuration validée matériellement),
 le DNS direct fonctionne (`198.18.53.53`), le DNS via le forwarder

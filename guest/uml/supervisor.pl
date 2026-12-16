@@ -1,3 +1,5 @@
+#!/usr/bin/perl
+# SPDX-License-Identifier: MIT
 use strict;
 use warnings;
 use IO::Handle;
@@ -15,7 +17,15 @@ my $stdin_buf = "";
 
 $SIG{PIPE} = 'IGNORE';
 STDOUT->autoflush(1);
-system("stty -echo 2>/dev/null");
+if (defined $ARGV[0]) {
+    system("stty -F $ARGV[0] raw -echo 2>/dev/null");
+    open(my $devfh, "+<", $ARGV[0]) or die "open $ARGV[0]: $!";
+    STDIN->fdopen($devfh, "<");
+    STDOUT->fdopen($devfh, ">");
+    STDOUT->autoflush(1);
+} else {
+    system("stty -echo 2>/dev/null");
+}
 
 sub emit {
     my ($frame) = @_;
