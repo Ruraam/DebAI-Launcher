@@ -43,7 +43,8 @@ jobs:
 
       - name: Fetch proot
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq libarchive-tools
+          sudo apt-get update -q || true
+          sudo apt-get install -yq libarchive-tools
           ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
           [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
           scripts/fetch-proot.sh
