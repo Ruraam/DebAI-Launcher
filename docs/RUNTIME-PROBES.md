@@ -183,38 +183,57 @@ terminal, benchmarks vs PRoot, SMP study and host RSS measurement
 follow from here; Zen/BKernel variants only after this reference
 stays green. PRoot remains the default engine throughout.
 
-## Probe rootfs selection and image import (2026-12-16)
+## Debian 13 probe handoff (2026-12-16)
 
-The probe page gains two explicit rootfs choices, plus import of an
-ext4 image through the Android file picker (the launcher's picker,
-which reaches the phone's storage):
+Hardware evidence above applies to BusyBox. Debian on the S24+ still
+needs two native boots. The probe keeps the Bionic kernel, stub, command
+line, open stdin and separate Android-private disks. Select Debian
+explicitly. There is no fallback to BusyBox and no download on APK update.
 
-- `BusyBox minimal`: uses the embedded busybox ext4 rootfs asset.
-- `Debian 13 ARM64`: uses the Debian 13 arm64 ext4 rootfs asset when
-  the build ships it; otherwise the picker import offers the image
-  (e.g. `/sdcard/Download/debian13-uml-arm64.ext4`, sha256
-  `a04ef1664c67264bf07c57c1153ca874a2c0ea18ab76d17c94af4dfe335226fd`)
-  and stores it as `debian13.ext4` in probe storage.
-- No choice: auto (Debian 13 asset if present, else busybox).
+### Inputs checked
 
-The bionic static kernel and stub are unchanged; the guest console
-commands already ask for `uname -a`, `id`, `cat /etc/os-release`
-and `poweroff -f`, so a Debian 13 boot is confirmed by its
-`/etc/os-release` and the UML kernel version in `uname -a`.
+- The disk inside the CI artifact `uml-debian-rootfs` from run 49775143807
+  matches both `/sdcard/Download/debian13-uml-arm64.ext4` and the copy in
+  `/root/work/debian13-image`. SHA-256
+  `a04ef1664c67264bf07c57c1153ca874a2c0ea18ab76d17c94af4dfe335226fd`.
+  This minimal disk lacks ps and the full Perl thread modules.
+- The other 768 MiB disk in `/tmp/opencode/release-assets` hashes to
+  `31d09a845b108488e7d46e051cf4ecf6d68b52004df3076dde66a7d2f513c80d`.
+  Both pass read-only e2fsck. The stable rootfs-v1.0.0 release contained
+  the latter checksum file alone for ext4. It was left untouched.
+- The experimental v1 disk uses the pinned rootfs-v1.0.0 tarball
+  `ecf853df42d6bea4bd7ee727b942d56729a76c8e6dcc7a67cf291f897f26ebd9`.
+  The staging extraction omits device nodes (devtmpfs), SSH host keys,
+  policy-rc.d and both APT root overrides. Two Perl hardlink inodes
+  inherited an Android owner during extraction under PRoot. Their UID
+  and GID were restored to the archive's 0:0 on a separate copy before
+  checking all allocated owners and running e2fsck -fn.
+- v1 gzip, 249887740 bytes, SHA-256
+  `4225de8d2351bb69a1f1dc51c007bee0d19a3b4bf6b41a7244cdbe185ee39c4b`.
+  Raw ext4, 1073741824 bytes, SHA-256
+  `3fc867da06fad98a50c7ff9d9a4cb10f6d1a591488b63e65e55c1a88350c23ed`.
+  Decompression reproduced the raw digest. OpenSSL verified the signature.
 
-The same page also gains download and update controls for the
-Debian 13 arm64 rootfs, fetched from the `rootfs-v1.0.0` GitHub
-release (asset `debian-trixie-arm64.ext4`, sha256 in
-`debian-trixie-arm64.ext4.sha256`):
+### Device acceptance
 
-- `Download Debian 13 ARM64` downloads the image into probe
-  storage as `debian13.ext4`, after checking free space and
-  verifying the SHA-256; the log reports each progress step.
-- `Start Debian` appears once the image is installed and boots
-  the guest with the Debian 13 rootfs.
-- `Check for rootfs update` compares the installed image's
-  SHA-256 with the release's.
-- An existing image is never overwritten by a download.
+1. Open Settings → UML probe → Debian 13 ARM64. Use Download on a fresh
+   probe. Cancel partway and press Download again. Check the logged
+   installed SHA-256 against the raw digest above. Manual import is a
+   separate trust decision for known local ext4 images. It checks the
+   superblock and logs the digest. Existing probe disks block both paths.
+2. Start Debian. Check actual output lines, ignoring echoed shell input.
+   Require `UML_BOOT_OK_MARKER`, the UML uname, uid 0, Debian 13, Bash,
+   glibc, ps output including PID 1, `UML_SIGNAL_OK`, `UML_FORK_EXEC_OK`,
+   `UML_THREADS_OK`, `UML_RW_OK`, `UML_READ_ONLY` and `EXIT=0`.
+   Debian lacks poweroff. The probe syncs, remounts / read-only and
+   requests poweroff through the guest ARM64 reboot syscall via Perl.
+   Timeout or forced termination fails the test.
+3. Start the same disk again without importing. Require the previous
+   results plus `UML_PERSIST_OK` before the new write. Share the log
+   file for both boots. Inspect kernel warnings and BUG lines.
+4. Only after this gate proceed to networking and APT. The disk is the
+   bootstrap stage. Launcher-managed Debup, agents and integration steps
+   still need guest validation. Never copy credentials from PRoot.
 
 ## Not attempted from the guest (and why)
 
@@ -226,8 +245,7 @@ release (asset `debian-trixie-arm64.ext4`, sha256 in
   guest context, not the Android app domain (Bionic, W^X, isolated
   process). Deferred to the Phase-2 isolated prototype app; upstream
   and wlinux evidence stands until then.
-- **Boot labelling**: no engine binary has been booted on this device
-  yet. Claims in `BENCHMARKS.md` remain `NOT MEASURED` for both
+- **Boot labelling**: only BusyBox has a recorded native boot. Claims in `BENCHMARKS.md` remain `NOT MEASURED` for both
   candidates.
 
 ## Phase 1 status (same branch)
@@ -241,3 +259,17 @@ fd, no engine memory cap, pty resize supported, no module loading);
 `Runtime.engine` exposes it. Existing consumers still take the concrete
 `Proot` type — migration per consumer happens with each prototype, not
 in a flag-day refactor.
+
+## Distribution checks, 2026-12-16
+
+GitHub Actions run 49797072962 passed on ARM64. Artifact 16998713313
+had ZIP SHA-256 `d9cb63605d1251ccb4f563d5f50cec10577bd8c0623542e7c75317a5759a37f0`.
+Its package manifest matched the pinned archive's 315 packages byte for
+byte. Its raw disk digest was
+`c844937a3d703701c71635de5ce6cc41d01d9b56b6a92a3cbafe0e90411b3b37`,
+distinct from the distributed v1. Both disks passed e2fsck -fn.
+The public uml-rootfs-v1 release returned HTTP 206 for bytes 0–1048575
+and 1048576–249887739. Curl resume reproduced both v1 digests above and
+the downloaded manifest verified with the pinned public key. These
+checks cover the release endpoint. Android download and boot still need
+the device acceptance run.

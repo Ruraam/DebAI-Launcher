@@ -98,3 +98,40 @@ sortir de `files/debian/`), puis joue les étapes journalisées
 (Debup upstream vérifié SHA-256) → keymap/cliamp. Un tarball bondé dans
 le stockage externe de l'app est accepté **seulement** s'il passe le même
 SHA-256.
+
+## Canal expérimental UML
+
+Le script `scripts/build-uml-image.sh` transforme une copie de l’archive
+vérifiée. Gzip permet une lecture en flux avec le JDK Android, sans
+bibliothèque native ni extraction dans le Linux actif. La sonde réserve
+la place du téléchargement restant, du disque brut et de 16 Mio de marge.
+Un fichier partiel nommé par le condensat compressé permet la reprise
+HTTP Range. Un retour 200 reprend depuis zéro. Le disque n’apparaît
+qu’après vérification des deux empreintes et du superbloc, avec création
+atomique d’un lien dans le même répertoire privé.
+
+Une publication UML utilise un numéro entier croissant sans trou et un
+tag distinct `uml-rootfs-vN` en préversion. Le manifeste ASCII terminé
+par LF contient, séparés par des espaces, le profil `uml1-arm64-trixie`,
+N, la taille et le SHA-256 du gzip, puis la taille et le SHA-256 du disque.
+Le profil 1 vise le noyau UML ARM64 de référence avec ext4, devtmpfs,
+ubd0 et /bin/sh comme init. La signature détachée `uml.manifest.sig`
+est une signature ECDSA P-256 DER sur SHA-256. La clé publique est
+épinglée dans UmlDisk.kt. La clé privée dédiée reste hors du dépôt,
+de la CI et des images. Ne jamais utiliser la clé APK à cette fin.
+Vérifier le manifeste et les deux condensats sur les octets publiés.
+Le contrôle des versions lit le numéro de l’installation initiale,
+car un disque utilisé change dès le premier démarrage.
+
+Pour agrandir un disque à terme, arrêter le guest et travailler sur une
+copie hors ligne, avec assez de place pour conserver l’original. Tester
+e2fsck, l’extension du fichier puis resize2fs sur cette copie dans un
+guest de maintenance. Valider le démarrage et le retour arrière avant
+toute activation. Cette opération reste hors de la sonde actuelle.
+
+Après validation du ZIP CI, extraire l’artefact dans un dossier de
+publication distinct. Exécuter `scripts/sign-uml-manifest.sh DOSSIER N CLÉ`.
+Ce script vérifie la clé épinglée, le gzip, le disque et ext4, remplace
+dans la copie du manifeste la version de construction par le numéro UML
+entier et refuse une seconde signature. Publier le gzip, son SHA-256, la
+liste des paquets, `uml.manifest` et `uml.manifest.sig` ensemble.
