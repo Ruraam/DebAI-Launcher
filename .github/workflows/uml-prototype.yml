@@ -134,3 +134,84 @@ jobs:
             stub_exe-bionic
             kernel/stub_exe-bionic.sha256
           if-no-files-found: error
+
+  build-bionic-net:
+    name: Build pinned UML arm64 kernel (bionic Generic-Net variant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout pinned linux-um-arm64
+        uses: actions/checkout@v4
+        with:
+          repository: zalexdev/linux-um-arm64
+          ref: 32e5e10b81d8882bdaf77b71e4106a941840c750
+          path: kernel
+
+      - name: Install build tools and NDK
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev dwarves cpio gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Create no-pie clang wrapper
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          cat > "$RUNNER_TEMP/clang-no-pie" <<EOF
+          #!/bin/sh
+          REAL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          for a in "\$@"; do case "\$a" in -c|-E|-S|-M|-MM) exec "\$REAL" "\$@";; esac; done
+          exec "\$REAL" "\$@" -no-pie
+          EOF
+          chmod +x "$RUNNER_TEMP/clang-no-pie"
+
+      - name: Configure bionic Generic-Net build
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
+          scripts/config --enable STATIC_LINK --enable UML_NET_VECTOR --enable IPV6
+          grep -q "CONFIG_STATIC_LINK=y" .config || { echo "STATIC_LINK not enabled"; exit 1; }
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+          grep -q "CONFIG_STATIC_LINK=y" .config
+          grep -q "CONFIG_LD_SCRIPT_STATIC=y" .config
+          grep -q "CONFIG_UML_NET_VECTOR=y" .config
+          grep -q "CONFIG_IPV6=y" .config
+
+      - name: Build bionic Generic-Net kernel
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          grep -E "CONFIG_STATIC_LINK=y|CONFIG_LD_SCRIPT_STATIC=y|CONFIG_UML_NET_VECTOR=y|CONFIG_IPV6=y" .config
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
+
+      - name: Record Generic-Net artifact
+        working-directory: kernel
+        run: |
+          cp .config uml-build-net.config
+          sha256sum uml-build-net.config
+          file linux
+          llvm-strip linux || strip linux || true
+          readelf -h linux | grep -q "Type:.*EXEC" || { echo "kernel is not ET_EXEC"; exit 1; }
+          if readelf -l linux | grep -q INTERP; then echo "kernel has PT_INTERP"; exit 1; fi
+          if readelf -d linux 2>/dev/null | grep -q NEEDED; then echo "kernel has dynamic dependencies"; exit 1; fi
+          sha256sum linux | tee linux-bionic-net.sha256
+          find . -maxdepth 8 -name 'stub_exe' -type f -exec cp {} ../stub_exe-bionic-net \;
+          test -s ../stub_exe-bionic-net
+          sha256sum ../stub_exe-bionic-net | tee stub_exe-bionic-net.sha256
+
+      - name: Upload Generic-Net kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-linux-arm64-bionic-net
+          path: |
+            kernel/linux
+            kernel/linux-bionic-net.sha256
+            kernel/uml-build-net.config
+            stub_exe-bionic-net
+            kernel/stub_exe-bionic-net.sha256
+          if-no-files-found: error
