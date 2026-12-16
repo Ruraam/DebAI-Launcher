@@ -1,0 +1,49 @@
+name: UML prototype kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build pinned UML arm64 kernel (glibc variant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout pinned linux-um-arm64
+        uses: actions/checkout@v4
+        with:
+          repository: zalexdev/linux-um-arm64
+          ref: 32e5e10b81d8882bdaf77b71e4106a941840c750
+          path: kernel
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld flex bison bc libssl-dev libelf-dev dwarves cpio
+
+      - name: Configure ARCH=um SUBARCH=arm64 defconfig
+        working-directory: kernel
+        run: make ARCH=um SUBARCH=arm64 LLVM=1 defconfig
+
+      - name: Build kernel
+        working-directory: kernel
+        run: make ARCH=um SUBARCH=arm64 LLVM=1 -j"$(nproc)"
+
+      - name: Record artifact
+        working-directory: kernel
+        run: |
+          file linux
+          sha256sum linux | tee linux.sha256
+          ./linux --version || true
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-linux-arm64-glibc
+          path: |
+            kernel/linux
+            kernel/linux.sha256
+          if-no-files-found: error
