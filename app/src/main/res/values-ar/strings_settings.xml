@@ -128,4 +128,8 @@
     <string name="settings_minutes_ago">منذ %1$d د</string>
     <string name="settings_hours_ago">منذ %1$d س</string>
     <string name="settings_days_ago">منذ %1$d ي</string>
+    <string name="settings_footer_version">DebAI-Launcher %1$s</string>
+    <string name="settings_footer_ruraam">Ruraam Technologies</string>
+    <string name="settings_footer_debup">Debup</string>
+    <string name="settings_footer_based_on">بناءً على OmaLauncher</string>
 </resources>

@@ -173,7 +173,7 @@ fun SettingsScreen(
             UpdatesBox(runtime, installed)
             if (installed) SetupUpdates(runtime)
             SettingsRows(rows)
-            CommunityChips(runtime, onHallOfFame)
+            CommunityChips(runtime, onLicenses)
         }
     }
 }
@@ -412,22 +412,48 @@ private fun ago(millis: Long): String {
 @Composable
 private fun CommunityChips(
     runtime: Runtime,
-    onHallOfFame: () -> Unit,
+    onLicenses: () -> Unit,
 ) {
     val context = LocalContext.current
     val stars = runtime.gitHubStars
     LaunchedEffect(Unit) {
         stars.check()
-        runtime.hallOfFame.refresh()
     }
-    FlowRow(
+    Column(
         Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CommunityChip(Icons.X, HallOfFame.AUTHOR_HANDLE) { context.openUrl(HallOfFame.AUTHOR_URL) }
-        CommunityChip(Icons.GitHub, "★ " + (stars.count?.let(GitHubStars::label) ?: "")) { context.openUrl(GitHubStars.REPO_URL) }
-        CommunityChip(Icons.X, stringResource(R.string.settings_hall_of_fame), onHallOfFame)
+        BasicText(
+            stringResource(R.string.settings_footer_version, BuildConfig.VERSION_NAME),
+            style = Mono.copy(color = Palette.accent, fontSize = TextSize.Item),
+        )
+        FlowRow(
+            Modifier.padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CommunityChip(Icons.GitHub, "★ " + (stars.count?.let(GitHubStars::label) ?: "")) { context.openUrl(GitHubStars.REPO_URL) }
+            CommunityChip(Icons.GitHub, stringResource(R.string.settings_footer_debup)) { context.openUrl(GitHubStars.DEBUP_URL) }
+            CommunityChip(Icons.Gear, stringResource(R.string.settings_footer_ruraam)) { context.openUrl(GitHubStars.RURAAM_URL) }
+        }
+        BasicText(
+            stringResource(R.string.settings_footer_based_on),
+            Modifier
+                .padding(top = 10.dp)
+                .clickable { context.openUrl(GitHubStars.UPSTREAM_URL) }
+                .takesPassedKeys()
+                .passesKeys(),
+            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+        )
+        BasicText(
+            stringResource(R.string.settings_licenses),
+            Modifier
+                .padding(top = 4.dp)
+                .clickable(onClick = onLicenses)
+                .takesPassedKeys()
+                .passesKeys(),
+            style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
+        )
     }
 }
 

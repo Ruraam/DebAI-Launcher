@@ -123,4 +123,8 @@
     <string name="settings_minutes_ago">%1$d phút trước</string>
     <string name="settings_hours_ago">%1$d giờ trước</string>
     <string name="settings_days_ago">%1$d ngày trước</string>
+    <string name="settings_footer_version">DebAI-Launcher %1$s</string>
+    <string name="settings_footer_ruraam">Ruraam Technologies</string>
+    <string name="settings_footer_debup">Debup</string>
+    <string name="settings_footer_based_on">Dựa trên OmaLauncher</string>
 </resources>

@@ -104,4 +104,8 @@
     <string name="settings_minutes_ago">เมื่อ %1$d นาทีที่แล้ว</string>
     <string name="settings_hours_ago">เมื่อ %1$d ชม. ที่แล้ว</string>
     <string name="settings_days_ago">เมื่อ %1$d วันที่แล้ว</string>
+    <string name="settings_footer_version">DebAI-Launcher %1$s</string>
+    <string name="settings_footer_ruraam">Ruraam Technologies</string>
+    <string name="settings_footer_debup">Debup</string>
+    <string name="settings_footer_based_on">อิงจาก OmaLauncher</string>
 </resources>

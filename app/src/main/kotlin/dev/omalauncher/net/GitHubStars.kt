@@ -44,11 +44,14 @@ class GitHubStars(
 
     internal companion object {
         const val TAG = "GitHubStars"
-        const val REPO_URL = "https://github.com/SimonSchubert/omalauncher"
-        const val API_URL = "https://api.github.com/repos/SimonSchubert/omalauncher"
+        const val REPO_URL = "https://github.com/Ruraam/DebAI-Launcher"
+        const val API_URL = "https://api.github.com/repos/Ruraam/DebAI-Launcher"
+        const val DEBUP_URL = "https://github.com/Ruraam/debup"
+        const val RURAAM_URL = "https://ruraam.github.io/"
+        const val UPSTREAM_URL = "https://github.com/SimonSchubert/omalauncher"
         const val CHECK_EVERY = 6 * 60 * 60_000L
-        private const val STARS = "stars"
-        private const val CHECKED_AT = "checked_at"
+        private const val STARS = "stars_debai"
+        private const val CHECKED_AT = "checked_at_debai"
 
         fun parse(json: String): Int? = runCatching { JSONObject(json).optInt("stargazers_count", -1) }.getOrNull()?.takeIf { it >= 0 }
 

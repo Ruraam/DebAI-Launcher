@@ -107,4 +107,8 @@
     <string name="settings_minutes_ago">před %1$d min</string>
     <string name="settings_hours_ago">před %1$d h</string>
     <string name="settings_days_ago">před %1$d d</string>
+    <string name="settings_footer_version">DebAI-Launcher %1$s</string>
+    <string name="settings_footer_ruraam">Ruraam Technologies</string>
+    <string name="settings_footer_debup">Debup</string>
+    <string name="settings_footer_based_on">Vychází z OmaLauncher</string>
 </resources>
