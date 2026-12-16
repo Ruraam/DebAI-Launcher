@@ -149,9 +149,10 @@ jobs:
 
       - name: Copy binaries
         run: |
-          cp uml-kernel/linux app/src/main/jniLibs/arm64-v8a/libuml.so
-          cp uml-kernel/stub_exe-bionic app/src/main/jniLibs/arm64-v8a/libumlstub.so
-          cp uml-rootfs/rootfs.ext4 app/src/main/assets/uml/rootfs.ext4
+          find uml-kernel uml-rootfs -type f | sort
+          cp "$(find uml-kernel -name linux -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libuml.so
+          cp "$(find uml-kernel -name 'stub_exe-bionic' -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumlstub.so
+          cp "$(find uml-rootfs -name rootfs.ext4 -type f | head -n 1)" app/src/main/assets/uml/rootfs.ext4
           chmod 755 app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so
           file app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so
           sha256sum app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/assets/uml/rootfs.ext4
