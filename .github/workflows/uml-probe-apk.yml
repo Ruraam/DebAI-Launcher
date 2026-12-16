@@ -33,21 +33,33 @@ jobs:
           echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
 
+      - name: Create no-pie clang wrapper
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          cat > "$RUNNER_TEMP/clang-no-pie" <<EOF
+          #!/bin/sh
+          REAL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
+          for a in "\$@"; do case "\$a" in -c|-E|-S|-M|-MM) exec "\$REAL" "\$@";; esac; done
+          exec "\$REAL" "\$@" -no-pie
+          EOF
+          chmod +x "$RUNNER_TEMP/clang-no-pie"
+
       - name: Configure bionic build
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
         run: |
-          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang -no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
           scripts/config --disable LD_SCRIPT_STATIC --enable LD_SCRIPT_DYN || true
-          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang -no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
           grep LD_SCRIPT .config || true
 
       - name: Build bionic kernel
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
-        run: make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang -no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
+        run: make ARCH=um SUBARCH=arm64 LLVM=1 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
 
       - name: Record kernel artifacts
         working-directory: kernel
