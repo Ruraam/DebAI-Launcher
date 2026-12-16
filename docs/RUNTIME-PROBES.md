@@ -1,0 +1,83 @@
+# Hardware probes — Phase 2/3 feasibility evidence (S24+, Exynos 2400)
+
+Status: first probes run 2026-12-16 from the guest shell (Python/ctypes,
+syscall-level). Read the context caveat before quoting any result.
+
+## Context and caveat (load-bearing)
+
+The probe processes are descendants of the launcher's terminal process:
+same app UID, inherited zygote seccomp filter (`Seccomp: 2` confirmed
+below), but their syscalls are **mediated by PRoot**, which translates
+path-bearing syscalls and does not implement every syscall (notably
+`execveat` empty-path and memfd seals). Therefore:
+
+- Results about the *host kernel and filters* (page size, HWCAP,
+  seccomp inheritance, `MFD_EXEC` availability, clone3 not being
+  SIGSYS-trapped) are meaningful.
+- Results about PRoot-unimplemented operations (`execveat` → ENOSYS,
+  `F_ADD_SEALS` → EPERM, guest-requested `PTRACE_SYSEMU` → EOPNOTSUPP)
+  are **PRoot artifacts, not host verdicts**. In particular gate G-P1
+  (sealed-memfd exec of a UML stub from the Android side) is **not
+  settled** by these probes: an in-app native probe (no PRoot in the
+  path) is required — planned as the first diagnostic of the isolated
+  Phase-3 prototype app, using the `LinuxEngine` surface from Phase 1.
+
+## Measured [M]
+
+| Probe | Result |
+|---|---|
+| `AT_PAGESZ` | 4096 |
+| `AT_HWCAP` | `0xefffffff` — SVE present, **PACA and PACB present** (Armv9 pointer authentication exposed to this process) |
+| `AT_HWCAP2` | `0x801af3ff` |
+| `/proc/self/status` | `Seccomp: 2` (filter active, inherited), `NoNewPrivs: 1`, `CapEff: 0` |
+| `memfd_create` plain | OK |
+| `memfd_create(MFD_EXEC=0x10)` | `EINVAL` — **host kernel 6.1 has no `MFD_EXEC`** (added in 6.3) [M] |
+| `mmap(PROT_EXEC)` on plain memfd | OK in this (PRoot-mediated) context |
+| `F_ADD_SEALS` (WRITE / WRITE+SHRINK+GROW) | `EPERM` under PRoot — inconclusive natively |
+| `execveat(fd, "", AT_EMPTY_PATH)` on memfd copy of `/bin/true` | `ENOSYS` under PRoot — inconclusive natively |
+| `clone3` (zeroed args, 88 bytes) | Not SIGSYS-trapped: returned a pid / `EINVAL` in the two children — the inherited filter does not kill on clone3 entry in this context |
+| `ptrace(PTRACE_ATTACH)` to own child | OK |
+| `ptrace(PTRACE_SYSEMU)` on own child | `EOPNOTSUPP` under PRoot — inconclusive natively (host 6.1 ≥ 5.3 has the feature; SELinux permission for our domain remains to probe in-app) |
+
+## What this decides today
+
+1. **Guest page size 4K** for the first UML build (host is 4K; userland alignment matches) — confirmed, no change.
+2. **PAC is live on this device** → the upstream Armv9 PAC-in-stub bug
+   class is relevant here; the UML branch contains the fix [V], and the
+   Phase-3 gate images must run on-device (not assumed from x86 CI).
+3. **SVE is exposed** — guest HWCAP will show it; no action needed, but
+   recorded for the config phase.
+4. **`MFD_EXEC` cannot be used on this host kernel** → if sealed-memfd
+   exec works at all natively it will be the pre-6.3 flavour (seals
+   without the exec flag) or not at all; the split-APK channel remains
+   the fallback in `RUNTIME-PACKAGING.md`. G-P1 stays open until the
+   in-app probe.
+5. **Seccomp inheritance is real but not clone3-hostile** in this
+   context — encouraging for both UML (needs clone/fork heavily) and
+   Wasmtime threading, still to be re-probed natively in-app.
+
+## Not attempted from the guest (and why)
+
+- **Building UML**: no C compiler exists in the guest userland, and a
+  kernel build is a cross-compile job for CI/dev machines (upstream:
+  x86_64 host + clang → aarch64 UML [V]), not a guest task. Deferred to
+  the Phase-3 isolated prototype with its own CI-built binary.
+- **Running Wasmtime/Unkernel in the guest**: that would test a glibc
+  guest context, not the Android app domain (Bionic, W^X, isolated
+  process). Deferred to the Phase-2 isolated prototype app; upstream
+  and wlinux evidence stands until then.
+- **Boot labelling**: no engine binary has been booted on this device
+  yet. Claims in `BENCHMARKS.md` remain `NOT MEASURED` for both
+  candidates.
+
+## Phase 1 status (same branch)
+
+`LinuxEngine` interface introduced (`linux/LinuxEngine.kt`):
+`prepare`, `process`, `ptyCommand`, `guestFile`, `guestPath`,
+`hostFile`, `stop`, `killAll`, plus `id`, `capabilities` and
+`rootfsDir`. PRoot implements it unchanged in behaviour (capabilities:
+native guest code, no guest kernel, no init system, Wayland via socket
+fd, no engine memory cap, pty resize supported, no module loading);
+`Runtime.engine` exposes it. Existing consumers still take the concrete
+`Proot` type — migration per consumer happens with each prototype, not
+in a flag-day refactor.

@@ -15,7 +15,22 @@ import kotlin.concurrent.thread
 
 class Proot(
     private val context: Context,
-) {
+) : LinuxEngine {
+    override val id: LinuxEngineId = LinuxEngineId.PROOT
+
+    override val capabilities: EngineCapabilities =
+        EngineCapabilities(
+            nativeGuestCode = true,
+            realGuestKernel = false,
+            initSystem = false,
+            waylandTransport = WaylandTransport.SOCKET_FD,
+            guestMemoryCapMiB = null,
+            supportsPtyResize = true,
+            supportsModuleLoading = false,
+        )
+
+    override val rootfsDir: File
+        get() = rootfs
     private val nativeDir = File(context.applicationInfo.nativeLibraryDir)
     val filesDir: File = context.filesDir
     val rootfs = File(filesDir, "debian")
@@ -86,7 +101,7 @@ class Proot(
     private val binds = fixedBinds + storageBinds
 
     /** Android's CJK font is the one file bound: the rootfs has only its empty stand-in, which the built-in terminal failed to read as a font. */
-    fun hostFile(guestPath: String): File {
+    override fun hostFile(guestPath: String): File {
         if (guestPath == GUEST_CJK_FONT && cjkFont.isFile) return cjkFont
         for ((guest, host) in binds) {
             if (guestPath == guest || guestPath.startsWith("$guest/")) return File(host, guestPath.removePrefix(guest).removePrefix("/"))
@@ -107,9 +122,9 @@ class Proot(
      * `..` stops at /, links are followed inside the guest. Null for a link in a loop or out of the
      * guest, so no path reaches the launcher's own files ([hostFile] is for paths of our own).
      */
-    fun guestFile(guestPath: String): File? = runCatching { guestFs.host(guestPath) }.getOrNull()
+    override fun guestFile(guestPath: String): File? = runCatching { guestFs.host(guestPath) }.getOrNull()
 
-    fun guestPath(host: File): String? {
+    override fun guestPath(host: File): String? {
         for ((guest, dir) in binds) {
             if (host.startsWith(dir)) return (guest + "/" + host.relativeTo(dir).path).trimEnd('/')
         }
@@ -117,7 +132,7 @@ class Proot(
     }
 
     /** Call once, before any guest runs. */
-    fun prepare() {
+    override fun prepare() {
         discardTmp()
         LauncherData.deleteTree(runtimeDir)
         runtimeDir.mkdirs()
@@ -153,7 +168,7 @@ class Proot(
         File(rootfs, "var/lib/dpkg/lock-frontend").delete()
     }
 
-    fun stop() {
+    override fun stop() {
         stopped = true
         killAll()
         releaseDpkg()
@@ -233,7 +248,7 @@ class Proot(
      * they go too, found by their executable, proot's loader. Our own
      * processes are the only ones whose /proc entries we can read.
      */
-    fun killAll() {
+    override fun killAll() {
         val proot = File(nativeDir, "libproot.so").path
         val loader = File(nativeDir, "libproot-loader.so").path
         for (dir in File("/proc").listFiles().orEmpty()) {
@@ -252,7 +267,7 @@ class Proot(
      * program and exits (VS Code's `code`) lost its window a moment after it opened. proot then stays until the last
      * of them is gone, and exits with that one's status instead of the script's. [killAll] ends them like any other.
      */
-    fun process(
+    override fun process(
         script: String,
         keepChildren: Boolean = false,
     ): ProcessBuilder {
@@ -274,7 +289,7 @@ class Proot(
         }
     }
 
-    fun ptyCommand(script: String): Pair<List<String>, List<String>> {
+    override fun ptyCommand(script: String): Pair<List<String>, List<String>> {
         val builder = process(script)
         return builder.command() to builder.environment().map { (name, value) -> "$name=$value" }
     }

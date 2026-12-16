@@ -39,6 +39,7 @@ import dev.omalauncher.linux.PhoneBridge
 import dev.omalauncher.linux.ComputerLink
 import dev.omalauncher.linux.DeviceSync
 import dev.omalauncher.linux.Apt
+import dev.omalauncher.linux.LinuxEngine
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.SessionBus
 import dev.omalauncher.linux.SystemUpdates
@@ -115,6 +116,7 @@ class Runtime(
     private val context: Context,
 ) {
     val proot = Proot(context)
+    val engine: LinuxEngine = proot
     val wm = WindowManager()
     val server = WaylandServer(proot.waylandSocket.path, wm).also { wm.server = it }
     private val guestImages = GuestImages(context, File(proot.tmpDir, "clipboard"), proot::guestPath)
