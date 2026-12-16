@@ -4,6 +4,7 @@ import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
 import dev.omalauncher.linux.probeSupervisorDisk
+import dev.omalauncher.linux.umlGuestInitScript
 import dev.omalauncher.linux.umlNetConfigScript
 import dev.omalauncher.linux.umlOnlineScript
 import dev.omalauncher.linux.UmlManifest
@@ -151,8 +152,13 @@ class UmlDiskTest {
         assertTrue("nameserver 2001:db8::1" in net)
         assertTrue("UML_IPV6_ADDR_OK" in net)
         assertTrue("UML_HTTPS6_OK" in net)
-        assertTrue("UML_DNS_VIA_PASST_OK" in net)
+        assertFalse("UML_DNS_VIA_PASST" in net)
         assertTrue("UML_DNS_DIRECT_OK" in net)
+        assertTrue("pack_sockaddr_in6(443," in net)
+        assertFalse("pack_sockaddr_in6(Socket::inet_pton" in net)
+        assertTrue("ip -6 route add default via fe80::1 dev vec0" in net)
+        assertTrue("UML_GUEST_INIT_OK" in probeCommands(true))
+        assertTrue("UML_STAGE_INIT_OK" in umlGuestInitScript("UML_STAGE_INIT_OK"))
         assertTrue("UML_IPV4_DIRECT_TCP_OK" in net)
         assertTrue("UML_IPV6_DIRECT_TCP_OK" in net)
         assertTrue("Socket::inet_pton(AF_INET6, \"2606:4700:4700::1111\")" in net)

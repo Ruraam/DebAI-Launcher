@@ -41,6 +41,7 @@ import dev.omalauncher.linux.probeDebupDisk
 import dev.omalauncher.linux.probeSupervisorDisk
 import dev.omalauncher.linux.selectGuestDns
 import dev.omalauncher.linux.umlDiagnostics
+import dev.omalauncher.linux.umlGuestInitScript
 import dev.omalauncher.linux.umlKernelCommand
 import dev.omalauncher.linux.umlManifest
 import dev.omalauncher.linux.umlNetConfigScript
@@ -389,9 +390,9 @@ private fun shutdown(debian: Boolean) =
 internal fun probeCommands(debian: Boolean, extra: String = ""): String {
     val common = "stty -echo 2>/dev/null; PS1=''\necho UML_BOOT_OK_MARKER\nuname -a\nid\ncat /etc/os-release\n"
     if (!debian) return common + shutdown(false)
+    val init = umlGuestInitScript()
     return common + """
-        export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-        mount -t proc proc /proc
+        $init
         bash --version
         getconf GNU_LIBC_VERSION
         ps -e -o pid,ppid,comm
@@ -446,9 +447,14 @@ private fun runUmlBoot(
     if (debian) validateUmlDisk(rootfs)
     log("rootfs=${rootfs.name}")
     if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
+    var supervisorDebSize = 0L
     val supervisorMedia = if (mode == ProbeMode.BACKEND) {
         runCatching {
             val deb = context.assets.open("uml/supervisor.deb").use { it.readBytes() }
+            supervisorDebSize = deb.size.toLong()
+            val sha = java.security.MessageDigest.getInstance("SHA-256").digest(deb)
+                .joinToString("") { "%02x".format(it) }
+            log("SUPERVISOR_DEB bytes=${deb.size} sha256=$sha")
             probeSupervisorDisk(dir, deb)
         }.getOrElse {
             log("MISSING_SUPERVISOR_DEB ${it.message}")
@@ -579,13 +585,24 @@ private fun runUmlBoot(
     }
     if (backend != null) {
         try {
-            runBackendStages(backend, proc, seenLines, net, log)
+            runBackendStages(backend, proc, seenLines, net, supervisorDebSize, log)
             runBackendTest(backend, log)
             log("HOST_PSS ${hostPssKb()}")
             log("HOST_PSS_DEBUG ${hostPssDebug()}")
         } catch (e: Exception) {
             log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
-            proc.destroy()
+            try {
+                if (backend.hello.isDone) {
+                    backend.quit()
+                } else {
+                    synchronized(proc.outputStream) {
+                        proc.outputStream.write(shutdown(debian).toByteArray())
+                        proc.outputStream.flush()
+                    }
+                }
+            } catch (ignored: Exception) {
+            }
+            if (!proc.waitFor(10, TimeUnit.SECONDS)) proc.destroy()
         }
     }
     val timeoutSeconds = when (mode) {
@@ -632,6 +649,7 @@ private fun runBackendStages(
     proc: Process,
     seen: Set<String>,
     net: UmlNetConfig?,
+    debSize: Long,
     log: (String) -> Unit,
 ) {
     fun sendLine(line: String) {
@@ -651,8 +669,33 @@ private fun runBackendStages(
         throw IllegalStateException("guest shell not ready")
     }
     log("UML_BACKEND_STAGE_SHELL_OK")
-    sendLine("stty -echo; PS1=''; echo 0 > /proc/sys/kernel/printk; echo UML_STAGE_TTY_OK")
-    if (!awaitSeen(seen, "UML_STAGE_TTY_OK", 10)) {
+    synchronized(proc.outputStream) {
+        proc.outputStream.write(umlGuestInitScript("UML_STAGE_INIT_OK").toByteArray())
+        proc.outputStream.flush()
+    }
+    var initOk = false
+    var initFailed = false
+    val initDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+    while (System.nanoTime() < initDeadline && !initOk && !initFailed) {
+        initOk = "UML_STAGE_INIT_OK" in seen
+        initFailed = "UML_STAGE_INIT_FAILED" in seen
+        if (!initOk && !initFailed) Thread.sleep(100)
+    }
+    if (!initOk) {
+        log("UML_BACKEND_STAGE_INIT_FAILED")
+        throw IllegalStateException("guest init failed")
+    }
+    log("UML_BACKEND_STAGE_INIT_OK")
+    sendLine("PS1=''; stty -echo && echo 0 > /proc/sys/kernel/printk && echo UML_STAGE_TTY_OK || echo UML_STAGE_TTY_FAILED")
+    var ttyOk = false
+    var ttyFailed = false
+    val ttyDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+    while (System.nanoTime() < ttyDeadline && !ttyOk && !ttyFailed) {
+        ttyOk = "UML_STAGE_TTY_OK" in seen
+        ttyFailed = "UML_STAGE_TTY_FAILED" in seen
+        if (!ttyOk && !ttyFailed) Thread.sleep(100)
+    }
+    if (!ttyOk) {
         log("UML_BACKEND_STAGE_TTY_FAILED")
         throw IllegalStateException("tty stage not acknowledged")
     }
@@ -668,7 +711,7 @@ private fun runBackendStages(
         }
         log("UML_BACKEND_STAGE_NET_OK")
     }
-    sendLine("dpkg -i /dev/ubdc > /tmp/sup.log 2>&1 && echo UML_STAGE_SUPERVISOR_INSTALLED || echo UML_STAGE_SUPERVISOR_FAILED")
+    sendLine("ls -l /dev/ubdc; head -c $debSize /dev/ubdc > /tmp/supervisor.deb && sha256sum /tmp/supervisor.deb && dpkg -i /tmp/supervisor.deb && echo UML_STAGE_SUPERVISOR_INSTALLED || echo UML_STAGE_SUPERVISOR_FAILED")
     var installed = false
     var failed = false
     val debDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
@@ -678,8 +721,6 @@ private fun runBackendStages(
         if (!installed && !failed) Thread.sleep(100)
     }
     if (!installed) {
-        if (failed) sendLine("cat /tmp/sup.log")
-        Thread.sleep(500)
         log("UML_BACKEND_STAGE_SUPERVISOR_FAILED")
         throw IllegalStateException("supervisor deb install failed")
     }

@@ -34,6 +34,19 @@ internal fun probeDebupDisk(dir: File): File {
     return block
 }
 
+internal fun umlGuestInitScript(okMarker: String = "UML_GUEST_INIT_OK"): String {
+    val failedMarker = okMarker.replace("OK", "FAILED")
+    return """
+        export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        mount -t proc proc /proc && echo $okMarker || echo $failedMarker
+        mount -t sysfs sysfs /sys 2>/dev/null || true
+        mkdir -p /dev/pts /run/user/0
+        mount -t devpts devpts /dev/pts 2>/dev/null || true
+        mount -t tmpfs tmpfs /run/user/0 2>/dev/null || true
+        cat /proc/mounts
+    """.trimIndent() + "\n"
+}
+
 internal fun probeSupervisorDisk(dir: File, deb: ByteArray): File {
     val block = File(dir, "supervisor.ubd")
     RandomAccessFile(block, "rw").use { output ->
@@ -126,17 +139,12 @@ private fun dnsQueryScript(server: String, ok: String, failed: String): String =
 internal fun umlNetConfigScript(net: UmlNetConfig): String {
     val dns4 = net.dns4?.let { "printf '%s\\n' 'nameserver $it' > /etc/resolv.conf\n" } ?: ""
     val dns6 = net.dns6?.let { "printf '%s\\n' 'nameserver $it' >> /etc/resolv.conf\n" } ?: ""
-    val dns6Check = if (net.dns6 != null) {
+    val dns6Check = if (net.dns6 != null || net.dns4 != null) {
         """
         timeout 10 getent ahostsv6 deb.debian.org && echo UML_DNS6_OK || echo UML_DNS6_FAILED
         """.trimIndent()
     } else {
         "echo UML_DNS6_NO_SERVER"
-    }
-    val dnsViaPasst = if (net.dns4 != null) {
-        dnsQueryScript("10.0.2.2", "UML_DNS_VIA_PASST_OK", "UML_DNS_VIA_PASST_FAILED")
-    } else {
-        "echo UML_DNS_VIA_PASST_SKIPPED"
     }
     val dnsDirect = net.dns4?.let { dnsQueryScript(it, "UML_DNS_DIRECT_OK", "UML_DNS_DIRECT_FAILED") }
         ?: "echo UML_DNS_DIRECT_SKIPPED"
@@ -145,6 +153,7 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
         if command -v ip >/dev/null 2>&1; then
           ip link set vec0 up && ip addr add 10.0.2.15/24 dev vec0 && ip route add default via 10.0.2.2 dev vec0 && echo UML_NET_V4_CONFIG_IP_OK && echo UML_NET_V4_CONFIG_OK || echo UML_NET_V4_CONFIG_FAILED
           ip -6 addr add fd00::2/64 dev vec0 && echo UML_IPV6_ADDR_IP_OK && echo UML_IPV6_ADDR_OK || echo UML_IPV6_ADDR_FAILED
+          ip -6 route add default via fe80::1 dev vec0 && echo UML_IPV6_ROUTE_STATIC_OK || echo UML_IPV6_ROUTE_STATIC_FAILED
         else
           perl -e '
             use Socket;
@@ -187,19 +196,20 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
         cat /etc/resolv.conf
         cat /proc/net/dev
         cat /proc/net/route
+        echo 2 > /proc/sys/net/ipv6/conf/vec0/accept_ra 2>/dev/null; cat /proc/sys/net/ipv6/conf/vec0/accept_ra
         for i in 1 2 3 4 5; do grep -q '^00000000000000000000000000000000 00' /proc/net/ipv6_route && break; sleep 1; done
         awk '$2 == "00" && $10 == "vec0" { found = 1 } END { exit !found }' /proc/net/ipv6_route && echo UML_IPV6_ROUTE_OK || echo UML_IPV6_ROUTE_FAILED
         cat /proc/net/ipv6_route
         cat /proc/net/if_inet6
         $dns6
-        $dnsViaPasst
         $dnsDirect
         timeout 8 perl -MIO::Socket::INET -e 'my ${'$'}s = IO::Socket::INET->new(PeerAddr => "1.1.1.1", PeerPort => 443, Proto => "tcp", Timeout => 5); die "connect ${'$'}!" unless ${'$'}s' && echo UML_IPV4_DIRECT_TCP_OK || echo UML_IPV4_DIRECT_TCP_FAILED
         timeout 8 perl -e '
             use Socket;
             socket(my ${'$'}s, AF_INET6, SOCK_STREAM, 0) or die "socket ${'$'}!";
             ${'$'}SIG{ALRM} = sub { die "timeout\n" }; alarm(5);
-            connect(${'$'}s, Socket::pack_sockaddr_in6(Socket::inet_pton(AF_INET6, "2606:4700:4700::1111"), 443)) or die "connect ${'$'}!";
+            my ${'$'}addr6 = Socket::inet_pton(AF_INET6, "2606:4700:4700::1111");
+            connect(${'$'}s, Socket::pack_sockaddr_in6(443, ${'$'}addr6)) or die "connect ${'$'}!";
             alarm(0);
         ' && echo UML_IPV6_DIRECT_TCP_OK || echo UML_IPV6_DIRECT_TCP_FAILED
         $dns6Check
