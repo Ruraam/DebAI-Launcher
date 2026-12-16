@@ -84,15 +84,17 @@ jobs:
         env:
           NDK: ${{ env.NDK }}
         run: |
-          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ defconfig
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang -no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
           scripts/config --disable LD_SCRIPT_STATIC --enable LD_SCRIPT_DYN || true
-          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang -no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
 
       - name: Build bionic kernel
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
-        run: make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ -j"$(nproc)"
+        run: |
+          grep LD_SCRIPT .config || true
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang -no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
 
       - name: Record bionic artifact
         working-directory: kernel
