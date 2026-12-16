@@ -1,5 +1,6 @@
 package dev.omalauncher.ui.settings
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.omalauncher.PickActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.ui.BracketAction
@@ -34,10 +36,13 @@ import dev.omalauncher.ui.takesPassedKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+
+private const val PICK_MS = 110_000L
 
 @Composable
 fun UmlProbeScreen(
@@ -48,8 +53,10 @@ fun UmlProbeScreen(
     val lines = remember { mutableStateListOf<String>() }
     var busy by remember { mutableStateOf(false) }
     var proc by remember { mutableStateOf<Process?>(null) }
+    var rootfsChoice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val logFile = remember { File(context.cacheDir, "uml-probe.log") }
+    val dir = remember { File(context.filesDir, "uml-probe").apply { mkdirs() } }
     fun log(line: String) {
         lines.add(line)
         while (lines.size > 2000) lines.removeAt(0)
@@ -59,6 +66,15 @@ fun UmlProbeScreen(
             // The on-screen log remains the record if the cache is unavailable.
         }
     }
+    fun ensureDebianRootfs() {
+        val debian = File(dir, "debian13.ext4")
+        if (debian.exists()) return
+        if (context.assets.getAssetNames().contains("uml/debian13.ext4")) return
+        scope.launch {
+            val target = importRootfs(context, runtime, dir, debian)
+            if (target != null) log("debian rootfs imported ${target.name}")
+        }
+    }
     OverlayPanel(stringResource(R.string.uml_probe_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
         FlowRow(
             Modifier.padding(top = 8.dp),
@@ -66,6 +82,25 @@ fun UmlProbeScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
+            BracketAction(
+                stringResource(R.string.uml_probe_rootfs_busybox),
+                if (rootfsChoice == "busybox") Palette.accent else Palette.muted,
+                Modifier
+                    .takesPassedKeys()
+                    .passesKeys(),
+            ) {
+                rootfsChoice = "busybox"
+            }
+            BracketAction(
+                stringResource(R.string.uml_probe_rootfs_debian13),
+                if (rootfsChoice == "debian13") Palette.accent else Palette.muted,
+                Modifier
+                    .takesPassedKeys()
+                    .passesKeys(),
+            ) {
+                rootfsChoice = "debian13"
+                ensureDebianRootfs()
+            }
             BracketAction(
                 stringResource(if (busy) R.string.packages_loading else R.string.uml_probe_boot),
                 Palette.accent,
@@ -77,7 +112,7 @@ fun UmlProbeScreen(
                     busy = true
                     scope.launch(Dispatchers.IO) {
                         try {
-                            runUmlBoot(context, { line -> log(line) }) { started -> proc = started }
+                            runUmlBoot(context, rootfsChoice, { line -> log(line) }) { started -> proc = started }
                         } catch (e: Exception) {
                             log("ERROR ${e.javaClass.simpleName}: ${e.message}")
                         } finally {
@@ -141,6 +176,7 @@ private fun hostRssKb(): String {
 
 private fun runUmlBoot(
     context: Context,
+    choice: String?,
     log: (String) -> Unit,
     onProcess: (Process?) -> Unit,
 ) {
@@ -165,20 +201,34 @@ private fun runUmlBoot(
             log("debian asset unavailable:${e.javaClass.simpleName}")
         }
     }
-    val rootfs =
-        if (debian.exists() && debian.length() > 0) {
-            log("rootfs=debian13.ext4")
-            debian
-        } else {
-            val busybox = File(dir, "rootfs.ext4")
-            if (!busybox.exists()) {
-                context.assets.open("uml/rootfs.ext4").use { input ->
-                    busybox.outputStream().use { output -> input.copyTo(output) }
-                }
-                log("busybox rootfs extracted bytes=${busybox.length()}")
+    val busybox = File(dir, "rootfs.ext4")
+    if (!busybox.exists()) {
+        try {
+            context.assets.open("uml/rootfs.ext4").use { input ->
+                busybox.outputStream().use { output -> input.copyTo(output) }
             }
-            busybox
+            log("busybox rootfs extracted bytes=${busybox.length()}")
+        } catch (e: Exception) {
+            log("busybox asset unavailable:${e.javaClass.simpleName}")
         }
+    }
+    val rootfs =
+        when (choice) {
+            null -> if (debian.exists() && debian.length() > 0) debian else busybox.takeIf { it.exists() && it.length() > 0 }
+            "busybox" -> busybox.takeIf { it.exists() && it.length() > 0 }
+            "debian13" -> debian.takeIf { it.exists() && it.length() > 0 }
+            else -> null
+        }
+    if (rootfs == null) {
+        val what = when (choice) {
+            "busybox" -> "BusyBox"
+            "debian13" -> "Debian 13"
+            else -> "rootfs"
+        }
+        log("no $what rootfs; import it with the image picker")
+        return
+    }
+    log("rootfs=${rootfs.name}")
     val builder =
         ProcessBuilder(
             kernel.absolutePath,
@@ -243,4 +293,29 @@ private fun runUmlBoot(
     reader.join(2000)
     onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
+}
+
+private suspend fun importRootfs(
+    context: Context,
+    runtime: Runtime,
+    dir: File,
+    target: File,
+): File? {
+    val picked = PickActivity.picked()
+    try {
+        context.startActivity(Intent(context, PickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: ActivityNotFoundException) {
+        return null
+    }
+    val uris = withTimeoutOrNull(PICK_MS) { picked.await() } ?: return null
+    if (uris.isEmpty()) return null
+    val uri = uris[0]
+    val src = withContext(Dispatchers.IO) { runtime.phoneFolders.copyIn(uri, dir) }
+    if (src != target) {
+        if (target.exists()) target.delete()
+        if (!src.renameTo(target)) {
+            src.copyTo(target, overwrite = true)
+        }
+    }
+    return target
 }

@@ -129,4 +129,6 @@
     <string name="uml_probe_missing">باینری هسته یا استاب UML در این بیلد وجود ندارد</string>
     <string name="uml_probe_stop">توقف</string>
     <string name="uml_probe_share">اشتراک گذاشتن گزارش</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

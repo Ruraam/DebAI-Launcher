@@ -183,6 +183,25 @@ terminal, benchmarks vs PRoot, SMP study and host RSS measurement
 follow from here; Zen/BKernel variants only after this reference
 stays green. PRoot remains the default engine throughout.
 
+## Probe rootfs selection and image import (2026-12-16)
+
+The probe page gains two explicit rootfs choices, plus import of an
+ext4 image through the Android file picker (the launcher's picker,
+which reaches the phone's storage):
+
+- `BusyBox minimal`: uses the embedded busybox ext4 rootfs asset.
+- `Debian 13 ARM64`: uses the Debian 13 arm64 ext4 rootfs asset when
+  the build ships it; otherwise the picker import offers the image
+  (e.g. `/sdcard/Download/debian13-uml-arm64.ext4`, sha256
+  `a04ef1664c67264bf07c57c1153ca874a2c0ea18ab76d17c94af4dfe335226fd`)
+  and stores it as `debian13.ext4` in probe storage.
+- No choice: auto (Debian 13 asset if present, else busybox).
+
+The bionic static kernel and stub are unchanged; the guest console
+commands already ask for `uname -a`, `id`, `cat /etc/os-release`
+and `poweroff -f`, so a Debian 13 boot is confirmed by its
+`/etc/os-release` and the UML kernel version in `uname -a`.
+
 ## Not attempted from the guest (and why)
 
 - **Building UML**: no C compiler exists in the guest userland, and a

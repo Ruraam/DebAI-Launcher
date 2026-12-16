@@ -115,4 +115,6 @@
     <string name="uml_probe_missing">O binário do kernel ou stub UML está ausente nesta compilação</string>
     <string name="uml_probe_stop">Parar</string>
     <string name="uml_probe_share">Partilhar registo</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox mínimo</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

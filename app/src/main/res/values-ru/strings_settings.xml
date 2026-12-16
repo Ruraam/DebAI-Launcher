@@ -116,4 +116,6 @@
     <string name="uml_probe_missing">В этой сборке отсутствует бинарный файл ядра или стаба UML</string>
     <string name="uml_probe_stop">Остановить</string>
     <string name="uml_probe_share">Поделиться журналом</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox минимальный</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

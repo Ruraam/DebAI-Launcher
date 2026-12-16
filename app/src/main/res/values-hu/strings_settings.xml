@@ -110,4 +110,6 @@
     <string name="uml_probe_missing">Hiányzik az UML kernel vagy stub bináris ebben a buildben</string>
     <string name="uml_probe_stop">Leállítás</string>
     <string name="uml_probe_share">Napló megosztása</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox minimális</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

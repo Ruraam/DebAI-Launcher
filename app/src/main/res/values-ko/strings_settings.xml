@@ -129,4 +129,6 @@
     <string name="uml_probe_missing">이 빌드에는 UML 커널 또는 스텁 바이너리가 없습니다</string>
     <string name="uml_probe_stop">중지</string>
     <string name="uml_probe_share">로그 공유</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox 최소</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

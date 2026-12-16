@@ -113,4 +113,6 @@
     <string name="uml_probe_missing">Biner kernel atau stub UML hilang di build ini</string>
     <string name="uml_probe_stop">Berhenti</string>
     <string name="uml_probe_share">Bagikan log</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

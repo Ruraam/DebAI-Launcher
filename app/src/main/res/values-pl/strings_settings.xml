@@ -132,4 +132,6 @@
     <string name="uml_probe_missing">W tej kompilacji brakuje binariów jądra lub stuba UML</string>
     <string name="uml_probe_stop">Zatrzymaj</string>
     <string name="uml_probe_share">Udostępnij dziennik</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox minimalny</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

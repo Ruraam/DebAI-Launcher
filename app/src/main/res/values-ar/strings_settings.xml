@@ -133,4 +133,6 @@
     <string name="uml_probe_missing">ثنائي نواة UML أو stub مفقود في هذا البناء</string>
     <string name="uml_probe_stop">إيقاف</string>
     <string name="uml_probe_share">مشاركة السجل</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

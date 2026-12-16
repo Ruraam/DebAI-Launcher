@@ -116,4 +116,6 @@
     <string name="uml_probe_missing">У цій збірці відсутній двійковий файл ядра або стаба UML</string>
     <string name="uml_probe_stop">Зупинити</string>
     <string name="uml_probe_share">Поділитися журналом</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox мінімальний</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

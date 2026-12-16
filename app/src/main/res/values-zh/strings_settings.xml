@@ -113,4 +113,6 @@
     <string name="uml_probe_missing">此构建缺少 UML 内核或存根二进制文件</string>
     <string name="uml_probe_stop">停止</string>
     <string name="uml_probe_share">分享日志</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox 最小</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>

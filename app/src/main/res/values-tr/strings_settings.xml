@@ -114,4 +114,6 @@
     <string name="uml_probe_missing">Bu derlemede UML çekirdek veya stub ikili dosyası eksik</string>
     <string name="uml_probe_stop">Durdur</string>
     <string name="uml_probe_share">Günlüğü paylaş</string>
+    <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
+    <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
 </resources>
