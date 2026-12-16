@@ -87,6 +87,33 @@ Android-app context, which remains the Phase-2 prototype gate.
   the next boot with the overlay changes (apt lists, installed jq,
   configured debup) intact; shutdown re-mounts it cleanly read-only.
 
+## UML ARM64 concrete attempt (2026-12-16)
+
+- **Build: success in CI.** Pinned `zalexdev/linux-um-arm64` commit
+  `32e5e10b81d8882bdaf77b71e4106a941840c750` built via
+  `.github/workflows/uml-prototype.yml` (`ARCH=um SUBARCH=arm64 LLVM=1`,
+  glibc variant): `linux` ELF aarch64, 74 MB with debug info,
+  SHA-256 `c7e786f0fba9b272de8f4f3d5fbd5916b55ff251ebd95a65406f9a24eaa0e8c9`.
+  Two CI dependency fixes were needed on the way (arm64 cross glibc
+  headers, `llvm-ar`). The author's bionic `harness/build-bionic.sh`
+  is not present in the pushed tree, so the bionic variant still needs
+  its build recipe reconstructed in the Phase-3 prototype.
+- **Boot in the guest: kernel reaches userspace launch, then
+  `ENOMEM`.** `./linux mem=256M rootfstype=hostfs rootflags=/ rw
+  init=/bin/sh` (and variants `seccomp=off`, `mem=64M`,
+  `init=/bin/true`) boots the 7.2.0-rc4 UML kernel on this device —
+  HWCAP masking logged, consoles up, `VFS: Mounted root (hostfs)` —
+  then panics: `Requested init /bin/sh failed (error -12)` in every
+  variant tried. Under PRoot mediation the stub/guest-process creation
+  cannot complete; this is a **nested-context artifact until proven
+  otherwise**, not a host verdict: the same binary in-app (no PRoot
+  above it) is the Phase-3 gate, exactly like G-P1. No guest userspace
+  command has run under UML on this device yet; benchmark columns stay
+  `NOT MEASURED`.
+- Next concrete step: isolated prototype app (own storage, no PRoot
+  rootfs reuse) running the bionic build natively; gate images from
+  upstream's harness adapted to marker-verdict boots.
+
 ## Not attempted from the guest (and why)
 
 - **Building UML**: no C compiler exists in the guest userland, and a
