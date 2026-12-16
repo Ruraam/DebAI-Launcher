@@ -202,6 +202,20 @@ commands already ask for `uname -a`, `id`, `cat /etc/os-release`
 and `poweroff -f`, so a Debian 13 boot is confirmed by its
 `/etc/os-release` and the UML kernel version in `uname -a`.
 
+The same page also gains download and update controls for the
+Debian 13 arm64 rootfs, fetched from the `rootfs-v1.0.0` GitHub
+release (asset `debian-trixie-arm64.ext4`, sha256 in
+`debian-trixie-arm64.ext4.sha256`):
+
+- `Download Debian 13 ARM64` downloads the image into probe
+  storage as `debian13.ext4`, after checking free space and
+  verifying the SHA-256; the log reports each progress step.
+- `Start Debian` appears once the image is installed and boots
+  the guest with the Debian 13 rootfs.
+- `Check for rootfs update` compares the installed image's
+  SHA-256 with the release's.
+- An existing image is never overwritten by a download.
+
 ## Not attempted from the guest (and why)
 
 - **Building UML**: no C compiler exists in the guest userland, and a

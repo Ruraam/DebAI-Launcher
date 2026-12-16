@@ -134,4 +134,7 @@
     <string name="uml_probe_share">Udostępnij dziennik</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimalny</string>
     <string name="uml_probe_rootfs_debian13">Debian 13 ARM64</string>
+    <string name="uml_probe_download_rootfs">Download Debian 13 ARM64</string>
+    <string name="uml_probe_start_debian">Start Debian</string>
+    <string name="uml_probe_check_rootfs_update">Check for rootfs update</string>
 </resources>
