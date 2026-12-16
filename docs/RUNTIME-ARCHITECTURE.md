@@ -1,5 +1,12 @@
 # Runtime architecture — a common engine interface around PRoot
 
+**Implementation update, 2026-12-16.** [UML integration audit](UML-INTEGRATION.md)
+records the shipped storage readers, current engine call sites and migration
+gates. The initial plans below describe earlier proposals. PRoot serves
+normal sessions while the experimental UML probe remains independent.
+The S24+ maintainer confirmed native Debian boot and persistence.
+
+
 Phase 0/1 design document. **No code changes in this phase**; PRoot stays
 the default engine and its behaviour is not modified. This document fixes
 the shape a future refactor must take, derived from the actual current

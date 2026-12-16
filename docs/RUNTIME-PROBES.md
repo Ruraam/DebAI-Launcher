@@ -185,8 +185,12 @@ stays green. PRoot remains the default engine throughout.
 
 ## Debian 13 probe handoff (2026-12-16)
 
-Hardware evidence above applies to BusyBox. Debian on the S24+ still
-needs two native boots. The probe keeps the Bionic kernel, stub, command
+The maintainer subsequently confirmed a native Debian 13 ARM64 boot
+and persistence across boots on the S24+. This is a hardware report.
+The raw Debian logs, precise APK hash and individual marker results
+were not supplied with the confirmation. The checklist below remains
+the regression procedure. See [the integration audit](UML-INTEGRATION.md)
+for the independent PTY, TCP and package gates. The probe keeps the Bionic kernel, stub, command
 line, open stdin and separate Android-private disks. Select Debian
 explicitly. There is no fallback to BusyBox and no download on APK update.
 
@@ -245,7 +249,7 @@ explicitly. There is no fallback to BusyBox and no download on APK update.
   guest context, not the Android app domain (Bionic, W^X, isolated
   process). Deferred to the Phase-2 isolated prototype app; upstream
   and wlinux evidence stands until then.
-- **Boot labelling**: only BusyBox has a recorded native boot. Claims in `BENCHMARKS.md` remain `NOT MEASURED` for both
+- **Boot labelling**: BusyBox has a detailed native boot record. The maintainer later confirmed Debian boot and persistence. Claims in `BENCHMARKS.md` remain `NOT MEASURED` for both
   candidates.
 
 ## Phase 1 status (same branch)
@@ -256,9 +260,7 @@ explicitly. There is no fallback to BusyBox and no download on APK update.
 `rootfsDir`. PRoot implements it unchanged in behaviour (capabilities:
 native guest code, no guest kernel, no init system, Wayland via socket
 fd, no engine memory cap, pty resize supported, no module loading);
-`Runtime.engine` exposes it. Existing consumers still take the concrete
-`Proot` type — migration per consumer happens with each prototype, not
-in a flag-day refactor.
+`Runtime.engine` exposes it. The [integration audit](UML-INTEGRATION.md) tracks which consumers now take LinuxEngine and which still require Proot.
 
 ## Distribution checks, 2026-12-16
 
@@ -271,8 +273,7 @@ distinct from the distributed v1. Both disks passed e2fsck -fn.
 The public uml-rootfs-v1 release returned HTTP 206 for bytes 0–1048575
 and 1048576–249887739. Curl resume reproduced both v1 digests above and
 the downloaded manifest verified with the pinned public key. These
-checks cover the release endpoint. Android download and boot still need
-the device acceptance run.
+checks cover the release endpoint. The separate hardware report above covers Debian boot and persistence.
 
 ## S24+ installation failure on cefc8217
 
@@ -291,3 +292,22 @@ download action. A complete v1 cache reports 249887740/249887740 archive
 bytes. Verify the raw digest, the directory ATOMIC_MOVE and the installed
 state. Repeat the two-boot test above. A subsequent APK update must
 preserve the same installed disk, including the guest persistence marker.
+
+## Shared installer and guest checks after 6fbedfd7
+
+The focused JVM run exercised the shared transfer with the signed v1
+release. It cancelled after 4,207,869 bytes, resumed the partial gzip,
+verified the expected raw disk hash, passed read-only e2fsck and skipped
+manifest lookup on reopen. A local shell check used a test media file in
+place of ubdb and confirmed the dpkg-deb extraction and Debup help path.
+The local APT simulation saw an already installed Debup 5.0.0. These
+are harness checks. Only the S24+ probe can validate the actual block
+device, devpts, loopback and package state in the UML guest.
+
+For the next device run, first verify an ordinary Debian boot on the
+existing disk with the new hostfs root and minimal host environment.
+Then select the PTY, network, APT and Debup diagnostic. Save the complete
+log through EXIT. Check anchored output lines against the
+[diagnostic table](UML-INTEGRATION.md). Keep a PRoot smoke run separate
+and include terminal exit, widget shell, drawer launch, package search,
+Wayland clipboard and app restart. No system upgrade is required.

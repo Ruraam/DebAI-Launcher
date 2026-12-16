@@ -32,6 +32,7 @@ import dev.omalauncher.linux.DiskPhase
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.probeDebupDisk
 import dev.omalauncher.linux.umlDiagnostics
+import dev.omalauncher.linux.umlKernelCommand
 import dev.omalauncher.linux.umlManifest
 import dev.omalauncher.linux.validateUmlDisk
 import dev.omalauncher.ui.BracketAction
@@ -353,28 +354,8 @@ private fun runUmlBoot(
     }
     if (debian) validateUmlDisk(rootfs)
     log("rootfs=${rootfs.name}")
-    val builder =
-        ProcessBuilder(
-            kernel.absolutePath,
-            "mem=256M",
-            "stub_exe=${stub.absolutePath}",
-            "ubd0=${rootfs.absolutePath}",
-            "root=/dev/ubda",
-            "rw",
-            "init=/bin/sh",
-            "initcall_debug",
-            "con=null",
-            "con0=fd:0,fd:1",
-        )
-    if (media != null) {
-        log("Debup 5.0.0: verified read-only /dev/ubdb")
-        builder.command().add("ubd1r=${media.absolutePath}")
-    }
-    builder.environment().apply {
-        put("TMPDIR", File(dir, "tmp").apply { mkdirs() }.absolutePath)
-        put("HOME", dir.absolutePath)
-    }
-    val proc = builder.redirectErrorStream(true).start()
+    if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
+    val proc = umlKernelCommand(nativeLib, dir, rootfs, media).start()
     onProcess(proc)
     val reader =
         thread {

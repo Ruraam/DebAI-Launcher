@@ -1,5 +1,12 @@
 # Runtime roadmap — embedded kernel without PRoot
 
+**Implementation update, 2026-12-16.** [UML integration audit](UML-INTEGRATION.md)
+records the shipped storage readers, current engine call sites and migration
+gates. The initial plans below describe earlier proposals. PRoot serves
+normal sessions while the experimental UML probe remains independent.
+The S24+ maintainer confirmed native Debian boot and persistence.
+
+
 Branch: `feat/linux-runtime-experimental` (documentation only at Phase 0;
 branched from the Debup 5.0 integration head while its final hardware
 validation is still the user's). PRoot is the default engine throughout;
