@@ -43,6 +43,9 @@ jobs:
           file linux
           sha256sum linux | tee linux.sha256
           ./linux --version || true
+          find . -maxdepth 4 -name 'stub_exe*' -type f -exec ls -lh {} +
+          find . -maxdepth 4 -name 'stub_exe' -type f -exec cp {} ../stub_exe \;
+          sha256sum ../stub_exe | tee stub_exe.sha256 || true
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4
@@ -51,4 +54,60 @@ jobs:
           path: |
             kernel/linux
             kernel/linux.sha256
+            stub_exe
+            kernel/stub_exe.sha256
+          if-no-files-found: error
+
+  build-bionic:
+    name: Build pinned UML arm64 kernel (bionic variant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout pinned linux-um-arm64
+        uses: actions/checkout@v4
+        with:
+          repository: zalexdev/linux-um-arm64
+          ref: 32e5e10b81d8882bdaf77b71e4106a941840c750
+          path: kernel
+
+      - name: Install build tools and NDK
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev dwarves cpio gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Configure bionic static build
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ defconfig
+          scripts/config --enable LD_SCRIPT_STATIC || true
+          make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+
+      - name: Build bionic kernel
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: make ARCH=um SUBARCH=arm64 LLVM=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" HOSTCC=clang HOSTCXX=clang++ -j"$(nproc)"
+
+      - name: Record bionic artifact
+        working-directory: kernel
+        run: |
+          file linux
+          sha256sum linux | tee linux-bionic.sha256
+          find . -maxdepth 4 -name 'stub_exe' -type f -exec cp {} ../stub_exe-bionic \;
+          sha256sum ../stub_exe-bionic | tee stub_exe-bionic.sha256 || true
+
+      - name: Upload bionic kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-linux-arm64-bionic
+          path: |
+            kernel/linux
+            kernel/linux-bionic.sha256
+            stub_exe-bionic
+            kernel/stub_exe-bionic.sha256
           if-no-files-found: error
