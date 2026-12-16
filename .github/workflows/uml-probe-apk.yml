@@ -80,7 +80,9 @@ jobs:
           cd work
           apt-get download busybox-static:arm64
           dpkg-deb -x busybox-static*.deb busybox
-          cp busybox/bin/busybox rootfs/bin/busybox
+          BB=$(find busybox -name busybox -type f | head -n 1)
+          test -n "$BB"
+          cp "$BB" rootfs/bin/busybox
           ln -s busybox rootfs/bin/sh
           ln -s busybox rootfs/bin/poweroff
           ln -s busybox rootfs/init
