@@ -182,8 +182,14 @@ en contexte liste a fait échouer le premier boot Generic-Net), tampons
 144 (décalages 8/24/40/56 vérifiés sur l’en-tête épinglé). Dans les deux
 cas la configuration reste statique — aucun client DHCP dans le guest —
 avec `/etc/resolv.conf` écrit depuis le DNS Android transmis par la
-console, l’adresse IPv6 `fd00::2/64` et la route par défaut venue du RA
-de passt (marqueurs séparés, plus affichage complet des tables).
+console, l’adresse IPv6 `fd00::2/64` — dont la phase DAD est attendue
+explicitement (flag `IFA_F_TENTATIVE` dans `/proc/net/if_inet6`,
+marqueurs `UML_IPV6_DAD_OK`/`_FAILED`/`_TIMEOUT`) avant tout test
+TCP/HTTPS, faute de quoi la sélection de source échoue en
+`EADDRNOTAVAIL` — et la route par défaut statique
+(`ip -6 route add default via fe80::1 dev vec0` quand `ip` est là,
+RA en repli), marqueurs séparés, plus affichage complet des tables.
+L’IPv6 ne conditionne jamais le démarrage ni APT.
 
 Les tests en ligne sont verrouillés sur les prérequis : route par
 défaut, résolution DNS et HTTPS Debian doivent réussir ensemble

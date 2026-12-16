@@ -554,3 +554,43 @@ Root causes established for this round:
   resolver is configured (a v4 nameserver can answer AAAA), and
   every IPv6 marker can fail separately from IPv4, which is
   unaffected.
+
+## Backend v0.2 hardware result at e944cc09 (2026-12-16)
+
+Maintainer-reported from `uml-probe (7).log` (6658 cumulative lines):
+NET mode and Debup remain green; the backend now reaches
+`STAGE_INIT` but reports `UML_BACKEND_STAGE_INIT_FAILED` while the
+log shows `# UML_STAGE_INIT_OK` with `/proc`, `/sys`, `/dev/pts` and
+`/run/user/0` all mounted. Cause: the dash prompt prefixes genuine
+output lines with `# `, and the Kotlin side matched whole lines in a
+set, so the emitted marker never equalled the expected string. The
+graceful-shutdown path is confirmed working (`UML_READ_ONLY`,
+`reboot: Power down`, `EXIT=0` — a clean kernel stop, while the
+backend test itself still failed; the two are now reported
+separately).
+
+Fix: markers are matched by a dedicated predicate — a line counts
+only if it *equals* the marker or ends with it within a two-character
+prompt allowance. Echoed input lines (full commands that merely
+contain `…_OK` or `…_FAILED` as substrings, the false-trigger risk
+pointed out in the report) are long and never match, while genuine
+prompt-prefixed emissions do. Regression tests reproduce the exact
+journal lines (`# UML_STAGE_INIT_OK`, the echoed mount command, the
+genuine FAILED line). The init marker is also emitted only at the
+end of the init sequence, after all mounts and the `/proc/mounts`
+dump, so `STAGE_INIT_OK` means init finished.
+
+IPv6 progresses on hardware (address assigned, static route works,
+AAAA resolves, `pack_sockaddr_in6` error gone) but TCP/HTTPS still
+fail with `Cannot assign requested address`, and `/proc/net/if_inet6`
+shows flag `40` on `fd00::2` — `IFA_F_TENTATIVE` during DAD. The
+diagnostic now waits for DAD to complete before any TCP/HTTPS test
+(up to ~10 s, polling the tentative bit), with distinct
+`UML_IPV6_DAD_OK` / `_FAILED` (address vanished) / `_TIMEOUT`
+markers, prints `ip -6 route get` source selection, and dumps recent
+`ndisc|dad|addrconf` kernel messages — so a tentative-address race,
+a DAD failure, an RA rejection, and plain host-network IPv6 absence
+are distinguishable in one log. IPv6 remains informational only:
+nothing gates boot, APT or Debup on it. The supervisor deb install
+was not reached in this run; with INIT fixed it is the next stage,
+now fully instrumented as described above.
