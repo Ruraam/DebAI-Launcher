@@ -149,6 +149,43 @@ class AptTest {
         )
     }
 
+    @Test fun policyPrefersRepositoryVersionOverInstalledStatusVersion() {
+        val out =
+            """
+            fastfetch:
+              Installed: 2.72.0
+              Candidate: 2.72.0
+              Version table:
+             *** 2.72.0 100
+                    100 /var/lib/dpkg/status
+                 2.40.4+dfsg-1 500
+                    500 https://deb.debian.org/debian trixie/main arm64 Packages
+            """.trimIndent()
+        assertEquals(mapOf("fastfetch" to "2.40.4+dfsg-1"), Apt.parsePolicy(out))
+    }
+
+    @Test fun readsQuotaAndHistoryTextFallbacks() {
+        assertEquals(4999 to 5000, Apt.parseQuotaText(" Remaining GitHub quota         : 4999/5000"))
+        assertEquals(null, Apt.parseQuotaText("no numbers here"))
+        val entries =
+            Apt.parseHistoryText(
+                "#4 2026-12-15T11:00:00Z update termscp 1.2.3-1 -> 1.2.4-1 [ok]\n" +
+                    "#5 2026-12-15T12:00:00Z remove extras 1.0 -> - [FAILED]",
+            )
+        assertEquals(2, entries.size)
+        assertEquals("termscp", entries[0].packageName)
+        assertEquals("1.2.4-1", entries[0].newVersion)
+        assertTrue(entries[0].success)
+        assertTrue(!entries[1].success)
+        assertEquals(null, entries[1].newVersion)
+    }
+
+    @Test fun installedSourceNamesTheRealOrigin() {
+        assertEquals(null, Apt.installedSourceOf(null, null))
+        assertEquals("APT", Apt.installedSourceOf("1.0", null))
+        assertEquals("Debup · fastfetch-cli/fastfetch", Apt.installedSourceOf("2.72.0", "fastfetch-cli/fastfetch"))
+    }
+
     @Test fun readsCandidateVersionsFromPolicy() {
         val out =
             """
