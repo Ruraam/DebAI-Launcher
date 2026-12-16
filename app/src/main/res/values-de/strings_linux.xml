@@ -346,8 +346,19 @@
     <string name="debup_updates_checked">zuletzt geprüft: %1$s</string>
     <string name="packages_update_plan_unavailable">Aktualisierungsplan in dieser Debup-Version nicht verfügbar</string>
     <string name="packages_config_token_replace">Token ersetzen</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup-Informationen</string>
     <string name="packages_config_quota_title">GitHub-Kontingent</string>
+    <string name="packages_detail_compat">Kompatibilität</string>
+    <string name="packages_compat_verified">Kompatibilität geprüft</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">prüft die Paketdatenbank auf Schäden</string>
+    <string name="packages_doctor_summary_half_configured">sucht nach halb installierten Paketen</string>
+    <string name="packages_doctor_summary_apt_lock">prüft, ob der Paketmanager frei ist</string>
+    <string name="packages_doctor_summary_sources_list">prüft die Form der verfolgten Quellen</string>
+    <string name="packages_doctor_summary_catalog">prüft, ob der eingebaute Katalog vorhanden ist</string>
+    <string name="packages_doctor_summary_github_api">prüft, ob das GitHub-API-Kontingent erreichbar ist</string>
+    <string name="packages_doctor_summary_history">prüft frühere Transaktionen auf Fehler</string>
+    <string name="packages_doctor_summary_transaction_plans">zählt ausstehende Pläne</string>
 </resources>

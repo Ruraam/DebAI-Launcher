@@ -340,8 +340,19 @@
     <string name="debup_updates_checked">Poslední kontrola: %1$s</string>
     <string name="packages_update_plan_unavailable">Plán aktualizace není v této verzi Debup k dispozici</string>
     <string name="packages_config_token_replace">Nahradit token</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Informace o Debup</string>
     <string name="packages_config_quota_title">Kvóta GitHubu</string>
+    <string name="packages_detail_compat">Kompatibilita</string>
+    <string name="packages_compat_verified">Ověřená kompatibilita</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">Kontroluje poškození databáze balíčků</string>
+    <string name="packages_doctor_summary_half_configured">Hledá napůl nainstalované balíčky</string>
+    <string name="packages_doctor_summary_apt_lock">Kontroluje, zda správce balíčků není zaneprázdněn</string>
+    <string name="packages_doctor_summary_sources_list">Kontroluje tvar sledovaných zdrojů</string>
+    <string name="packages_doctor_summary_catalog">Kontroluje přítomnost vestavěného katalogu</string>
+    <string name="packages_doctor_summary_github_api">Kontroluje dosažitelnost kvóty GitHub API</string>
+    <string name="packages_doctor_summary_history">Kontroluje minulé transakce na selhání</string>
+    <string name="packages_doctor_summary_transaction_plans">Počítá plány čekající na použití</string>
 </resources>

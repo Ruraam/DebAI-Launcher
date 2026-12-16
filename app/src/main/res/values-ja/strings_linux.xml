@@ -340,8 +340,19 @@
     <string name="debup_updates_checked">最終確認: %1$s</string>
     <string name="packages_update_plan_unavailable">この Debup バージョンでは更新計画は利用できません</string>
     <string name="packages_config_token_replace">トークンを置換</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup 情報</string>
     <string name="packages_config_quota_title">GitHub クォータ</string>
+    <string name="packages_detail_compat">互換性</string>
+    <string name="packages_compat_verified">互換性を確認済み</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">パッケージデータベースの破損を確認</string>
+    <string name="packages_doctor_summary_half_configured">中途半端にインストールされたパッケージを確認</string>
+    <string name="packages_doctor_summary_apt_lock">パッケージマネージャが使用中でないか確認</string>
+    <string name="packages_doctor_summary_sources_list">追跡中のソースの形式を確認</string>
+    <string name="packages_doctor_summary_catalog">組み込みカタログの存在を確認</string>
+    <string name="packages_doctor_summary_github_api">GitHub API クォータへの到達可能性を確認</string>
+    <string name="packages_doctor_summary_history">過去の取引の失敗を確認</string>
+    <string name="packages_doctor_summary_transaction_plans">適用待ちの計画数を数えます</string>
 </resources>

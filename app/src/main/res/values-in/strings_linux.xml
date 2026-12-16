@@ -341,8 +341,19 @@
     <string name="debup_updates_checked">Terakhir diperiksa: %1$s</string>
     <string name="packages_update_plan_unavailable">Rencana pembaruan tidak tersedia di versi Debup ini</string>
     <string name="packages_config_token_replace">Ganti token</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Informasi Debup</string>
     <string name="packages_config_quota_title">Kuota GitHub</string>
+    <string name="packages_detail_compat">Kompatibilitas</string>
+    <string name="packages_compat_verified">Kompatibilitas terverifikasi</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">Memeriksa kerusakan database paket</string>
+    <string name="packages_doctor_summary_half_configured">Memeriksa paket yang setengah terinstal</string>
+    <string name="packages_doctor_summary_apt_lock">Memeriksa pengelola paket tidak sibuk</string>
+    <string name="packages_doctor_summary_sources_list">Memeriksa format sumber yang dilacak</string>
+    <string name="packages_doctor_summary_catalog">Memeriksa katalog bawaan tersedia</string>
+    <string name="packages_doctor_summary_github_api">Memeriksa kuota API GitHub dapat dijangkau</string>
+    <string name="packages_doctor_summary_history">Meninjau transaksi lalu untuk kegagalan</string>
+    <string name="packages_doctor_summary_transaction_plans">Menghitung rencana yang menunggu diterapkan</string>
 </resources>

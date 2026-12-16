@@ -355,8 +355,19 @@
     <string name="debup_updates_checked">Остання перевірка: %1$s</string>
     <string name="packages_update_plan_unavailable">План оновлення недоступний у цій версії Debup</string>
     <string name="packages_config_token_replace">Замінити токен</string>
-    <string name="packages_size_kb">%1$d КБ</string>
-    <string name="packages_size_mb">%1$d МБ</string>
+    <string name="packages_size_kb">%1$.1f КБ</string>
+    <string name="packages_size_mb">%1$.1f МБ</string>
     <string name="debup_config_info_title">Інформація про Debup</string>
     <string name="packages_config_quota_title">Квота GitHub</string>
+    <string name="packages_detail_compat">Сумісність</string>
+    <string name="packages_compat_verified">Сумісність перевірено</string>
+    <string name="packages_size_b">%1$d Б</string>
+    <string name="packages_doctor_summary_dpkg_audit">Перевіряє базу пакунків на пошкодження</string>
+    <string name="packages_doctor_summary_half_configured">Шукає напівустановлені пакунки</string>
+    <string name="packages_doctor_summary_apt_lock">Перевіряє, що менеджер пакунків вільний</string>
+    <string name="packages_doctor_summary_sources_list">Перевіряє форму відстежуваних джерел</string>
+    <string name="packages_doctor_summary_catalog">Перевіряє наявність вбудованого каталогу</string>
+    <string name="packages_doctor_summary_github_api">Перевіряє досяжність квоти API GitHub</string>
+    <string name="packages_doctor_summary_history">Переглядає минулі транзакції на помилки</string>
+    <string name="packages_doctor_summary_transaction_plans">Рахує плани, що очікують застосування</string>
 </resources>

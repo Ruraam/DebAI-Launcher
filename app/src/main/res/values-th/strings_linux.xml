@@ -325,8 +325,19 @@
     <string name="debup_updates_checked">ตรวจล่าสุด: %1$s</string>
     <string name="packages_update_plan_unavailable">แผนอัปเดตไม่พร้อมใน Debup เวอร์ชันนี้</string>
     <string name="packages_config_token_replace">แทนที่โทเค็น</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">ข้อมูล Debup</string>
     <string name="packages_config_quota_title">โควตา GitHub</string>
+    <string name="packages_detail_compat">ความเข้ากันได้</string>
+    <string name="packages_compat_verified">ยืนยันความเข้ากันได้แล้ว</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">ตรวจความเสียหายของฐานข้อมูลแพ็กเกจ</string>
+    <string name="packages_doctor_summary_half_configured">ตรวจแพ็กเกจที่ติดตั้งค้างไว้</string>
+    <string name="packages_doctor_summary_apt_lock">ตรวจว่าตัวจัดการแพ็กเกจว่างอยู่หรือไม่</string>
+    <string name="packages_doctor_summary_sources_list">ตรวจรูปแบบของแหล่งที่ติดตาม</string>
+    <string name="packages_doctor_summary_catalog">ตรวจว่ามีแค็ตตาล็อกในตัวอยู่หรือไม่</string>
+    <string name="packages_doctor_summary_github_api">ตรวจการเข้าถึงโควตา GitHub API</string>
+    <string name="packages_doctor_summary_history">ทบทวนธุรกรรมที่ผ่านมาเพื่อหาความล้มเหลว</string>
+    <string name="packages_doctor_summary_transaction_plans">นับแผนที่รอการนำไปใช้</string>
 </resources>

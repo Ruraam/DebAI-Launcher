@@ -350,8 +350,19 @@
     <string name="debup_updates_checked">Dernière vérification : %1$s</string>
     <string name="packages_update_plan_unavailable">Plan de mise à jour indisponible sur cette version de Debup</string>
     <string name="packages_config_token_replace">Remplacer le token</string>
-    <string name="packages_size_kb">%1$d Ko</string>
-    <string name="packages_size_mb">%1$d Mo</string>
+    <string name="packages_size_kb">%1$.1f Ko</string>
+    <string name="packages_size_mb">%1$.1f Mo</string>
     <string name="debup_config_info_title">Informations Debup</string>
     <string name="packages_config_quota_title">Quota GitHub</string>
+    <string name="packages_detail_compat">Compatibilité</string>
+    <string name="packages_compat_verified">Compatibilité vérifiée</string>
+    <string name="packages_size_b">%1$d o</string>
+    <string name="packages_doctor_summary_dpkg_audit">Vérifie que la base de paquets n’est pas endommagée</string>
+    <string name="packages_doctor_summary_half_configured">Recherche des paquets restés à moitié installés</string>
+    <string name="packages_doctor_summary_apt_lock">Vérifie que le gestionnaire de paquets est libre</string>
+    <string name="packages_doctor_summary_sources_list">Vérifie la forme des sources suivies</string>
+    <string name="packages_doctor_summary_catalog">Vérifie la présence du catalogue intégré</string>
+    <string name="packages_doctor_summary_github_api">Vérifie l’accès au quota de l’API GitHub</string>
+    <string name="packages_doctor_summary_history">Revoit les transactions passées pour chercher des échecs</string>
+    <string name="packages_doctor_summary_transaction_plans">Compte les plans en attente d’application</string>
 </resources>

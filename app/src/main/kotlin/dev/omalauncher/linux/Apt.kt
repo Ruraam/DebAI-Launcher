@@ -1,6 +1,7 @@
 package dev.omalauncher.linux
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
@@ -244,7 +245,13 @@ class Apt(
 
     suspend fun debupTracked(): Map<String, String> {
         trackedCache?.let { if (it.first == revision.intValue) return it.second }
-        val fetched = parseDebupList(output("dbp -l", timeoutSeconds = 60))
+        val fromJson = DebupJson.parseTrackedList(output("dbp --json list", timeoutSeconds = 60))
+        val fetched =
+            if (!fromJson.isNullOrEmpty()) {
+                fromJson
+            } else {
+                parseDebupList(output("dbp -l", timeoutSeconds = 60))
+            }
         trackedCache = revision.intValue to fetched
         return fetched
     }
@@ -290,6 +297,23 @@ class Apt(
         plan: PlanInfo,
         @StringRes action: Int,
     ): Boolean = run(plan.packageName, action, "dbp --json $command --apply ${shellQuote(plan.transactionId)}")
+
+    suspend fun guestArchitecture(): String {
+        val fromGuest =
+            output("dpkg --print-architecture", timeoutSeconds = 30)
+                .lineSequence()
+                .map { it.trim() }
+                .firstOrNull { it.isNotEmpty() }
+                .orEmpty()
+        if (fromGuest.isNotEmpty()) return normalizeArchitecture(fromGuest)
+        return normalizeArchitecture(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64")
+    }
+
+    suspend fun cancelPlan(transactionId: String): Boolean {
+        if (transactionId.isBlank()) return false
+        val out = output("dbp --json plan --cancel ${shellQuote(transactionId)}", timeoutSeconds = 60)
+        return DebupJson.parsePlanCancelled(out)
+    }
 
     private suspend fun planViaJob(
         name: String,

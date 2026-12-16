@@ -341,8 +341,19 @@
     <string name="debup_updates_checked">上次检查：%1$s</string>
     <string name="packages_update_plan_unavailable">此 Debup 版本中更新计划不可用</string>
     <string name="packages_config_token_replace">替换令牌</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup 信息</string>
     <string name="packages_config_quota_title">GitHub 配额</string>
+    <string name="packages_detail_compat">兼容性</string>
+    <string name="packages_compat_verified">兼容性已验证</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">检查软件包数据库是否损坏</string>
+    <string name="packages_doctor_summary_half_configured">检查是否存在安装未完成的软件包</string>
+    <string name="packages_doctor_summary_apt_lock">检查包管理器是否空闲</string>
+    <string name="packages_doctor_summary_sources_list">检查被跟踪源的格式</string>
+    <string name="packages_doctor_summary_catalog">检查内置目录是否存在</string>
+    <string name="packages_doctor_summary_github_api">检查 GitHub API 配额是否可达</string>
+    <string name="packages_doctor_summary_history">检查过往交易中的失败记录</string>
+    <string name="packages_doctor_summary_transaction_plans">统计等待应用的计划数量</string>
 </resources>

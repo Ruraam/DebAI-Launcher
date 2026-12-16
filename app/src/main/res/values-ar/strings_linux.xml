@@ -417,8 +417,19 @@
     <string name="debup_updates_checked">آخر فحص: %1$s</string>
     <string name="packages_update_plan_unavailable">خطة التحديث غير متاحة في إصدار Debup هذا</string>
     <string name="packages_config_token_replace">استبدال الرمز</string>
-    <string name="packages_size_kb">%1$d كيلوبايت</string>
-    <string name="packages_size_mb">%1$d ميغابايت</string>
+    <string name="packages_size_kb">%1$.1f كيلوبايت</string>
+    <string name="packages_size_mb">%1$.1f ميغابايت</string>
     <string name="debup_config_info_title">معلومات Debup</string>
     <string name="packages_config_quota_title">حصة GitHub</string>
+    <string name="packages_detail_compat">التوافق</string>
+    <string name="packages_compat_verified">تم التحقق من التوافق</string>
+    <string name="packages_size_b">%1$d بايت</string>
+    <string name="packages_doctor_summary_dpkg_audit">يتحقق من تلف قاعدة بيانات الحزم</string>
+    <string name="packages_doctor_summary_half_configured">يبحث عن حزم متوقفة في منتصف التثبيت</string>
+    <string name="packages_doctor_summary_apt_lock">يتحقق من أن مدير الحزم غير مشغول</string>
+    <string name="packages_doctor_summary_sources_list">يتحقق من صحة صيغة المصادر المتتبعة</string>
+    <string name="packages_doctor_summary_catalog">يتحقق من وجود الكتالوج المدمج</string>
+    <string name="packages_doctor_summary_github_api">يتحقق من الوصول إلى حصة واجهة GitHub</string>
+    <string name="packages_doctor_summary_history">يراجع المعاملات السابقة بحثًا عن إخفاقات</string>
+    <string name="packages_doctor_summary_transaction_plans">يعد الخطط المعلقة بانتظار التطبيق</string>
 </resources>

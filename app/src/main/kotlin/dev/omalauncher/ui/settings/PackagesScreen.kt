@@ -42,7 +42,14 @@ import dev.omalauncher.linux.JobState
 import dev.omalauncher.linux.LinuxUpdate
 import dev.omalauncher.linux.LinuxUpdates
 import dev.omalauncher.linux.Package
+import dev.omalauncher.linux.CompatState
+import dev.omalauncher.linux.SourceProvenance
+import dev.omalauncher.linux.filterByProvenance
+import dev.omalauncher.linux.matchesInstalledQuery
+import dev.omalauncher.linux.shouldBrowseCatalog
 import dev.omalauncher.linux.PlanInfo
+import dev.omalauncher.linux.compatState
+import dev.omalauncher.linux.normalizeArchitecture
 import dev.omalauncher.linux.UndoProposal
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -85,20 +92,15 @@ private enum class PackageCompatFilter {
     Incompatible,
 }
 
-private val DEVICE_ARCH: String =
-    when (Build.SUPPORTED_ABIS.firstOrNull()) {
-        "aarch64" -> "arm64"
-        "x86_64" -> "amd64"
-        "armeabi-v7a" -> "armhf"
-        "x86" -> "i386"
-        else -> Build.SUPPORTED_ABIS.firstOrNull()?.lowercase() ?: "arm64"
-    }
-
-private fun compatOf(pkg: Package): PackageCompatFilter =
-    when {
-        pkg.architectures.isEmpty() -> PackageCompatFilter.Unknown
-        DEVICE_ARCH in pkg.architectures || "all" in pkg.architectures -> PackageCompatFilter.Compatible
-        else -> PackageCompatFilter.Incompatible
+private fun compatOf(
+    pkg: Package,
+    deviceArch: String,
+    verifiedArch: String? = null,
+): PackageCompatFilter =
+    when (pkg.compatState(deviceArch, verifiedArch)) {
+        CompatState.DeclaredCompatible, CompatState.VerifiedCompatible -> PackageCompatFilter.Compatible
+        CompatState.Unknown -> PackageCompatFilter.Unknown
+        CompatState.DeclaredIncompatible -> PackageCompatFilter.Incompatible
     }
 
 private fun stateOf(
@@ -140,13 +142,14 @@ internal fun ColumnScope.PackagesContent(
     initialQuery: String = "",
     preferCompatible: Boolean = false,
     embedded: Boolean = false,
+    installedOnly: Boolean = false,
 ) {
     val apt = runtime.apt
     val scope = rememberCoroutineScope()
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
-    var tab by remember { mutableStateOf(initialTab) }
+    var tab by remember(initialTab) { mutableStateOf(initialTab) }
     var stateFilter by remember { mutableStateOf(PackageStateFilter.All) }
-    var compatFilter by remember { mutableStateOf(if (preferCompatible) PackageCompatFilter.Compatible else PackageCompatFilter.All) }
+    var compatFilter by remember(preferCompatible) { mutableStateOf(if (preferCompatible) PackageCompatFilter.Compatible else PackageCompatFilter.All) }
     var filtersOpen by remember { mutableStateOf(false) }
     var browseCategory by remember { mutableStateOf<String?>(null) }
     var browseArch by remember { mutableStateOf<String?>(null) }
@@ -158,9 +161,17 @@ internal fun ColumnScope.PackagesContent(
     var updating by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
     val revision = apt.revision.intValue
-    val browse = query.isBlank() && tab == PackageTab.Debup
+    val deviceArch by produceState(
+        normalizeArchitecture(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64"),
+        revision,
+    ) { value = apt.guestArchitecture() }
+    val browse = shouldBrowseCatalog(installedOnly, query, tab == PackageTab.Debup)
     var loaded by remember { mutableStateOf<Pair<String, List<Package>>?>(null) }
+    LaunchedEffect(revision, installedOnly) {
+        if (installedOnly) loaded = "" to apt.installed()
+    }
     LaunchedEffect(query, revision, browse) {
+        if (installedOnly) return@LaunchedEffect
         val q = query.trim()
         if (q.isNotEmpty()) delay(350)
         if (q.isEmpty() && !browse) {
@@ -174,7 +185,7 @@ internal fun ColumnScope.PackagesContent(
             loaded = q to (streamed ?: apt.search(q, aptOnly))
         }
     }
-    val searching = loaded?.first != query.trim()
+    val searching = !installedOnly && loaded?.first != query.trim()
     val aptTotal by produceState<Int?>(null, revision, query.isBlank(), browse) {
         value = if (query.isBlank() && !browse) apt.statsAptTotal() else null
     }
@@ -220,7 +231,7 @@ internal fun ColumnScope.PackagesContent(
             fun countFor(filter: PackageStateFilter): Int =
                 sourceFiltered.count { stateOf(it, null) == filter }
             fun compatCountFor(filter: PackageCompatFilter): Int =
-                sourceFiltered.count { compatOf(it) == filter }
+                sourceFiltered.count { compatOf(it, deviceArch) == filter }
             fun categoryLabelRes(category: String): Int =
                 when (category) {
                     "browser" -> R.string.packages_category_browser
@@ -593,12 +604,21 @@ internal fun ColumnScope.PackagesContent(
             Spacer(Modifier.padding(bottom = 8.dp))
         }
         val list = loaded?.second.orEmpty()
-        val sourceFiltered =
-            when (tab) {
-                PackageTab.All -> list
-                PackageTab.Apt -> list.filter { it.debupRepo == null }
-                PackageTab.Debup -> list.filter { it.debupRepo != null }
+        val effectiveList =
+            if (installedOnly) {
+                list.filter { matchesInstalledQuery(it, query) }
+            } else {
+                list
             }
+        val sourceFiltered =
+            filterByProvenance(
+                effectiveList,
+                when (tab) {
+                    PackageTab.All -> SourceProvenance.All
+                    PackageTab.Apt -> SourceProvenance.Apt
+                    PackageTab.Debup -> SourceProvenance.Debup
+                },
+            )
         val browseFiltered =
             if (browse) {
                 sourceFiltered
@@ -611,7 +631,7 @@ internal fun ColumnScope.PackagesContent(
             if (compatFilter == PackageCompatFilter.All) {
                 browseFiltered
             } else {
-                browseFiltered.filter { compatOf(it) == compatFilter }
+                browseFiltered.filter { compatOf(it, deviceArch) == compatFilter }
             }
         val shown =
             if ((query.isBlank() && !browse) || stateFilter == PackageStateFilter.All) {
@@ -623,7 +643,7 @@ internal fun ColumnScope.PackagesContent(
             }
         val sortedShown =
             shown.sortedBy { pkg ->
-                when (compatOf(pkg)) {
+                when (compatOf(pkg, deviceArch)) {
                     PackageCompatFilter.Compatible -> 0
                     PackageCompatFilter.All, PackageCompatFilter.Unknown -> 1
                     PackageCompatFilter.Incompatible -> 2
@@ -632,7 +652,7 @@ internal fun ColumnScope.PackagesContent(
         val status =
             when {
                 searching -> stringResource(if (query.isBlank()) R.string.packages_loading else R.string.packages_searching)
-                browse -> stringResource(R.string.packages_tab_count, stringResource(R.string.packages_tab_debup), shown.size)
+                browse -> pluralStringResource(R.plurals.packages_results, shown.size, shown.size)
                 query.isBlank() -> stringResource(R.string.packages_installed, sourceFiltered.size)
                 shown.isEmpty() -> stringResource(R.string.packages_none)
                 else -> pluralStringResource(R.plurals.packages_results, shown.size, shown.size)
@@ -653,6 +673,7 @@ internal fun ColumnScope.PackagesContent(
                     state = apt.states[pkg.name] ?: JobState.Idle,
                     update = update,
                     browse = browse,
+                    deviceArch = deviceArch,
                     onOpen = {
                         detailFor = pkg
                         detailAutoPlan = false
@@ -682,6 +703,7 @@ internal fun ColumnScope.PackagesContent(
             apt = apt,
             autoStartPlan = detailAutoPlan,
             browse = browse,
+            deviceArch = deviceArch,
             onDismiss = {
                 detailFor = null
                 detailAutoPlan = false
@@ -776,7 +798,7 @@ private fun HistoryCard(
             } else {
                 actionLabel
             }
-        BasicText(typeText, Modifier.padding(top = 2.dp), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 1)
+        BasicText(typeText, Modifier.padding(top = 2.dp), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 2)
         DetailLine(
             stringResource(R.string.packages_detail_version),
             "${entry.oldVersion ?: "-"} → ${entry.newVersion ?: "-"}",
@@ -932,6 +954,7 @@ private fun PackageDetailOverlay(
     apt: Apt,
     autoStartPlan: Boolean = false,
     browse: Boolean = false,
+    deviceArch: String,
     onDismiss: () -> Unit,
     onApplyPlan: suspend (PlanInfo) -> Boolean,
     onInstall: () -> Unit,
@@ -942,6 +965,17 @@ private fun PackageDetailOverlay(
     var planning by remember(pkg.name, pkg.debupRepo) { mutableStateOf(false) }
     var fallbackIntent by remember(pkg.name, pkg.debupRepo) { mutableStateOf<String?>(null) }
     val detailScope = rememberCoroutineScope()
+    fun cancelPreparedPlan() {
+        val prepared = plan
+        plan = null
+        if (prepared != null) {
+            detailScope.launch { apt.cancelPlan(prepared.transactionId) }
+        }
+    }
+    fun dismissCancellingPlan() {
+        if (plan != null) cancelPreparedPlan()
+        onDismiss()
+    }
     fun startPlan() {
         val removeIntent = pkg.installed && !pkg.updateAvailable && update == null
         planning = true
@@ -976,7 +1010,7 @@ private fun PackageDetailOverlay(
         }
         inspectLoaded = true
     }
-    OverlayPanel(pkg.name, onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true, onBack = onDismiss) {
+    OverlayPanel(pkg.name, onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true, onBack = { dismissCancellingPlan() }) {
         LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Column {
@@ -1002,6 +1036,19 @@ private fun PackageDetailOverlay(
                     }
                     (pkg.architecture ?: inspectInfo?.architecture)?.let { arch ->
                         DetailLine(stringResource(R.string.packages_detail_architecture), arch)
+                    }
+                    if (pkg.debupRepo != null) {
+                        DetailLine(
+                            stringResource(R.string.packages_detail_compat),
+                            stringResource(
+                                when (pkg.compatState(deviceArch, inspectInfo?.architecture)) {
+                                    CompatState.DeclaredCompatible -> R.string.packages_compat_ok
+                                    CompatState.VerifiedCompatible -> R.string.packages_compat_verified
+                                    CompatState.Unknown -> R.string.packages_compat_unknown
+                                    CompatState.DeclaredIncompatible -> R.string.packages_incompatible
+                                },
+                            ),
+                        )
                     }
                     inspectInfo?.maintainer?.takeIf { it.isNotEmpty() }?.let { maintainer ->
                         DetailLine(stringResource(R.string.packages_detail_maintainer), maintainer)
@@ -1051,7 +1098,7 @@ private fun PackageDetailOverlay(
                                         stringResource(R.string.linux_cancel),
                                         Palette.muted,
                                         Modifier.takesPassedKeys().passesKeys(),
-                                    ) { plan = null }
+                                    ) { cancelPreparedPlan() }
                                 }
                             }
                             fallbackIntent != null -> {
@@ -1091,7 +1138,7 @@ private fun PackageDetailOverlay(
                                     ) { fallbackIntent = null }
                                 }
                             }
-                            pkg.debupRepo != null && compatOf(pkg) == PackageCompatFilter.Incompatible -> BasicText(stringResource(R.string.packages_incompatible), style = Mono.copy(color = Palette.muted))
+                            pkg.debupRepo != null && compatOf(pkg, deviceArch, inspectInfo?.architecture) == PackageCompatFilter.Incompatible -> BasicText(stringResource(R.string.packages_incompatible), style = Mono.copy(color = Palette.muted))
                             browse && pkg.debupRepo != null && inspectLoaded && inspectSupported && inspectInfo == null -> BasicText(stringResource(R.string.packages_inspect_unavailable), style = Mono.copy(color = Palette.muted))
                             pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { startPlan() }
                             pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))
@@ -1180,6 +1227,7 @@ private fun PackageRow(
     state: JobState,
     update: LinuxUpdate?,
     browse: Boolean = false,
+    deviceArch: String,
     onOpen: () -> Unit,
     onInstall: () -> Unit,
     onRemove: () -> Unit,
@@ -1204,13 +1252,15 @@ private fun PackageRow(
                         pkg.version.takeIf { it.isNotEmpty() },
                     ).joinToString(" · "),
                     style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
-                    maxLines = 1,
+                    maxLines = 2,
                 )
                 if (pkg.description.isNotEmpty()) {
                     BasicText(pkg.description, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 2)
                 }
-                if (pkg.debupRepo != null && compatOf(pkg) == PackageCompatFilter.Incompatible) {
+                if (pkg.debupRepo != null && compatOf(pkg, deviceArch) == PackageCompatFilter.Incompatible) {
                     BasicText(stringResource(R.string.packages_incompatible_short), style = Mono.copy(color = Palette.red, fontSize = TextSize.Small), maxLines = 1)
+                } else if (pkg.debupRepo != null && compatOf(pkg, deviceArch) == PackageCompatFilter.Unknown) {
+                    BasicText(stringResource(R.string.packages_compat_unknown), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small), maxLines = 1)
                 }
                 val instVer = pkg.installedVersion
                 if (!instVer.isNullOrEmpty() && instVer != pkg.version) {
@@ -1227,7 +1277,7 @@ private fun PackageRow(
             }
             when {
                 state is JobState.Working -> BasicText(stringResource(R.string.linux_job_working, stringResource(state.action)), style = Mono.copy(color = Palette.accent))
-                browse && !pkg.installed && compatOf(pkg) == PackageCompatFilter.Incompatible -> BracketAction(stringResource(R.string.packages_incompatible_short), Palette.muted, Modifier.takesPassedKeys().passesKeys(), onOpen)
+                browse && !pkg.installed && compatOf(pkg, deviceArch) == PackageCompatFilter.Incompatible -> BracketAction(stringResource(R.string.packages_incompatible_short), Palette.muted, Modifier.takesPassedKeys().passesKeys(), onOpen)
                 browse && !pkg.installed -> BracketAction(stringResource(R.string.packages_detail_inspect), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onOpen)
                 pkg.debupRepo != null && pkg.updateAvailable -> BracketAction(stringResource(R.string.linux_updates_update_one), Palette.accent, Modifier.takesPassedKeys().passesKeys(), onUpdate)
                 pkg.installed && core -> BasicText(stringResource(R.string.packages_required), Modifier.padding(horizontal = 8.dp), style = Mono.copy(color = Palette.muted))

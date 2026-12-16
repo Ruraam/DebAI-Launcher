@@ -397,8 +397,19 @@
     <string name="debup_updates_checked">آخرین بررسی: %1$s</string>
     <string name="packages_update_plan_unavailable">برنامه به‌روزرسانی در این نسخه Debup در دسترس نیست</string>
     <string name="packages_config_token_replace">جایگزینی توکن</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">اطلاعات Debup</string>
     <string name="packages_config_quota_title">سهمیه GitHub</string>
+    <string name="packages_detail_compat">سازگاری</string>
+    <string name="packages_compat_verified">سازگاری تأییدشده</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">پایگاه بسته‌ها را از نظر آسیب بررسی می‌کند</string>
+    <string name="packages_doctor_summary_half_configured">بسته‌های نیمه‌نصب‌شده را جستجو می‌کند</string>
+    <string name="packages_doctor_summary_apt_lock">بررسی می‌کند مدیر بسته مشغول نیست</string>
+    <string name="packages_doctor_summary_sources_list">درستی قالب منابع دنبال‌شده را بررسی می‌کند</string>
+    <string name="packages_doctor_summary_catalog">حضور کاتالوگ داخلی را بررسی می‌کند</string>
+    <string name="packages_doctor_summary_github_api">دسترسی به سهمیه API گیت‌هاب را بررسی می‌کند</string>
+    <string name="packages_doctor_summary_history">تراکنش‌های گذشته را از نظر خطا بررسی می‌کند</string>
+    <string name="packages_doctor_summary_transaction_plans">برنامه‌های در انتظار اعمال را می‌شمارد</string>
 </resources>

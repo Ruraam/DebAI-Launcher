@@ -232,6 +232,19 @@ internal object DebupJson {
         )
     }
 
+    fun parseTrackedList(out: String): Map<String, String>? {
+        val root = rootOf(out, "list") ?: return null
+        val packages = root["packages"] as? List<*> ?: return null
+        val result = LinkedHashMap<String, String>()
+        for (entry in packages) {
+            val obj = entry as? Map<*, *> ?: continue
+            val name = obj["package"] as? String ?: continue
+            val repo = obj["repo"] as? String ?: continue
+            if (name.isNotEmpty() && repo.isNotEmpty()) result[name] = repo
+        }
+        return result
+    }
+
     fun parseUndo(out: String): UndoProposal? {
         val root = rootOf(out, "undo") ?: return null
         val proposal = root["proposal"] as? Map<*, *> ?: return null
@@ -242,6 +255,11 @@ internal object DebupJson {
             fromVersion = proposal["from_version"] as? String ?: return null,
             currentVersion = proposal["current_version"] as? String,
         )
+    }
+
+    fun parsePlanCancelled(out: String): Boolean {
+        val root = rootOf(out, "plan") ?: return false
+        return root["cancelled"] == true && root["action"] == "cancel"
     }
 
     fun parseDoctor(out: String): List<DoctorCheck>? {

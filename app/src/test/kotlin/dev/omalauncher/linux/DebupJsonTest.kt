@@ -156,6 +156,46 @@ class DebupJsonTest {
         assertEquals("", upgrade?.packageName)
     }
 
+    @Test fun readsMultipleArchitecturesAndPlanCancellation() {
+        val catalog =
+            DebupJson.parseCatalog(
+                """{"schema":1,"command":"catalog","entries":[{"name":"ali","repo":"owner/ali","architectures":["amd64","arm64","armhf","i386"]},{"name":"bleachbit","repo":"owner/bleachbit","architectures":["all"]},{"name":"mystery","repo":"owner/mystery"}],"errors":[],"complete":true}""",
+            )
+        assertEquals(listOf("amd64", "arm64", "armhf", "i386"), catalog?.firstOrNull()?.architectures)
+        assertEquals(listOf("all"), catalog?.getOrNull(1)?.architectures)
+        assertEquals(emptyList<String>(), catalog?.getOrNull(2)?.architectures)
+        val entry =
+            DebupJson.parseEntryEvent(
+                """{"event":"entry","entry":{"name":"ali","source":"github","repo":"owner/ali","version_available":"1.0","version_installed":null,"architecture":"arm64","architectures":["amd64","arm64"],"state":"available"}}""",
+            )
+        assertEquals(listOf("amd64", "arm64"), entry?.architectures)
+        assertEquals(
+            true,
+            DebupJson.parsePlanCancelled("""{"schema":1,"command":"plan","action":"cancel","transaction_id":"t-1","cancelled":true,"errors":[],"complete":true}"""),
+        )
+        assertEquals(
+            false,
+            DebupJson.parsePlanCancelled("""{"schema":1,"command":"plan","action":"cancel","cancelled":false}"""),
+        )
+        assertEquals(
+            false,
+            DebupJson.parsePlanCancelled("""{"schema":2,"command":"plan","action":"cancel","cancelled":true}"""),
+        )
+        assertEquals(false, DebupJson.parsePlanCancelled("not json"))
+    }
+
+    @Test fun readsTrackedListFromJsonEnvelope() {
+        val tracked =
+            DebupJson.parseTrackedList(
+                """{"schema":1,"command":"list","packages":[{"package":"uraam","repo":"Ruraam/Uraam","status":"active","installed_version":"5.2.0","latest_version":"5.2.0","state":"up_to_date"},{"package":"fastfetch","repo":"fastfetch-cli/fastfetch","status":"active","installed_version":"2.72.0","latest_version":"2.72.0","state":"up_to_date"},{"package":"broken","status":"active"}]}""",
+            )
+        assertEquals(mapOf("uraam" to "Ruraam/Uraam", "fastfetch" to "fastfetch-cli/fastfetch"), tracked)
+        assertEquals(emptyMap<String, String>(), DebupJson.parseTrackedList("""{"schema":1,"command":"list","packages":[]}"""))
+        assertNull(DebupJson.parseTrackedList("""{"schema":2,"command":"list","packages":[]}"""))
+        assertNull(DebupJson.parseTrackedList("""{"schema":1,"command":"stats","packages":[]}"""))
+        assertNull(DebupJson.parseTrackedList("not json"))
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))

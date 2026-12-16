@@ -345,8 +345,19 @@
     <string name="debup_updates_checked">Son kontrol: %1$s</string>
     <string name="packages_update_plan_unavailable">Bu Debup sürümünde güncelleme planı kullanılamıyor</string>
     <string name="packages_config_token_replace">Simgeciyi değiştir</string>
-    <string name="packages_size_kb">%1$d KB</string>
-    <string name="packages_size_mb">%1$d MB</string>
+    <string name="packages_size_kb">%1$.1f KB</string>
+    <string name="packages_size_mb">%1$.1f MB</string>
     <string name="debup_config_info_title">Debup bilgileri</string>
     <string name="packages_config_quota_title">GitHub kotası</string>
+    <string name="packages_detail_compat">Uyumluluk</string>
+    <string name="packages_compat_verified">Uyumluluk doğrulandı</string>
+    <string name="packages_size_b">%1$d B</string>
+    <string name="packages_doctor_summary_dpkg_audit">Paket veritabanında hasar denetimi</string>
+    <string name="packages_doctor_summary_half_configured">Yarıda kalmış paketleri denetler</string>
+    <string name="packages_doctor_summary_apt_lock">Paket yöneticisinin boşta olduğunu denetler</string>
+    <string name="packages_doctor_summary_sources_list">İzlenen kaynakların biçimini denetler</string>
+    <string name="packages_doctor_summary_catalog">Yerleşik kataloğun varlığını denetler</string>
+    <string name="packages_doctor_summary_github_api">GitHub API kotasına erişimi denetler</string>
+    <string name="packages_doctor_summary_history">Geçmiş işlemlerdeki hataları gözden geçirir</string>
+    <string name="packages_doctor_summary_transaction_plans">Uygulanmayı bekleyen planları sayar</string>
 </resources>
