@@ -143,7 +143,7 @@ jobs:
           sudo mknod work/staging/dev/random c 1 8 || true
           sudo mknod work/staging/dev/urandom c 1 9 || true
           test -e work/staging/bin/bash || test -e work/staging/bin/sh
-          mkfs.ext4 -d work/staging -b 4096 work/debian13.ext4 768M
+          sudo mkfs.ext4 -d work/staging -b 4096 work/debian13.ext4 768M
           sha256sum work/debian13.ext4
           du -sh work/staging
 
