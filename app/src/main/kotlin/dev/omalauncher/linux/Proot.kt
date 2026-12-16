@@ -269,7 +269,7 @@ class Proot(
      */
     override fun process(
         script: String,
-        keepChildren: Boolean = false,
+        keepChildren: Boolean,
     ): ProcessBuilder {
         if (stopped) throw java.io.IOException("Linux is stopped")
         return ProcessBuilder(command(script, keepChildren)).apply {
@@ -288,6 +288,8 @@ class Proot(
             redirectErrorStream(true)
         }
     }
+
+    fun process(script: String): ProcessBuilder = process(script, false)
 
     override fun ptyCommand(script: String): Pair<List<String>, List<String>> {
         val builder = process(script)

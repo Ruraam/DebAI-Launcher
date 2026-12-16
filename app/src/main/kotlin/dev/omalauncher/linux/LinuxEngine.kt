@@ -35,7 +35,7 @@ interface LinuxEngine {
 
     fun process(
         script: String,
-        keepChildren: Boolean = false,
+        keepChildren: Boolean,
     ): ProcessBuilder
 
     fun ptyCommand(script: String): Pair<List<String>, List<String>>
