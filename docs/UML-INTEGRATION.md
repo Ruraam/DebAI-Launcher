@@ -145,8 +145,10 @@ Configuration imposée à passt par l’application à chaque démarrage
 réseau, jamais découverte : adresse guest `10.0.2.15/24`, passerelle
 `10.0.2.2`, MAC `02:00:00:00:00:01`, et DNS lu sur le réseau Android
 actif (`ConnectivityManager`, `LinkProperties.dnsServers` : premier
-serveur IPv4 pour le DHCP annoncé, premier IPv6 pour le second passeur
-IPv6 `fd00::2/64`, passerelle annoncée `fe80::1`). Aucun DNS public de
+serveur IPv4 pour le DHCP annoncé, premier serveur IPv6 non link-local
+pour le second passeur IPv6 `fd00::2/64`, passerelle annoncée `fe80::1` ;
+les DNS `fe80::/10` sont écartés, injoignables depuis le guest sans zone).
+Aucun DNS public de
 repli en dur : sans DNS Android, `--dns none` est annoncé et les
 marqueurs DNS/HTTPS le montrent. Un changement de réseau (Wi-Fi, VPN,
 mobile) exige un redémarrage du guest : le DNS est fixé au lancement de
@@ -155,14 +157,35 @@ Politique de confidentialité : le guest ne voit que le DNS que le réseau
 Android utiliserait de toute façon pour l’application ; aucun service
 entrant n’est publié sur le réseau du téléphone.
 
-Côté guest, le rootfs v1 n’a ni `ip`, ni `ifconfig`, ni client DHCP :
-la configuration est donc statique, en Perl par ioctls (même patron que
-le test loopback déjà validé) — adresse et masque `vec0`, `IFF_UP`, route
-par défaut `SIOCADDROUTE` via `10.0.2.2`, `/etc/resolv.conf` écrit avec
-le DNS Android transmis par stdin de la console. L’adresse IPv6
-`fd00::2/64` est posée par `SIOCSIFADDR`/`in6_ifreq` et la route par
-défaut vient du RA de passt (marqueur séparé s’il manque). Aucun premier
-`apt-get update` n’est nécessaire pour configurer l’interface.
+Côté guest, la voie normale est désormais l’outil Debian standard :
+`iproute2` est ajouté à la recette commune `build-debian-rootfs.sh`
+(environ 6,4 Mio installés avec ses dépendances nouvelles, pour un
+disque de 1 Gio) et le script réseau utilise `ip link/addr/route`
+dès que `ip` est présent (`UML_NET_V4_CONFIG_IP_OK`). Les anciens
+disques v1, sans `ip`, passent par un amorçage Perl/ioctl transitoire
+(`UML_NET_V4_CONFIG_PERL_OK`) dont l’unique rôle est de lever le réseau
+assez longtemps pour qu’APT installe `iproute2` — le disque converge
+alors vers la recette commune et le chemin Perl ne sert plus ; il sera
+retiré quand l’image de recette deviendra la base installée. Le secours
+est corrigé : `Socket::pack_sockaddr_in` explicite (le `sockaddr_in`
+en contexte liste a fait échouer le premier boot Generic-Net), tampons
+`ifreq` de 48 octets, `rtentry` ARM64 de 120 octets dans un tampon de
+144 (décalages 8/24/40/56 vérifiés sur l’en-tête épinglé). Dans les deux
+cas la configuration reste statique — aucun client DHCP dans le guest —
+avec `/etc/resolv.conf` écrit depuis le DNS Android transmis par la
+console, l’adresse IPv6 `fd00::2/64` et la route par défaut venue du RA
+de passt (marqueurs séparés, plus affichage complet des tables).
+
+Les tests en ligne sont verrouillés sur les prérequis : route par
+défaut, résolution DNS et HTTPS Debian doivent réussir ensemble
+(`UML_NET_READY_OK`) avant tout `apt-get update` réel, lequel exige
+`APT::Update::Error-Mode=any` — vérifié : sans cette option,
+`apt-get update` rend 0 même si tous les dépôts échouent (le faux
+positif du premier boot) ; avec, il rend 100. Sinon les marqueurs sont
+`*_SKIPPED`, jamais `*_OK`. Deux sondes DNS distinguent le chemin :
+requête brute vers `10.0.2.2` (forwarder passt) et requête directe vers
+le DNS Android, plus deux connexions TCP directes sans DNS (IPv4 et
+IPv6) qui isolent la connectivité IP de la résolution.
 
 Le bouton de diagnostic étendu est volontaire. Le boot ordinaire ne reçoit aucun média Debup. Le bouton récupère Debup 5.0.0 côté Android, contrôle
 son condensat et l’expose sur `ubd1r`. Le guest vérifie de nouveau le
@@ -182,9 +205,11 @@ avant de généraliser la configuration invitée.
 | `UML_DNS_OK`, `UML_HTTPS_OK` | Résolution de deb.debian.org et requête TLS depuis le guest. |
 | `UML_DPKG_AUDIT_OK`, `UML_APT_CHECK_OK` | Audit dpkg sans sortie et contrôle APT simulé. |
 | `UML_DEBUP_5_HELP_OK`, `UML_DEBUP_APT_SIMULATION_OK` | Exécution du Bash de Debup et plan local, sans transaction. |
-| `UML_NET_V4_CONFIG_OK` / `UML_IPV6_ADDR_OK` / `UML_HTTPS6_OK` | Configuration statique `vec0` (Generic-Net), adresse IPv6 posée, HTTPS en IPv6. Its failure isolates guest configuration from the Android transport. |
-| `UML_APT_UPDATE_OK`, `UML_APT_INSTALL_HELLO_OK` | Vrai `apt-get update` signé puis installation réelle et exécution d’un petit paquet (`hello`) dans le guest. |
-| `UML_DEBUP_INSTALL_OK`, `UML_DEBUP_NETWORK_OK`, `UML_DEBUP_ONLINE_SEARCH_OK` | Debup 5.0 installé depuis le média `ubdb` avec ses dépendances par le réseau, `dbp --json stats` joignable (`network_ok`), recherche en ligne complète. |
+| `UML_NET_V4_CONFIG_OK` (`_IP_OK` / `_PERL_OK`) / `UML_IPV6_ADDR_OK` / `UML_HTTPS6_OK` | Configuration statique `vec0` (Generic-Net), adresse IPv6 posée, HTTPS en IPv6. Its failure isolates guest configuration from the Android transport. |
+| `UML_DNS_VIA_PASST_OK`, `UML_DNS_DIRECT_OK`, `UML_IPV4_DIRECT_TCP_OK`, `UML_IPV6_DIRECT_TCP_OK` | Requête DNS brute vers le forwarder passt puis vers le DNS Android, connexions TCP directes sans DNS : chaque couche peut échouer seule. |
+| `UML_NET_READY_OK` / `UML_NET_NOT_READY`, `*_SKIPPED` | Verrou des tests en ligne : route + DNS + HTTPS Debian. Sans lui, APT/Debup en ligne sont sautés, jamais marqués OK. |
+| `UML_APT_UPDATE_OK`, `UML_APT_INSTALL_HELLO_OK`, `UML_IPROUTE2_OK` | Vrai `apt-get update` (`Error-Mode=any`) puis installation réelle d’`iproute2` et `hello`, exécution de `hello`. |
+| `UML_DEBUP_PERSISTED_OK`, `UML_DEBUP_INSTALL_OK`, `UML_DEBUP_NETWORK_OK`, `UML_DEBUP_ONLINE_SEARCH_OK` | Debup déjà installé au boot précédent (version `dpkg-query`), installation depuis le média `ubdb`, `dbp --json stats` joignable (`network_ok`), recherche en ligne complète. |
 
 Pour valider la suite sur une copie de test, conserver les journaux
 de `apt-get update` avec signatures, installation puis retrait d’un
@@ -201,8 +226,52 @@ et mutent le disque de sonde uniquement — jamais le rootfs PRoot) ;
 redémarrage hors ligne ensuite (le disque doit rester cohérent) ; puis
 perte de réseau Android pendant le boot réseau (les marqueurs doivent
 échouer proprement, sans blocage du processus hôte). Le PSS total
-(`HOST_PSS` : `smaps_rollup` des processus kernel, umnet et passt) est
-relevé sur le même journal.
+(`HOST_PSS` : `smaps_rollup` sommé des processus kernel, stubs UML,
+umnet et passt) est relevé sur le même journal ; les marqueurs
+distinguent la voie `ip` de l’amorçage Perl transitoire.
+
+### Audit passt pré-patché (premier boot Generic-Net)
+
+- `ip_local_port_range` : passt lit ce sysctl dans
+  `fwd_probe_ephemeral()` pour classer les ports éphémères entrants.
+  Ouvert en refus sous le domaine applicatif, il garde les défauts
+  RFC 6335 du code et continue — avec `-t none -u none` cette
+  classification ne sert jamais. Avertissement bénin, documenté, pas
+  de contournement à appliquer.
+- Isolation : le mode pré-patché conserve uid/gid/groupes et système
+  de fichiers de l’appelant (pas de pivot_root ni de namespace), mais
+  `isolate_postfork()` reste actif — `PR_SET_DUMPABLE`, `NO_NEW_PRIVS`,
+  filtre seccomp passt — et le clamp de capacités du préfork est gardé
+  par le correctif. passt tourne donc dans le bac à sable de
+  l’application, comme le noyau et umnet ; sa surface exposée au guest
+  est le descripteur tap. C’est le compromis explicite du port : aucun
+  uid délégué n’existe pour une application Android.
+- DNS à `198.18.53.53` au premier boot : adresse de la plage
+  benchmark `198.18.0.0/15`, couramment utilisée par les DNS de VPN
+  ou de fake-IP. Aucun résolveur public n’est imposé à la place ; les
+  sondes DNS directe/via-passt et l’essai VPN désactivé départageront
+  le chemin DNS du reste.
+
+## Debian standard sous UML
+
+Le guest doit rester une Debian maintenable par APT/Debup autant que
+possible ; le code sur mesure se limite aux interfaces réellement
+propres à UML/Android (transport vector `fd`, lanceur umnet, console).
+
+- Outils Debian d’abord : `iproute2` en recette commune (ci-dessus),
+  `ps`/procps, util-linux et dpkg déjà présents dans l’image ; reconstruire
+  l’image n’est jamais requis pour un paquet — l’installation d’`iproute2`
+  sur un disque v1 existant par APT en est la démonstration.
+- systemd/udev : compatibilité étudiée avant tout engagement —
+  inventaire PID 1 actuel (`/bin/sh` en sonde), namespaces/cgroups
+  requis, `/run`, D-Bus, modèle de device (devtmpfs seul aujourd’hui).
+  Ni l’un ni l’autre n’entre dans la recette avant validation chiffrée
+  sur le disque de test ; le superviseur du backend permanent reste la
+  première brique d’init, pas systemd.
+- Frontière de maintenance : noyau UML, stub, umnet et passt sont des
+  composants natifs Android (artefacts signés du workflow, mécanisme de
+  [RUNTIME-PACKAGING](RUNTIME-PACKAGING.md)) ; tout le reste du guest se
+  met à jour par APT/Debup, sans reconstruction d’image.
 
 ## Frontière Android et guest
 

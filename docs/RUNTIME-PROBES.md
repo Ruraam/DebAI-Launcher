@@ -369,3 +369,58 @@ gates are the Generic-Net network diagnostic (address, default route,
 DNS, verified HTTPS, real `apt-get update`, one real package install,
 Debup online search and install) under
 [UML-INTEGRATION](UML-INTEGRATION.md).
+
+## Generic-Net first hardware boot at e8381004 (2026-12-16)
+
+Maintainer-reported from `uml-probe (2).log` (1592 lines) on the S24+,
+APK from `e8381004`. Generic-Net boots on device, persistence works,
+umnet/passt start, `vec0` exists and frames flow. Partial results:
+
+- **IPv6 configured**: `UML_IPV6_ADDR_OK`, `UML_IPV6_ROUTE_OK`, NDP
+  traffic (`received RS, sending RA`) on `vec0`. `UML_HTTPS6_FAILED`
+  and `UML_DNS6_NO_SERVER` (the active Android network offered no IPv6
+  DNS). Whether the RA route reaches the Internet is unproven — direct
+  TCP probes now measure it separately from DNS.
+- **IPv4 configuration failed in the guest script**:
+  `usage: (port,iaddr) = sockaddr_in(sin_sv)` — Perl `sockaddr_in`
+  called in list context through a subroutine argument list. Fixed
+  with explicit `Socket::pack_sockaddr_in`; `ifreq` buffers raised to
+  48 bytes and `rtentry` offsets (8/24/40/56, size 120 on ARM64)
+  verified against the pinned headers. The standard path is now
+  `iproute2` (`ip` commands), added to the shared recipe
+  (`scripts/build-debian-rootfs.sh`, ≈6.4 MiB installed); the corrected
+  Perl ioctl remains only as a transitional bootstrap for pre-iproute2
+  disks so APT can install the package. Kernel and Generic-Net config
+  unchanged by this fix.
+- **False positive closed**: `UML_APT_UPDATE_OK` printed while every
+  repository failed DNS. Reproduced locally: plain `apt-get update`
+  exits 0 on repository failure, `-o APT::Update::Error-Mode=any`
+  exits 100. Online checks are now gated on route+DNS+HTTPS readiness
+  and report `*_SKIPPED` instead of running or claiming success.
+- **DNS announced by Android was `198.18.53.53`** (benchmark range
+  `198.18.0.0/15`, commonly a VPN/fake-IP resolver). No public resolver
+  is substituted. Raw DNS probes (via passt forwarder and direct) plus
+  a VPN-off A/B run will separate guest→passt→resolver reachability
+  from TLS/APT state. Passt warnings about
+  `/proc/sys/net/ipv4/ip_local_port_range` are benign (RFC 6335
+  defaults kept; inbound forwarding is disabled) — see
+  [UML-INTEGRATION](UML-INTEGRATION.md) for the isolation audit.
+- **Debup 5.0 really installed in the UML guest**:
+  `UML_DEBUP_INSTALL_OK` from the read-only media, with
+  `dbp --json stats` reporting `apt_packages: 316`,
+  `github_tracked: [debup]`, `catalog: 591`, `network_ok: false`
+  (online search failed for the same DNS reason). Persistence of that
+  install at the next boot is now asserted by `UML_DEBUP_PERSISTED_OK`
+  (`dpkg-query -W debup` at online-script start).
+- **Memory**: `HOST_RSS 67340 kB` (kernel only), `HOST_PSS umnet=500
+  kernel=63946 total=64446 kB`, guest `MemTotal: 252832 kB`,
+  `MemAvailable: 231632 kB`. The total omitted passt: passt's `argv[0]`
+  is the literal `passt`, which the process classifier missed. It now
+  classifies by first token (`passt`, `libumnet`, `libumlstub`,
+  `libuml.so`) and sums stubs as well.
+- **Logs**: `243 printk messages dropped` still present and console
+  echo mixed commands into results. `initcall_debug` is removed from
+  the probe kernel command line (boot no longer needs the trace), the
+  reader now batches file appends per read chunk instead of opening
+  the log per line, and the guest script disables console echo
+  (`stty -echo`, empty prompt) so output lines stay anchored.

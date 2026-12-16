@@ -33,7 +33,7 @@ fi
 mkdir -p "$OUT_DIR"
 
 PACKAGES=(
-  ca-certificates curl jq dbus-daemon xkb-data libxkbcommon-tools
+  ca-certificates curl jq iproute2 dbus-daemon xkb-data libxkbcommon-tools
   sudo hostname openssh-server
   foot fonts-dejavu-core fonts-jetbrains-mono
   btop fastfetch neovim starship eza bat fd-find ripgrep fzf zoxide
