@@ -110,6 +110,19 @@ Android-app context, which remains the Phase-2 prototype gate.
   above it) is the Phase-3 gate, exactly like G-P1. No guest userspace
   command has run under UML on this device yet; benchmark columns stay
   `NOT MEASURED`.
+- **ENOMEM root cause identified in the boot log**: `start_userspace :
+  could not exec the stub. The host refuses to execute it from a
+  memfd; pass stub_exe=<path>…`. The CI artifact initially uploaded
+  only `linux`, not the separate `stub_exe` binary the kernel re-execs
+  per guest mm; with no file stub available UML fell back to executing
+  the embedded stub from a memfd, which PRoot refuses (its `execveat`
+  returns ENOSYS — cf. the memfd probe above) and the failure surfaces
+  as the guest's `-ENOMEM` init panic (the upstream `skas/Makefile`
+  comment describes exactly this surfacing). Fix in progress: the
+  workflow now uploads `stub_exe` beside `linux` for a `stub_exe=`
+  boot, and adds a bionic/NDK job (`CONFIG_LD_SCRIPT_STATIC`, NDK
+  clang target — bionic detection and symbol renaming are automatic
+  via `arch/arm64/Makefile.um`/`bionic-syms.redef`).
 - Next concrete step: isolated prototype app (own storage, no PRoot
   rootfs reuse) running the bionic build natively; gate images from
   upstream's harness adapted to marker-verdict boots.

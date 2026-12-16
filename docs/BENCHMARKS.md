@@ -75,16 +75,25 @@ the prototypes, interleaved.
 
 | Workload | PRoot | Unkernel+Wasmtime | UML arm64 (seccomp) | UML arm64 (ptrace) |
 |---|---|---|---|---|
-| W1 cold start | — | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| W2 warm shell | 2.8 ms [M] | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| W3 fork/exec ×20 | 33.8 ms [M] | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| W1 cold start | — | Debian prompt after first download ≈33 s wall incl. 78 MB download; kernel `/init` at guest-time 0.05 s [M] | NOT MEASURED | NOT MEASURED |
+| W2 warm shell | 2.8 ms [M] | 15 ms median (same-script method; see below) | NOT MEASURED | NOT MEASURED |
+| W3 fork/exec ×20 | 33.8 ms [M] | 15 ms median (same-script) | NOT MEASURED | NOT MEASURED |
 | W4 syscall/openat/fault (per-MB) | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| W6 dpkg-query | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| W6 dpkg-query | 8 ms (same-script) [M] | 29 ms median (same-script) | NOT MEASURED | NOT MEASURED |
 | W7 apt simulation | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | W8 dbp search | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
-| W9 dbp stats | 779 ms [M] | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+| W9 dbp stats | 779 ms [M] / 750 ms same-script | 971 ms median (same-script) | NOT MEASURED | NOT MEASURED |
 | W12 compile | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | W14 idle RSS | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
+
+Same-script comparison 2026-12-16 (`bench.sh`, external `date`
+deltas, medians of 3, warm): PRoot guest — W2 6 ms, W3 30 ms,
+W6 8 ms, W9 750 ms. Unkernel Debian guest (Node 26 host inside the
+PRoot guest, kwemu-emulated user code) — W2 15 ms (×2.5 slower),
+W3 15 ms (×0.5, **2× faster than PRoot**: real-kernel fork path),
+W6 29 ms (×3.6 slower), W9 971 ms (×1.3 slower). Contexts differ
+(Unkernel numbers include Node+PRoot mediation of the host process);
+treat as directional until the Wasmtime in-app prototype repeats them.
 
 Upstream anchors (different hardware/host, **not** comparable with the
 table above): UML on Poco F3 — syscall 2.0 µs vs PRoot 0.166 µs vs
