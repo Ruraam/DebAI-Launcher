@@ -49,6 +49,7 @@ class UmlKernelTest {
         val config = selectGuestDns(listOf("1.2.3.4; rm -rf /", "2001:db8::1%wlan0", "10.0.0.1", "not-an-ip"))
         assertEquals("10.0.0.1", config.dns4)
         assertEquals("2001:db8::1", config.dns6)
+        assertEquals("2001:db8::1", selectGuestDns(listOf("fe80::1%wlan0", "2001:db8::1")).dns6)
         assertEquals(UmlNetConfig(null, null), selectGuestDns(listOf("::bad zone", "999.1.1.1/24")))
     }
 

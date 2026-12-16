@@ -3,7 +3,10 @@ package dev.omalauncher.linux
 internal fun selectGuestDns(servers: List<String>): UmlNetConfig {
     val cleaned = servers.map { it.substringBefore('%').trim() }
     val dns4 = cleaned.firstOrNull { it.matches(Regex("""\d{1,3}(\.\d{1,3}){3}""")) }
-    val dns6 = cleaned.firstOrNull { ':' in it && it.matches(Regex("""[0-9a-fA-F:]+""")) }
+    val dns6 = cleaned.firstOrNull {
+        ':' in it && it.matches(Regex("""[0-9a-fA-F:]+""")) &&
+            !it.lowercase().let { v -> v.startsWith("fe8") || v.startsWith("fe9") || v.startsWith("fea") || v.startsWith("feb") }
+    }
     return UmlNetConfig(dns4, dns6)
 }
 
