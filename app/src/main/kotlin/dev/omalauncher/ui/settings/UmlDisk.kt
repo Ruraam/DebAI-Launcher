@@ -77,11 +77,13 @@ internal fun umlManifest(version: Int): UmlManifest? {
     return verifyUmlManifest(bytes, checkNotNull(fetch("uml.manifest.sig"))).also { require(it.version == version) }
 }
 
-internal class UmlDisk(private val dir: File, private val tick: (Long, Long) -> Unit) {
+internal enum class DiskPhase { Download, Extract, Import }
+
+internal class UmlDisk(private val dir: File, private val tick: (DiskPhase, Long, Long) -> Unit) {
     val target = File(dir, "debian13.ext4")
     val version = File(dir, "debian13.version")
 
-    private fun copy(input: InputStream, file: File, total: Long, offset: Long = 0): String {
+    private fun copy(input: InputStream, file: File, total: Long, offset: Long = 0, phase: DiskPhase = DiskPhase.Download): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(131072)
         if (offset > 0) file.inputStream().use { previous ->
@@ -89,7 +91,7 @@ internal class UmlDisk(private val dir: File, private val tick: (Long, Long) -> 
                 val n = previous.read(buffer)
                 if (n < 0) break
                 digest.update(buffer, 0, n)
-                tick(offset, total)
+                tick(phase, offset, total)
             }
         }
         var count = offset
@@ -101,7 +103,7 @@ internal class UmlDisk(private val dir: File, private val tick: (Long, Long) -> 
                 require(count <= total)
                 output.write(buffer, 0, n)
                 digest.update(buffer, 0, n)
-                tick(count, total)
+                tick(phase, count, total)
             }
             output.fd.sync()
         }
@@ -114,7 +116,7 @@ internal class UmlDisk(private val dir: File, private val tick: (Long, Long) -> 
         stage.delete()
         try {
             val size = manifest?.rawSize ?: minOf(LIMIT, dir.usableSpace - 16777216L)
-            val hash = copy(input, stage, size)
+            val hash = copy(input, stage, size, phase = if (manifest == null) DiskPhase.Import else DiskPhase.Extract)
             if (manifest != null) require(stage.length() == size && hash == manifest.rawHash) { "Invalid raw SHA-256" }
             validateUmlDisk(stage)
             version.writeText(manifest?.version?.toString() ?: "ext4")
@@ -127,6 +129,7 @@ internal class UmlDisk(private val dir: File, private val tick: (Long, Long) -> 
 
     fun download(manifest: UmlManifest): String {
         check(!target.exists())
+        File(dir, "debian13.install").delete()
         val part = File(dir, "${manifest.hash}.part")
         if (part.length() > manifest.size) check(part.delete())
         val have = part.length()

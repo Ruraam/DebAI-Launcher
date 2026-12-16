@@ -1,20 +1,15 @@
 package dev.omalauncher.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.core.content.FileProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
-import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import dev.omalauncher.PickActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
@@ -39,20 +35,25 @@ import dev.omalauncher.ui.ReadingWidth
 import dev.omalauncher.ui.TextSize
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val PICK_MS = 110_000L
 
 private object Probe {
+    var debian by mutableStateOf(false)
     var running by mutableStateOf(false)
     var proc by mutableStateOf<Process?>(null)
     var transfer by mutableStateOf<Job?>(null)
+    var phase by mutableStateOf(DiskPhase.Download)
     var progress by mutableStateOf(0L to 0L)
     val lines = mutableStateListOf<String>()
     val scope = CoroutineScope(Dispatchers.IO)
@@ -61,7 +62,7 @@ private object Probe {
     fun log(file: File, line: String) {
         lines.add(line)
         if (lines.size > 2000) lines.removeAt(0)
-        runCatching { file.appendText(line + "\n") }
+        runCatching { file.appendText(line + "\n") }.onFailure { android.util.Log.w("UML", "Log export", it) }
     }
 }
 
@@ -73,7 +74,7 @@ fun UmlProbeScreen(
     val context = LocalContext.current
     val dir = remember { File(context.filesDir, "uml-probe").apply { mkdirs() } }
     val logFile = remember { File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() } }
-    var debian by remember { mutableStateOf(false) }
+    val debian = Probe.debian
     val busy = Probe.running || Probe.transfer != null
     val disk = File(dir, "debian13.ext4")
     val ready = disk.isFile
@@ -85,20 +86,22 @@ fun UmlProbeScreen(
         val job = Probe.scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val jobContext = coroutineContext
-                action(UmlDisk(dir) { done, total ->
+                action(UmlDisk(dir) { phase, done, total ->
                     jobContext.ensureActive()
-                    if (done == total || kotlin.math.abs(done - Probe.progress.first) >= 1048576L) {
+                    if (phase != Probe.phase || done == total || kotlin.math.abs(done - Probe.progress.first) >= 1048576L) {
+                        Probe.phase = phase
                         Probe.progress = done to total
                     }
                 })
             } catch (e: Exception) {
                 log("UML: ${e.javaClass.simpleName} ${e.message}")
-            } finally {
-                Probe.progress = 0L to 0L
-                Probe.transfer = null
             }
         }
         Probe.transfer = job
+        job.invokeOnCompletion {
+            Probe.progress = 0L to 0L
+            Probe.transfer = null
+        }
         job.start()
     }
 
@@ -128,13 +131,19 @@ fun UmlProbeScreen(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             BracketAction(stringResource(R.string.uml_probe_rootfs_busybox), if (!debian) Palette.accent else Palette.muted, keys) {
-                if (!busy) debian = false
+                if (!busy) Probe.debian = false
             }
             BracketAction(stringResource(R.string.uml_probe_rootfs_debian13), if (debian) Palette.accent else Palette.muted, keys) {
-                if (!busy) debian = true
+                if (!busy) Probe.debian = true
             }
             if (debian) {
-                BasicText("v$version · ${disk.length() / 1048576} MiB", style = Mono.copy(color = Palette.muted))
+                if (ready) {
+                    val source = if (version == "ext4") version else "v$version"
+                    BasicText(
+                        stringResource(R.string.linux_installed_size, "$source · ${disk.length() / 1048576} MiB"),
+                        style = Mono.copy(color = Palette.muted),
+                    )
+                }
                 if (!ready && !busy) {
                     BracketAction(stringResource(R.string.uml_probe_download_rootfs), Palette.accent, keys) {
                         transfer { installer ->
@@ -174,7 +183,7 @@ fun UmlProbeScreen(
                             runCatching {
                                 process.outputStream.write(shutdown(debian).toByteArray())
                                 process.outputStream.flush()
-                            }
+                            }.onFailure { log("Stop: ${it.message}") }
                         }
                     }
                 }
@@ -195,8 +204,18 @@ fun UmlProbeScreen(
         }
         val (done, total) = Probe.progress
         if (total > 0) {
-            BasicText("${done / 1048576} / ${total / 1048576} MiB · ${100 * done / total}%", style = Mono.copy(color = Palette.foreground))
-            Box(Modifier.fillMaxWidth().height(4.dp).background(Palette.muted)) {
+            val phase = when (Probe.phase) {
+                DiskPhase.Extract -> R.string.linux_stage_extract
+                DiskPhase.Import -> R.string.uml_probe_import
+                DiskPhase.Download -> R.string.linux_step_download
+            }
+            val amount = if (phase == R.string.uml_probe_import) {
+                "${done / 1048576} MiB"
+            } else {
+                "${done / 1048576} / ${total / 1048576} MiB · ${100 * done / total}%"
+            }
+            BasicText("${stringResource(phase)} · $amount", style = Mono.copy(color = Palette.foreground))
+            if (phase != R.string.uml_probe_import) Box(Modifier.fillMaxWidth().height(4.dp).background(Palette.muted)) {
                 Box(Modifier.fillMaxWidth(done.toFloat() / total).height(4.dp).background(Palette.accent))
             }
         }
@@ -206,7 +225,8 @@ fun UmlProbeScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             reverseLayout = true,
         ) {
-            items(Probe.lines.asReversed()) { line ->
+            items(Probe.lines.size) { index ->
+                val line = Probe.lines.getOrNull(Probe.lines.lastIndex - index) ?: return@items
                 BasicText(line, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
             }
         }
