@@ -75,6 +75,7 @@ import dev.omalauncher.ui.card
 import dev.omalauncher.ui.home.AnnouncementDialog
 import dev.omalauncher.ui.home.gestureLabel
 import dev.omalauncher.ui.passesKeys
+import dev.omalauncher.ui.takesPassedKeys
 import dev.omalauncher.ui.rememberAskPermission
 
 @Composable
