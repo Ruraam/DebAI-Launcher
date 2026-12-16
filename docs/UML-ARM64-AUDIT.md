@@ -108,7 +108,9 @@ despite openat wins; (4) long-run instability (vDSO time, rss-counter).
 
 Build bionic variant with the NDK; boot the harness gate images
 (upstream `harness/`, gates g2–g5) from inside our app process (not
-`adb shell`); then Debian rootfs with `init=/bin/sh`, then Debian 13
+`adb shell`); **probe G-P1 (sealed-memfd exec of the stub on this
+device — decides whether UML payloads are .deb-updatable or need the
+split-APK channel, see `RUNTIME-PACKAGING.md`)**; then Debian rootfs with `init=/bin/sh`, then Debian 13
 userland packages; signals/ptty/resize; `/dev/shm` + Wayland socket
 forwarding test (Phase 7 input); passt networking; persistence across
 process kill; `dbp` smoke test. Record every kernel `BUG:`/`WARNING:`.

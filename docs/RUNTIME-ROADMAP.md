@@ -48,12 +48,23 @@ measured bottleneck (config fragments, build flags); a PC config is
 never imported wholesale. Custom runtime code only if a specific
 measured limit of the chosen base justifies it.
 
-### Phase 6 — Progressive integration
+### Phase 6 — Progressive integration and packaging
 Conserve everything (compositor, OWL, Android Time, widgets, terminal,
 Debup centre, TimeMachine). Experimental engine = opt-in download
 (hash-pinned, licence-complete per `RUNTIME-LICENSES.md`), off by
 default, own storage/lifecycle, PRoot fallback on any boot-gate failure.
 Debup remains the common manager across engines.
+Packaging track (`RUNTIME-PACKAGING.md`, gates G-P1..G-P3 probed in
+Phases 2/3): engines ship as independent `.deb` payloads via GitHub
+Releases + the APT repository, split into data-class (fully
+.deb-updatable) and executable-class (sealed-memfd or split-APK)
+components; an Android-side maintainer stages, verifies (signed
+manifests), trial-boots and atomically flips versions with automatic
+rollback — **repairable with a dead guest, no APK rebuild**. The Centre
+gains a "Moteur Linux" section (active/staged/previous, activate,
+restore, reinstall); Debup (guest bash) only reports staged payloads,
+never activates host components. Compatibility host-ABI × engine ×
+kernel × image is enforced at activation from the signed manifest.
 
 ### Phase 7 — Graphics transport
 In order: (1) Wayland socket forwarding into the guest (UML: same trick

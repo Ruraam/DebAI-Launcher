@@ -47,3 +47,6 @@ Settings › About › Licences [V]; our app already has a Licences screen).
 - [ ] Published source repositories (or written offers) for every
       GPL binary we distribute, keyed by artifact hash.
 - [ ] NOTICE file in the engine artifact itself.
+- [ ] Signed manifest + `provenance.json` (source tag/commit per
+      artifact) shipped and checked at activation time
+      (`RUNTIME-PACKAGING.md`).

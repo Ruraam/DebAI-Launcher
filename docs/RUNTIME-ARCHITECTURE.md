@@ -92,6 +92,22 @@ This is why `exec` returns a job abstraction rather than `ProcessBuilder`
 in the sketch: only PRoot literally is one. `ptyCommand` consumers (the
 built-in terminal) keep their byte-stream contract.
 
+## Maintenance and payload classes (packaging — see RUNTIME-PACKAGING.md)
+
+Engines are updated **without rebuilding the APK**: the Android-side
+`LinuxEngineMaintainer` (the only activator) stages payloads from
+`.deb`s installed in the guest — or downloads them itself over HTTPS so
+repair works with a dead guest — verifies them cryptographically,
+trial-boots, then flips an atomic `current.json` pointer with automatic
+rollback to the previous version. Payloads split into class **D**
+(data: kernel Wasm, disk images — freely .deb-updatable) and class
+**X** (host executables: UML binary/stub, host `.so` — only via
+sealed-memfd materialisation if the Phase-3 probe passes on this
+device, else the same-signature split-APK channel). Compatibility
+(host ABI × engine × kernel × image) is enforced Android-side at
+activation from each payload's signed manifest; guest `.deb`s are inert
+data and their maintainer scripts never touch host state.
+
 ## Selection and fallback
 
 - Setting (hidden/experimental during R&D): engine id, default `PROOT`.

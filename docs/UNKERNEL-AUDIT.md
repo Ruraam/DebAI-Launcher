@@ -107,5 +107,12 @@ for the kernel binaries we ship — see `RUNTIME-LICENSES.md`).
    Not a gate for proceeding — DebAI currently runs no init — but a
    data point for the roadmap.
 
+Packaging note: the kernel module and distro image are pure **data**
+payloads (loaded by Wasmtime host code), so they are fully
+.deb-updatable via GitHub Releases + APT with signed manifests and
+atomic activation from the Android-side maintainer — only the thin
+Wasmtime host library is an APK-resident executable. See
+`RUNTIME-PACKAGING.md`.
+
 Gate to Phase 4 benchmarking: Debian 13 + dpkg + Debup working in the
 prototype with persistence, with raw logs kept.

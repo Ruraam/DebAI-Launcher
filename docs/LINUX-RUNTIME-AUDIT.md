@@ -120,8 +120,19 @@ The two prototypes are independent by design: UML fails if Android policy
 blocks interception/exec; Unkernel fails if emulated CPU throughput makes
 compilation/agents unusable. Neither failure mode predicts the other.
 
+## Packaging constraint (Phase-0 requirement)
+
+Engines must be updatable **without rebuilding the APK**, via `.deb`
+payloads managed by Debup/the Centre — but Android forbids executing
+host binaries extracted into writable app storage, so payloads split
+into data-class (kernel Wasm, disk images: freely .deb-updatable) and
+executable-class (UML binary/stub, host libraries: sealed-memfd or
+split-APK channel, gated on an on-device probe). Activation, atomic
+version flips and rollback live in an Android-side maintainer so a dead
+guest never blocks repair. Full design: `RUNTIME-PACKAGING.md`.
+
 ## See also
 
 `UNKERNEL-AUDIT.md`, `UML-ARM64-AUDIT.md`, `LKL-AUDIT.md`,
-`RUNTIME-ARCHITECTURE.md`, `RUNTIME-SECURITY.md`, `BENCHMARKS.md`,
-`RUNTIME-ROADMAP.md`.
+`RUNTIME-ARCHITECTURE.md`, `RUNTIME-PACKAGING.md`, `RUNTIME-SECURITY.md`,
+`BENCHMARKS.md`, `RUNTIME-ROADMAP.md`.
