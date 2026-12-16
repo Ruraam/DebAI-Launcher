@@ -471,11 +471,8 @@ private fun runUmlBoot(
                     var idx = pending.indexOf('\n')
                     while (idx >= 0) {
                         val clean = pending.substring(0, idx).trimEnd('\r')
-                        if (backend != null && backend.onLine(clean)) {
-                            // supervisor frame consumed by the backend client
-                        } else if (clean.isNotEmpty()) {
-                            chunk.add(clean)
-                        }
+                        val consumed = backend != null && backend.onLine(clean)
+                        if (!consumed && clean.isNotEmpty()) chunk.add(clean)
                         pending = pending.substring(idx + 1)
                         idx = pending.indexOf('\n')
                     }
