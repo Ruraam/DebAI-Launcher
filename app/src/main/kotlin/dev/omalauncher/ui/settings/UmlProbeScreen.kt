@@ -103,7 +103,7 @@ private fun runUmlBoot(
         }
         log("rootfs extracted bytes=${rootfs.length()}")
     }
-    val proc =
+    val builder =
         ProcessBuilder(
             kernel.absolutePath,
             "mem=256M",
@@ -114,7 +114,12 @@ private fun runUmlBoot(
             "init=/bin/sh",
             "con=null",
             "con0=fd:0,fd:1",
-        ).redirectErrorStream(true).start()
+        )
+    builder.environment().apply {
+        put("TMPDIR", File(dir, "tmp").apply { mkdirs() }.absolutePath)
+        put("HOME", dir.absolutePath)
+    }
+    val proc = builder.redirectErrorStream(true).start()
     thread {
         try {
             proc.outputStream.use { out ->

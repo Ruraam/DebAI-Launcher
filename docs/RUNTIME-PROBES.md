@@ -127,6 +127,31 @@ Android-app context, which remains the Phase-2 prototype gate.
   rootfs reuse) running the bionic build natively; gate images from
   upstream's harness adapted to marker-verdict boots.
 
+## Bionic build succeeded; in-app probe APK ready (2026-12-16)
+
+- **Bionic kernel verified genuine**: CI artifact `linux` is
+  `EXEC` (non-PIE, fixed 0x60000000 link), interpreter
+  `/system/bin/linker64`, `for Android 30, built by NDK r27`,
+  `NEEDED libc.so/libdl.so`, SHA-256
+  `22fc81a92058df54c371cbb1be2adea65e745f2f8a5cd9de536d02b19dfa4f78`.
+  Recipe fixes vs the glibc-masquerading first attempts: explicit
+  `CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30` (the build
+  system otherwise forces the glibc triple over the NDK compiler and
+  disables its own `__ANDROID__` detection), API 30 for
+  `memfd_create`/`statx`, a clang wrapper that adds `-no-pie` only
+  when linking, and `-z norelro`.
+- **Probe APK** (`.github/workflows/uml-probe-apk.yml`): debug DebAI
+  build with the bionic kernel + stub in `nativeLibraryDir`
+  (`libuml.so`/`libumlstub.so` — the sanctioned exec location) and a
+  minimal independent busybox ext4 rootfs in assets; Settings gains a
+  debug-only **UML probe** page that boots it and shows the guest
+  console. First device boot result pending (maintainer installs and
+  runs it; guest-context results above do not substitute).
+- Guest-boot expectation in-app: stub execveat from `nativeLibraryDir`
+  file (not memfd), UML-chosen ptrace/seccomp mode under the app's
+  inherited zygote seccomp filter, `TMPDIR`/`HOME` pointed at the
+  probe storage by the launcher page.
+
 ## Not attempted from the guest (and why)
 
 - **Building UML**: no C compiler exists in the guest userland, and a
