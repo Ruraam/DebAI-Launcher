@@ -115,7 +115,6 @@ private fun runUmlBoot(
             "con=null",
             "con0=fd:0,fd:1",
         ).redirectErrorStream(true).start()
-    log("pid=${proc.pid()}")
     thread {
         try {
             proc.outputStream.use { out ->
