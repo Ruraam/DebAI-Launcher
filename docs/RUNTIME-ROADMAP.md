@@ -1,0 +1,104 @@
+# Runtime roadmap — embedded kernel without PRoot
+
+Branch: `feat/linux-runtime-experimental` (documentation only at Phase 0;
+branched from the Debup 5.0 integration head while its final hardware
+validation is still the user's). PRoot is the default engine throughout;
+nothing here ships until its phase gate passes **on the reference
+device (Galaxy S24+, Exynos 2400)**.
+
+## Phases and exit gates
+
+### Phase 0 — Audit (this document set)
+Exit: candidate comparison, Android-constraint analysis, licence
+inventory, benchmark protocol, PRoot baseline measured. **Done at audit
+time; revalidate facts tagged [?] each phase.**
+
+### Phase 1 — Common engine interface (after Debup 5.0 hardware validation)
+Introduce `LinuxEngine` (see `RUNTIME-ARCHITECTURE.md`) with PRoot as the
+sole implementation, behaviour unchanged; per-engine storage dirs;
+capability struct. Gate: full existing test suite + CI green, PRoot
+rootfs byte-identical operation (no migration), on-device smoke of
+terminal/Apt/Debup/agents/Wayland unchanged.
+
+### Phase 2 — Unkernel prototype (isolated)
+Scratch host (new debug-only activity/process or a standalone test app —
+**not** merged into the launcher UI): boot reference shell under
+Wasmtime, then Debian 13 erofs. Checklist in `UNKERNEL-AUDIT.md`.
+Gate: Debian + `dpkg` + Debup smoke with persistence + raw logs; boot
+time and W1–W14 numbers recorded. Explicit non-goal: wlinux's UI/apps.
+
+### Phase 3 — UML ARM64 prototype (isolated, independent of Phase 2)
+NDK-bionic build; boot upstream gates from inside an app process
+(SELinux domain = ours); probe `PTRACE_SYSEMU`, seccomp mode under the
+zygote filter, stub exec path (`nativeLibraryDir` vs sealed memfd);
+Debian 13 userland; passt-or-own networking; persistence; long-run
+stability watch (vDSO clock, rss-counter BUG scan). Gate: same smoke
+suite as Phase 2, plus zero unexplained `BUG:`/`WARNING:` in boot logs.
+
+### Phase 4 — Comparative benchmarks
+`BENCHMARKS.md` protocol, interleaved, in-app. Gate: published raw TSV +
+manifests; a written recommendation naming the winning engine **per
+workload class** (interactive shell, package ops, compilation, agents),
+including where PRoot still wins. No engine advances on upstream numbers.
+
+### Phase 5 — Kernel/runtime optimisation
+Apply `KERNEL-CONFIG.md` backlog one change at a time, re-running the
+affected workloads. Mine BKernel experience only where it maps to a
+measured bottleneck (config fragments, build flags); a PC config is
+never imported wholesale. Custom runtime code only if a specific
+measured limit of the chosen base justifies it.
+
+### Phase 6 — Progressive integration
+Conserve everything (compositor, OWL, Android Time, widgets, terminal,
+Debup centre, TimeMachine). Experimental engine = opt-in download
+(hash-pinned, licence-complete per `RUNTIME-LICENSES.md`), off by
+default, own storage/lifecycle, PRoot fallback on any boot-gate failure.
+Debup remains the common manager across engines.
+
+### Phase 7 — Graphics transport
+In order: (1) Wayland socket forwarding into the guest (UML: same trick
+as PRoot, socket in a shared dir; Unkernel: wland-style relay to our
+compositor) — audit fd passing/shm/input/audio per transport;
+(2) only then GPU questions: virgl/Vulkan paths upstream are
+browser-WebGL/WebGPU-shaped and do not transfer to Android EGL/Vulkan
+by assumption; Ruraam-Xclipse reuse is evaluated against measured
+transport costs, with DMA-BUF treated as **[?]** until a descriptor
+crosses the boundary in a prototype.
+
+### Phase 8 — Eventual PRoot replacement (only gate that can retire PRoot)
+All must pass on the reference device with the shipping user flows:
+Debian 13, APT/dpkg, Debup (search/install/upgrade/undo via the centre),
+AI agents (OpenCode/Codex smoke), Wayland apps on our compositor,
+isolation review (`RUNTIME-SECURITY.md` rules implemented), performance
+≥ PRoot on the Phase-4 weighted workloads (or a documented, accepted
+trade), persistence across reboots/kills, **tested reversible migration**
+(export PRoot rootfs → import into new engine → rollback path exercised),
+compatibility Android 10+ preserved (engine is additive; older devices
+simply stay on PRoot). PRoot removal is a separate, later decision with
+its own release notes; until then PRoot remains installed and default.
+
+## Decision tree
+
+```
+Phase 2/3 probes on Exynos 2400
+├─ UML interception+stub works in-app ──► native-speed favourite;
+│    focus Phase 4/5 there; Unkernel = isolation fallback research
+├─ UML blocked, Unkernel boots Debian ──► Wasmtime path; invest in
+│    kwemu-JIT/cache tuning and accept CPU ceiling where measured OK
+├─ Both work ──► Phase 4 decides per workload; possibly hybrid
+└─ Both blocked ──► stop, keep PRoot, publish findings; revisit on
+     Android/OS updates (AVF watch item)
+```
+
+## Risks register
+
+| Risk | Phase | Mitigation |
+|---|---|---|
+| Samsung SELinux/seccomp blocks stub exec or memfd-exec | 3 | two upstream paths + nativeLibraryDir; probe first, cheap |
+| `PTRACE_SYSEMU` absent for our domain | 3 | cancellation+substitution fallbacks exist upstream; force-test both |
+| kwemu CPU ceiling makes agents unusable | 2/4 | measure W12/W13 early; JIT tier + SIMD caps check |
+| Young upstream (Unkernel) / single-author branch (UML) stalls | all | pin versions; GPL allows vendoring the tree; keep patches minimal & `format-patch`-ready |
+| Guest clock wrap (UML vDSO) | 3/5 | long-run soak in gate; config check |
+| Thermal throttling skews comparisons | 4 | interleaving + validator + manifests |
+| Engine size bloats distribution | 6 | opt-in download, hash-pinned; never in default APK |
+| Secret leakage into experimental guests | 2–6 | fresh storage, no token copying (hard rule, `RUNTIME-SECURITY.md`) |
