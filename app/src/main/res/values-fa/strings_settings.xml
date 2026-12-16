@@ -124,4 +124,7 @@
     <string name="settings_minutes_ago">%1$d دقیقه پیش</string>
     <string name="settings_hours_ago">%1$d ساعت پیش</string>
     <string name="settings_days_ago">%1$d روز پیش</string>
+    <string name="uml_probe_title">کاوشگر UML (آزمایشی)</string>
+    <string name="uml_probe_boot">راه‌اندازی مهمان حداقلی UML</string>
+    <string name="uml_probe_missing">باینری هسته یا استاب UML در این بیلد وجود ندارد</string>
 </resources>

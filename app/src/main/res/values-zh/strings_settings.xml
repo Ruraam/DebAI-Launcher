@@ -108,4 +108,7 @@
     <string name="settings_minutes_ago">%1$d 分钟前</string>
     <string name="settings_hours_ago">%1$d 小时前</string>
     <string name="settings_days_ago">%1$d 天前</string>
+    <string name="uml_probe_title">UML 探针（实验性）</string>
+    <string name="uml_probe_boot">启动最小 UML 客户机</string>
+    <string name="uml_probe_missing">此构建缺少 UML 内核或存根二进制文件</string>
 </resources>

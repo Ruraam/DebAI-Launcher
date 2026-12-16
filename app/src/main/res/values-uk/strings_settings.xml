@@ -111,4 +111,7 @@
     <string name="settings_minutes_ago">%1$d хв тому</string>
     <string name="settings_hours_ago">%1$d год тому</string>
     <string name="settings_days_ago">%1$d дн. тому</string>
+    <string name="uml_probe_title">Зонд UML (експериментальний)</string>
+    <string name="uml_probe_boot">Запустити мінімального гостя UML</string>
+    <string name="uml_probe_missing">У цій збірці відсутній двійковий файл ядра або стаба UML</string>
 </resources>

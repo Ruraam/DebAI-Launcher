@@ -86,6 +86,7 @@ fun SettingsScreen(
     onAgents: () -> Unit,
     onPackages: () -> Unit,
     onLinux: () -> Unit,
+    onUmlProbe: () -> Unit,
     onLicenses: () -> Unit,
     onGestures: () -> Unit,
     onPermissions: () -> Unit,
@@ -138,6 +139,11 @@ fun SettingsScreen(
                 ),
                 languageRow(),
                 SettingsRow(R.string.settings_linux, linuxStatus, onLinux),
+                if (BuildConfig.DEBUG) {
+                    SettingsRow(R.string.uml_probe_title, stringResource(R.string.uml_probe_boot), onUmlProbe)
+                } else {
+                    null
+                },
                 if (installed) {
                     SettingsRow(
                         R.string.settings_agents,

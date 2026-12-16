@@ -108,4 +108,7 @@
     <string name="settings_minutes_ago">%1$d mnt lalu</string>
     <string name="settings_hours_ago">%1$d jam lalu</string>
     <string name="settings_days_ago">%1$d hr lalu</string>
+    <string name="uml_probe_title">Probe UML (eksperimental)</string>
+    <string name="uml_probe_boot">Boot guest UML minimal</string>
+    <string name="uml_probe_missing">Biner kernel atau stub UML hilang di build ini</string>
 </resources>

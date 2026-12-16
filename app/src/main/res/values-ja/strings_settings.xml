@@ -108,4 +108,7 @@
     <string name="settings_minutes_ago">%1$d 分前</string>
     <string name="settings_hours_ago">%1$d 時間前</string>
     <string name="settings_days_ago">%1$d 日前</string>
+    <string name="uml_probe_title">UML プローブ (実験的)</string>
+    <string name="uml_probe_boot">最小 UML ゲストを起動</string>
+    <string name="uml_probe_missing">このビルドには UML カーネルまたはスタブのバイナリがありません</string>
 </resources>

@@ -111,4 +111,7 @@
     <string name="settings_minutes_ago">%1$d мин назад</string>
     <string name="settings_hours_ago">%1$d ч назад</string>
     <string name="settings_days_ago">%1$d дн. назад</string>
+    <string name="uml_probe_title">Зонд UML (экспериментальный)</string>
+    <string name="uml_probe_boot">Запустить минимальный гость UML</string>
+    <string name="uml_probe_missing">В этой сборке отсутствует бинарный файл ядра или стаба UML</string>
 </resources>

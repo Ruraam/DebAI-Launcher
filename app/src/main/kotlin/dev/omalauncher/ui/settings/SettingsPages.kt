@@ -44,6 +44,8 @@ enum class SettingsPage {
     DebupCenter,
 
     Linux,
+    UmlProbe,
+
     Licenses,
     Gestures,
 
@@ -116,6 +118,7 @@ private fun SettingsPage(
                 onAgents = { stack.push(SettingsPage.Agents) },
                 onPackages = { stack.push(SettingsPage.Packages) },
                 onLinux = { stack.push(SettingsPage.Linux) },
+                onUmlProbe = { stack.push(SettingsPage.UmlProbe) },
                 onLicenses = { stack.push(SettingsPage.Licenses) },
                 onGestures = { stack.push(SettingsPage.Gestures) },
                 onPermissions = { stack.push(SettingsPage.Permissions) },
@@ -149,6 +152,7 @@ private fun SettingsPage(
         SettingsPage.Packages -> DebupCenterScreen(runtime, onDismiss = close)
         SettingsPage.DebupCenter -> DebupCenterScreen(runtime, onDismiss = close)
         SettingsPage.Linux -> LinuxScreen(runtime, onDismiss = close)
+        SettingsPage.UmlProbe -> UmlProbeScreen(runtime, onDismiss = close)
         SettingsPage.Licenses -> LicensesScreen(onDismiss = close)
         SettingsPage.Gestures -> {
             var sharing by remember { mutableStateOf<WidgetSpec?>(null) }

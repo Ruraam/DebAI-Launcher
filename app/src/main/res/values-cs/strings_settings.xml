@@ -107,4 +107,7 @@
     <string name="settings_minutes_ago">před %1$d min</string>
     <string name="settings_hours_ago">před %1$d h</string>
     <string name="settings_days_ago">před %1$d d</string>
+    <string name="uml_probe_title">Sonda UML (experimentální)</string>
+    <string name="uml_probe_boot">Spustit minimálního hosta UML</string>
+    <string name="uml_probe_missing">V této sestavě chybí binární soubor jádra nebo stubu UML</string>
 </resources>

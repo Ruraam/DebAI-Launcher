@@ -117,4 +117,7 @@
     <string name="settings_minutes_ago">vor %1$d min</string>
     <string name="settings_hours_ago">vor %1$d std</string>
     <string name="settings_days_ago">vor %1$d tg</string>
+    <string name="uml_probe_title">UML-Prüfung (experimentell)</string>
+    <string name="uml_probe_boot">Minimales UML-Gastsystem starten</string>
+    <string name="uml_probe_missing">UML-Kernel- oder Stub-Binärdatei fehlt in diesem Build</string>
 </resources>

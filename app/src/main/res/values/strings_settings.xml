@@ -125,4 +125,7 @@
     <string name="settings_minutes_ago">%1$dm ago</string>
     <string name="settings_hours_ago">%1$dh ago</string>
     <string name="settings_days_ago">%1$dd ago</string>
+    <string name="uml_probe_title">UML probe (experimental)</string>
+    <string name="uml_probe_boot">Boot minimal UML guest</string>
+    <string name="uml_probe_missing">UML kernel or stub binary is missing in this build</string>
 </resources>

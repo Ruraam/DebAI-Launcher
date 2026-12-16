@@ -110,4 +110,7 @@
     <string name="settings_minutes_ago">hace %1$d min</string>
     <string name="settings_hours_ago">hace %1$d h</string>
     <string name="settings_days_ago">hace %1$d d</string>
+    <string name="uml_probe_title">Sonda UML (experimental)</string>
+    <string name="uml_probe_boot">Arrancar guest UML mínimo</string>
+    <string name="uml_probe_missing">Falta el binario del núcleo o del stub UML en esta compilación</string>
 </resources>

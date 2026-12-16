@@ -124,4 +124,7 @@
     <string name="settings_minutes_ago">%1$d분 전</string>
     <string name="settings_hours_ago">%1$d시간 전</string>
     <string name="settings_days_ago">%1$d일 전</string>
+    <string name="uml_probe_title">UML 프로브 (실험적)</string>
+    <string name="uml_probe_boot">최소 UML 게스트 부팅</string>
+    <string name="uml_probe_missing">이 빌드에는 UML 커널 또는 스텁 바이너리가 없습니다</string>
 </resources>

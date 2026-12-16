@@ -127,4 +127,7 @@
     <string name="settings_minutes_ago">%1$d min temu</string>
     <string name="settings_hours_ago">%1$d godz. temu</string>
     <string name="settings_days_ago">%1$d d temu</string>
+    <string name="uml_probe_title">Sonda UML (eksperymentalna)</string>
+    <string name="uml_probe_boot">Uruchom minimalny guest UML</string>
+    <string name="uml_probe_missing">W tej kompilacji brakuje binariów jądra lub stuba UML</string>
 </resources>

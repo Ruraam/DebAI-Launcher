@@ -128,4 +128,7 @@
     <string name="settings_minutes_ago">منذ %1$d د</string>
     <string name="settings_hours_ago">منذ %1$d س</string>
     <string name="settings_days_ago">منذ %1$d ي</string>
+    <string name="uml_probe_title">مسبار UML (تجريبي)</string>
+    <string name="uml_probe_boot">تشغيل ضيف UML الأدنى</string>
+    <string name="uml_probe_missing">ثنائي نواة UML أو stub مفقود في هذا البناء</string>
 </resources>

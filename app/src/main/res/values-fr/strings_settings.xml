@@ -110,4 +110,7 @@
     <string name="settings_minutes_ago">il y a %1$d min</string>
     <string name="settings_hours_ago">il y a %1$d h</string>
     <string name="settings_days_ago">il y a %1$d j</string>
+    <string name="uml_probe_title">Sonde UML (expérimental)</string>
+    <string name="uml_probe_boot">Démarrer le guest UML minimal</string>
+    <string name="uml_probe_missing">Le binaire noyau ou stub UML est absent de ce build</string>
 </resources>

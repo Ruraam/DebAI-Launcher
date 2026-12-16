@@ -105,4 +105,7 @@
     <string name="settings_minutes_ago">%1$d perce</string>
     <string name="settings_hours_ago">%1$d órája</string>
     <string name="settings_days_ago">%1$d napja</string>
+    <string name="uml_probe_title">UML-szonda (kísérleti)</string>
+    <string name="uml_probe_boot">Minimális UML vendég indítása</string>
+    <string name="uml_probe_missing">Hiányzik az UML kernel vagy stub bináris ebben a buildben</string>
 </resources>

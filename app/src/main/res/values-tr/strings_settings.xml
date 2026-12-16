@@ -109,4 +109,7 @@
     <string name="settings_minutes_ago">%1$d dk önce</string>
     <string name="settings_hours_ago">%1$d sa önce</string>
     <string name="settings_days_ago">%1$d gün önce</string>
+    <string name="uml_probe_title">UML probu (deneysel)</string>
+    <string name="uml_probe_boot">Minimal UML konuğunu başlat</string>
+    <string name="uml_probe_missing">Bu derlemede UML çekirdek veya stub ikili dosyası eksik</string>
 </resources>

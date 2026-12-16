@@ -110,4 +110,7 @@
     <string name="settings_minutes_ago">%1$d min fa</string>
     <string name="settings_hours_ago">%1$d h fa</string>
     <string name="settings_days_ago">%1$d g fa</string>
+    <string name="uml_probe_title">Sonda UML (sperimentale)</string>
+    <string name="uml_probe_boot">Avvia guest UML minimale</string>
+    <string name="uml_probe_missing">Manca il binario kernel o stub UML in questa build</string>
 </resources>
