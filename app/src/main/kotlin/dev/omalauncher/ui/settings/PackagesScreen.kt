@@ -625,7 +625,7 @@ internal fun ColumnScope.PackagesContent(
             shown.sortedBy { pkg ->
                 when (compatOf(pkg)) {
                     PackageCompatFilter.Compatible -> 0
-                    PackageCompatFilter.Unknown -> 1
+                    PackageCompatFilter.All, PackageCompatFilter.Unknown -> 1
                     PackageCompatFilter.Incompatible -> 2
                 }
             }
