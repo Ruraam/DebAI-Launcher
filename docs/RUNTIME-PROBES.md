@@ -56,6 +56,37 @@ path-bearing syscalls and does not implement every syscall (notably
    context — encouraging for both UML (needs clone/fork heavily) and
    Wasmtime threading, still to be re-probed natively in-app.
 
+## Unkernel concrete boots on this device (2026-12-16, Node 26 host in guest)
+
+Context: the unkernel CLI (npm, Node 26.15 inside the PRoot guest —
+guest CPU time is kwemu-emulated, host process inherits our app domain
+but adds PRoot mediation). This proves the kernel + Debian + Debup
+stack runs on this hardware; it does **not** prove the Wasmtime/
+Android-app context, which remains the Phase-2 prototype gate.
+
+- Base shell: kernel reached `/init` at guest-time 0.047 s, prompt
+  `base ~ #`, `uname -a` → `Linux unkernel 7.3.8+ … aarch64`,
+  clean `poweroff` (host exit code 0).
+- Debian 13 image (78 MB erofs, first boot incl. download 33 s wall):
+  `Welcome to Debian GNU/Linux 13 (trixie)`, shell as user `user`,
+  `cat /etc/debian_version` → `13.7`, `dpkg --print-architecture` →
+  `arm64`, clean halt code 0.
+- Debup install inside that guest: `debup_5.0.0~exp5_all.deb` mounted
+  over 9p from `/sdcard/Download`, `dpkg -i` unpacked but left
+  unconfigured (image lacks `jq`); `apt-get update` took 63 s
+  wall under emulation; `apt-get -f install -y` then fetched
+  libonig5/libjq1/jq (411 kB in 31 s ≈13 kB/s through the Node-side
+  direct network backend inside PRoot — a Node/PRoot-path number,
+  not a Wasmtime-on-Android number) and configured debup
+  (`FIX_RC=0`).
+- `dbp --json stats` in the Unkernel guest →
+  `apt_packages:155, github_tracked:{count:1,names:["debup"]},
+  catalog:{entries:591}, network_ok:true, complete:true`
+  (anonymous quota 60/60 — the guest has no token, by design).
+- Persistence: the data disk (ext4 labelled `kwdata`) mounts r/w on
+  the next boot with the overlay changes (apt lists, installed jq,
+  configured debup) intact; shutdown re-mounts it cleanly read-only.
+
 ## Not attempted from the guest (and why)
 
 - **Building UML**: no C compiler exists in the guest userland, and a
