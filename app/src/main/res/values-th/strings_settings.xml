@@ -116,4 +116,5 @@
     <string name="uml_probe_download_rootfs">ดาวน์โหลด Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">เริ่ม Debian</string>
     <string name="uml_probe_check_rootfs_update">ตรวจสอบการอัปเดตอิมเมจ</string>
+    <string name="uml_probe_net_diagnostics">ทดสอบเครือข่าย การอัปเดต APT และ Debup 5 ออนไลน์</string>
 </resources>

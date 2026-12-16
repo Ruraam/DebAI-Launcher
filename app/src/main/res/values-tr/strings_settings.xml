@@ -121,4 +121,5 @@
     <string name="uml_probe_download_rootfs">Debian 13 ARM64 indir</string>
     <string name="uml_probe_start_debian">Debian başlat</string>
     <string name="uml_probe_check_rootfs_update">Kalıp güncellemelerini denetle</string>
+    <string name="uml_probe_net_diagnostics">Ağı, APT güncellemesini ve Debup 5\'i çevrimiçi test et</string>
 </resources>

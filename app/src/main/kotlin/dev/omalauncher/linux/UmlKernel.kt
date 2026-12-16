@@ -4,11 +4,14 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 
+internal data class UmlNetConfig(val dns4: String?, val dns6: String?)
+
 internal fun umlKernelCommand(
     nativeDir: File,
     dir: File,
     rootfs: File,
     readOnlyMedia: File? = null,
+    net: UmlNetConfig? = null,
 ): ProcessBuilder {
     val hostRoot = File(dir, "hostfs")
     val tmp = File(dir, "tmp")
@@ -17,7 +20,7 @@ internal fun umlKernelCommand(
         check(Files.isDirectory(folder.toPath(), NOFOLLOW_LINKS)) { "Invalid UML runtime directory: $folder" }
     }
     check(hostRoot.list()?.isEmpty() == true) { "UML hostfs directory must be empty" }
-    val builder = ProcessBuilder(
+    val kernel = mutableListOf(
         File(nativeDir, "libuml.so").absolutePath,
         "mem=256M",
         "stub_exe=${File(nativeDir, "libumlstub.so").absolutePath}",
@@ -30,7 +33,23 @@ internal fun umlKernelCommand(
         "con0=fd:0,fd:1",
         "hostfs=${hostRoot.absolutePath}",
     )
-    if (readOnlyMedia != null) builder.command().add("ubd1r=${readOnlyMedia.absolutePath}")
+    if (readOnlyMedia != null) kernel.add("ubd1r=${readOnlyMedia.absolutePath}")
+    val command = if (net == null) {
+        kernel
+    } else {
+        mutableListOf(
+                File(nativeDir, "libumnet.so").absolutePath,
+                "--passt", File(nativeDir, "libumpasst.so").absolutePath,
+                "--mac", "02:00:00:00:00:01",
+                "--dns", net.dns4 ?: "none",
+                "--ipv6",
+                "--ipv6-addr", "fd00::2/64",
+                "--ipv6-gw", "fe80::1",
+                "--ipv6-dns", net.dns6 ?: "none",
+                "--",
+            ) + kernel
+    }
+    val builder = ProcessBuilder(command)
     builder.environment().apply {
         clear()
         put("PATH", "/system/bin")

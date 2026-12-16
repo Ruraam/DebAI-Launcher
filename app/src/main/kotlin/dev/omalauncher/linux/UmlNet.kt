@@ -1,0 +1,24 @@
+package dev.omalauncher.linux
+
+internal fun selectGuestDns(servers: List<String>): UmlNetConfig {
+    val cleaned = servers.map { it.substringBefore('%').trim() }
+    val dns4 = cleaned.firstOrNull { it.matches(Regex("""\d{1,3}(\.\d{1,3}){3}""")) }
+    val dns6 = cleaned.firstOrNull { ':' in it && it.matches(Regex("""[0-9a-fA-F:]+""")) }
+    return UmlNetConfig(dns4, dns6)
+}
+
+internal fun parsePssKb(smapsRollup: String): Long? = parseKbField(smapsRollup, "Pss:")
+
+internal fun parseKbField(status: String, field: String): Long? =
+    status.lineSequence().firstOrNull { it.startsWith(field) }
+        ?.trim()?.split(Regex("""\s+"""))?.getOrNull(1)?.toLongOrNull()
+
+internal fun umlProcessLabel(cmdline: String): String? {
+    val exe = cmdline.trim().substringBefore(' ')
+    return when {
+        "libumnet" in exe -> "umnet"
+        "libumpasst" in exe -> "passt"
+        "libuml.so" in exe -> "kernel"
+        else -> null
+    }
+}

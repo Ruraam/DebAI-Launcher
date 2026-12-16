@@ -122,4 +122,5 @@
     <string name="uml_probe_download_rootfs">Baixar Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">Iniciar Debian</string>
     <string name="uml_probe_check_rootfs_update">Verificar atualizações da imagem</string>
+    <string name="uml_probe_net_diagnostics">Testar rede, atualização APT e Debup 5 online</string>
 </resources>

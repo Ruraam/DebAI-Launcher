@@ -2,6 +2,7 @@ package dev.omalauncher.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.system.Os
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,10 +31,17 @@ import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.DiskPhase
 import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.UmlNetConfig
+import dev.omalauncher.linux.parseKbField
+import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
+import dev.omalauncher.linux.selectGuestDns
 import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.umlKernelCommand
 import dev.omalauncher.linux.umlManifest
+import dev.omalauncher.linux.umlNetConfigScript
+import dev.omalauncher.linux.umlOnlineScript
+import dev.omalauncher.linux.umlProcessLabel
 import dev.omalauncher.linux.validateUmlDisk
 import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.LocalPanelScrollEnd
@@ -56,6 +64,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val PICK_MS = 110_000L
+
+private enum class ProbeMode { NORMAL, DIAGNOSTICS, NET }
 
 private object Probe {
     var debian by mutableStateOf(false)
@@ -146,23 +156,36 @@ fun UmlProbeScreen(
         job.start()
     }
 
-    fun boot(diagnostics: Boolean = false) {
+    fun boot(mode: ProbeMode = ProbeMode.NORMAL) {
         if (Probe.running || Probe.transfer != null || (debian && !ready)) return
         val useDebian = debian
         Probe.running = true
         Probe.scope.launch {
             try {
-                log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version")
+                log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version mode=$mode")
                 disk.exclusive {
                     if (useDebian) audit("boot")
-                    val media = if (diagnostics && useDebian) {
+                    val media = if (mode != ProbeMode.NORMAL && useDebian) {
                         runCatching { probeDebupDisk(dir) }
                             .onFailure { log("Debup: ${it.message}") }.getOrNull()
                     } else {
                         null
                     }
-                    val extra = if (diagnostics && useDebian) umlDiagnostics(media != null) else ""
-                    runUmlBoot(context.applicationContext, useDebian, disk.target, media, extra, ::log) { Probe.proc = it }
+                    val net = if (mode == ProbeMode.NET) {
+                        val cm = context.getSystemService(ConnectivityManager::class.java)
+                        val servers = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
+                            ?.mapNotNull { it.hostAddress }.orEmpty()
+                        selectGuestDns(servers)
+                    } else {
+                        null
+                    }
+                    val extra = when {
+                        mode == ProbeMode.NET && useDebian && net != null ->
+                            umlNetConfigScript(net) + umlDiagnostics(media != null) + umlOnlineScript(media != null)
+                        mode == ProbeMode.DIAGNOSTICS && useDebian -> umlDiagnostics(media != null)
+                        else -> ""
+                    }
+                    runUmlBoot(context.applicationContext, useDebian, disk.target, media, extra, net, mode, ::log) { Probe.proc = it }
                 }
             } catch (e: Exception) {
                 log(e.stackTraceToString())
@@ -238,7 +261,8 @@ fun UmlProbeScreen(
             } else if (!debian || ready) {
                 BracketAction(stringResource(if (debian) R.string.uml_probe_start_debian else R.string.uml_probe_boot), Palette.accent, keys) { boot() }
                 if (debian) {
-                    BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(diagnostics = true) }
+                    BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(ProbeMode.DIAGNOSTICS) }
+                    BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
                 }
             }
             val shareLabel = stringResource(R.string.uml_probe_share)
@@ -285,18 +309,34 @@ fun UmlProbeScreen(
     }
 }
 
-private fun hostRssKb(): String {
-    for (dir in File("/proc").listFiles().orEmpty()) {
-        val pid = dir.name.toIntOrNull() ?: continue
+private fun umlProcs(): List<Pair<String, Pair<Int, File>>> =
+    File("/proc").listFiles().orEmpty().mapNotNull { dir ->
+        val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
         val cmdline =
             runCatching { File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ') }.getOrNull()
-                ?: continue
-        if ("libuml" !in cmdline) continue
-        val status = runCatching { File(dir, "status").readText() }.getOrNull() ?: continue
-        val rss = status.lineSequence().firstOrNull { it.startsWith("VmRSS:") }?.trim()
-        if (rss != null) return "pid=$pid $rss"
+                ?: return@mapNotNull null
+        val label = umlProcessLabel(cmdline) ?: return@mapNotNull null
+        label to (pid to dir)
     }
-    return "not-found"
+
+private fun hostRssKb(): String {
+    val (pid, dir) = umlProcs().firstOrNull { it.first == "kernel" }?.second ?: return "not-found"
+    val status = runCatching { File(dir, "status").readText() }.getOrNull() ?: return "not-found"
+    val rss = status.lineSequence().firstOrNull { it.startsWith("VmRSS:") }?.trim()
+    return if (rss != null) "pid=$pid $rss" else "not-found"
+}
+
+private fun hostPssKb(): String {
+    val byLabel = linkedMapOf<String, Long>()
+    for ((label, entry) in umlProcs()) {
+        val dir = entry.second
+        val rollup = runCatching { File(dir, "smaps_rollup").readText() }.getOrNull()
+        val status = runCatching { File(dir, "status").readText() }.getOrNull()
+        val kb = (rollup?.let { parsePssKb(it) }) ?: status?.let { parseKbField(it, "VmRSS:") }
+        if (kb != null) byLabel[label] = (byLabel[label] ?: 0L) + kb
+    }
+    val total = byLabel.values.sum()
+    return if (byLabel.isEmpty()) "not-found" else (byLabel.map { "${it.key}=${it.value}" } + "total=$total").joinToString(" ")
 }
 
 private fun shutdown(debian: Boolean) =
@@ -331,6 +371,8 @@ private fun runUmlBoot(
     debianDisk: File,
     media: File?,
     extra: String,
+    net: UmlNetConfig?,
+    mode: ProbeMode,
     log: (String) -> Unit,
     onProcess: (Process?) -> Unit,
 ) {
@@ -343,6 +385,11 @@ private fun runUmlBoot(
         log("MISSING_BINARIES")
         return
     }
+    if (mode == ProbeMode.NET && (!File(nativeLib, "libumnet.so").exists() || !File(nativeLib, "libumpasst.so").exists())) {
+        log("MISSING_NET_HELPERS")
+        return
+    }
+    if (mode == ProbeMode.NET) log("NET dns4=${net?.dns4} dns6=${net?.dns6}")
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
     val rootfs = if (debian) debianDisk else File(dir, "rootfs.ext4")
     if (!debian && !rootfs.exists()) {
@@ -355,15 +402,32 @@ private fun runUmlBoot(
     if (debian) validateUmlDisk(rootfs)
     log("rootfs=${rootfs.name}")
     if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
-    val proc = umlKernelCommand(nativeLib, dir, rootfs, media).start()
+    val proc = umlKernelCommand(nativeLib, dir, rootfs, media, net.takeIf { mode == ProbeMode.NET }).start()
     onProcess(proc)
     val reader =
         thread {
             try {
-                InputStreamReader(proc.inputStream, Charsets.UTF_8).buffered(8192).forEachLine { line ->
-                    val clean = line.trimEnd('\r')
-                    if (clean.isNotEmpty()) log(clean)
+                val input = InputStreamReader(proc.inputStream, Charsets.UTF_8)
+                val chars = CharArray(8192)
+                var pending = ""
+                while (true) {
+                    val n = input.read(chars)
+                    if (n < 0) break
+                    pending += String(chars, 0, n)
+                    var idx = pending.indexOf('\n')
+                    while (idx >= 0) {
+                        val clean = pending.substring(0, idx).trimEnd('\r')
+                        if (clean.isNotEmpty()) log(clean)
+                        pending = pending.substring(idx + 1)
+                        idx = pending.indexOf('\n')
+                    }
+                    if (pending.length > 65536) {
+                        log(pending)
+                        pending = ""
+                    }
                 }
+                val clean = pending.trimEnd('\r')
+                if (clean.isNotEmpty()) log(clean)
             } catch (e: Exception) {
                 log("reader:${e.javaClass.simpleName}")
             }
@@ -383,15 +447,19 @@ private fun runUmlBoot(
     }
     thread {
         Thread.sleep(3000)
-        if (proc.isAlive) log("HOST_RSS ${hostRssKb()}")
+        if (proc.isAlive) {
+            log("HOST_RSS ${hostRssKb()}")
+            log("HOST_PSS ${hostPssKb()}")
+        }
     }
-    val finished = proc.waitFor(90, TimeUnit.SECONDS)
+    val timeoutSeconds = if (mode == ProbeMode.NET) 480L else 90L
+    val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
     if (!finished) {
         log("TIMEOUT destroying")
         proc.destroyForcibly()
         proc.waitFor(5, TimeUnit.SECONDS)
     }
-    reader.join(2000)
+    reader.join(5000)
     onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
 }

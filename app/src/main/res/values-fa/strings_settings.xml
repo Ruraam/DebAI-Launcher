@@ -136,4 +136,5 @@
     <string name="uml_probe_download_rootfs">دانلود Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">اجرای Debian</string>
     <string name="uml_probe_check_rootfs_update">بررسی به‌روزرسانی تصویر</string>
+    <string name="uml_probe_net_diagnostics">آزمایش شبکه، به‌روزرسانی APT و Debup 5 آنلاین</string>
 </resources>

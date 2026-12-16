@@ -120,4 +120,5 @@
     <string name="uml_probe_download_rootfs">Unduh Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">Mulai Debian</string>
     <string name="uml_probe_check_rootfs_update">Periksa pembaruan citra</string>
+    <string name="uml_probe_net_diagnostics">Uji jaringan, pembaruan APT, dan Debup 5 online</string>
 </resources>

@@ -5,6 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.nio.file.Files
 
 class UmlKernelTest {
@@ -23,6 +24,44 @@ class UmlKernelTest {
         assertTrue(normal.command().none { it.startsWith("ubd1") })
         val media = folder.newFile("package")
         assertEquals(normal.command() + "ubd1r=${media.absolutePath}", umlKernelCommand(native, dir, disk, media).command())
+    }
+
+    @Test
+    fun netCommandRunsTheKernelThroughUmnetWithExplicitDns() {
+        val dir = folder.newFolder("probe-net")
+        val disk = folder.newFile("disk-net")
+        val native = folder.newFolder("lib-net")
+        val normal = umlKernelCommand(native, dir, disk)
+        val net = umlKernelCommand(native, dir, disk, net = UmlNetConfig("192.0.2.1", null))
+        val command = net.command()
+        assertEquals(File(native, "libumnet.so").absolutePath, command[0])
+        assertTrue(command.contains("--passt"))
+        assertEquals(File(native, "libumpasst.so").absolutePath, command[command.indexOf("--passt") + 1])
+        assertEquals("192.0.2.1", command[command.indexOf("--dns") + 1])
+        assertEquals("none", command[command.indexOf("--ipv6-dns") + 1])
+        assertTrue(command.contains("fd00::2/64"))
+        assertEquals(normal.command(), command.subList(command.indexOf("--") + 1, command.size))
+        assertEquals(setOf("PATH", "TMPDIR", "HOME"), net.environment().keys)
+    }
+
+    @Test
+    fun guestDnsRejectsAnythingThatIsNotAnIpAddress() {
+        val config = selectGuestDns(listOf("1.2.3.4; rm -rf /", "2001:db8::1%wlan0", "10.0.0.1", "not-an-ip"))
+        assertEquals("10.0.0.1", config.dns4)
+        assertEquals("2001:db8::1", config.dns6)
+        assertEquals(UmlNetConfig(null, null), selectGuestDns(listOf("::bad zone", "999.1.1.1/24")))
+    }
+
+    @Test
+    fun pssAndProcessLabelsReadProcText() {
+        assertEquals(4242L, parsePssKb("RssFile: 1 kB\nPss:     4242 kB\n"))
+        assertEquals(null, parsePssKb("Rss: 1 kB\n"))
+        assertEquals(99L, parseKbField("VmRSS:\t 99 kB\n", "VmRSS:"))
+        assertEquals("kernel", umlProcessLabel("/data/app/lib/libuml.so mem=256M"))
+        assertEquals("umnet", umlProcessLabel("/data/app/lib/libumnet.so --passt /data/app/lib/libumpasst.so -- /data/app/lib/libuml.so"))
+        assertEquals("passt", umlProcessLabel("/data/app/lib/libumpasst.so -f -F 3"))
+        assertEquals(null, umlProcessLabel("/data/app/lib/libumlstub.so stub"))
+        assertEquals(null, umlProcessLabel("com.example.app"))
     }
 
     @Test

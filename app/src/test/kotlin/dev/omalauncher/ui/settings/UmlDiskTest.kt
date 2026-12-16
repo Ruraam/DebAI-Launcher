@@ -2,6 +2,9 @@ package dev.omalauncher.ui.settings
 
 import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.UmlNetConfig
+import dev.omalauncher.linux.umlNetConfigScript
+import dev.omalauncher.linux.umlOnlineScript
 import dev.omalauncher.linux.UmlManifest
 import dev.omalauncher.linux.verifyUmlManifest
 import org.junit.Assert.assertEquals
@@ -129,6 +132,27 @@ class UmlDiskTest {
         assertTrue("sha256sum -c" in commands)
         assertFalse("apt-get update" in commands)
         assertFalse("/dev/ubdb" in umlDiagnostics(false))
+    }
+
+    @Test
+    fun networkChecksAreOptInAndOnlineChecksInstallForReal() {
+        val net = umlNetConfigScript(UmlNetConfig("192.0.2.1", "2001:db8::1"))
+        val online = umlOnlineScript(true)
+        assertFalse("UML_NET_BEGIN" in probeCommands(true, umlDiagnostics(true)))
+        assertTrue("UML_NET_V4_CONFIG_OK" in net)
+        assertTrue("0x890b" in net)
+        assertTrue("nameserver 192.0.2.1" in net)
+        assertTrue("nameserver 2001:db8::1" in net)
+        assertTrue("UML_IPV6_ADDR_OK" in net)
+        assertTrue("UML_HTTPS6_OK" in net)
+        assertTrue("apt-get update" in online)
+        assertTrue("apt-get install -y hello" in online)
+        assertTrue("dbp --json search hello" in online)
+        assertTrue("UML_DEBUP_ONLINE_SEARCH_OK" in online)
+        assertFalse("dbp --json search" in umlOnlineScript(false))
+        val noDns = umlNetConfigScript(UmlNetConfig(null, null))
+        assertFalse("nameserver" in noDns)
+        assertTrue("UML_DNS6_NO_SERVER" in noDns)
     }
 
     @Test

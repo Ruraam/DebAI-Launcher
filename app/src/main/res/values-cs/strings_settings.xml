@@ -119,4 +119,5 @@
     <string name="uml_probe_download_rootfs">Stáhnout Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">Spustit Debian</string>
     <string name="uml_probe_check_rootfs_update">Vyhledat aktualizaci obrazu</string>
+    <string name="uml_probe_net_diagnostics">Otestovat síť, aktualizaci APT a Debup 5 online</string>
 </resources>

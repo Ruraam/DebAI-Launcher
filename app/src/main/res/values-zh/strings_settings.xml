@@ -120,4 +120,5 @@
     <string name="uml_probe_download_rootfs">下载 Debian 13 ARM64</string>
     <string name="uml_probe_start_debian">启动 Debian</string>
     <string name="uml_probe_check_rootfs_update">检查镜像更新</string>
+    <string name="uml_probe_net_diagnostics">测试网络、APT 更新和 Debup 5 在线功能</string>
 </resources>
