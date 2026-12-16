@@ -87,7 +87,7 @@ fun DebupCenterScreen(
             Modifier.padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             for (candidate in DebupSection.values()) {
                 PackageTabPill(

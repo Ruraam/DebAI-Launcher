@@ -138,7 +138,7 @@ fun PackagesScreen(
                 Modifier.padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
                     stringResource(R.string.packages_tab_count, stringResource(R.string.packages_tab_all), all.size),
@@ -168,7 +168,7 @@ fun PackagesScreen(
                 Modifier.padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
                     stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), sourceFiltered.size),
@@ -195,7 +195,7 @@ fun PackagesScreen(
                 Modifier.padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
                     stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
@@ -234,7 +234,7 @@ fun PackagesScreen(
                 Modifier.padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 PackageTabPill(
                     stringResource(R.string.packages_tab_count, stringResource(R.string.packages_state_all), all.size),
