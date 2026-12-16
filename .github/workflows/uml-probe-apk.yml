@@ -128,7 +128,11 @@ jobs:
       - name: Build arm64 Debian rootfs with mmdebstrap
         run: |
           sudo apt-get update || true
-          sudo apt-get install -y mmdebstrap e2fsprogs
+          sudo apt-get install -y mmdebstrap e2fsprogs debian-archive-keyring
+          KR=$(curl -fsSL https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/ | grep -oE 'debian-archive-keyring_[0-9.]+_all.deb' | sort -V | tail -n 1)
+          test -n "$KR"
+          curl -fsSL -o /tmp/keyring.deb "https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/$KR"
+          sudo dpkg -i /tmp/keyring.deb
           mkdir -p work/staging
           sudo mmdebstrap --arch=arm64 --variant=minbase trixie work/rootfs.tar.xz
           sudo tar -xpf work/rootfs.tar.xz -C work/staging
