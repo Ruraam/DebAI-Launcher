@@ -13,6 +13,7 @@ maintainer scripts) :
 ```sh
 ROOTFS_VERSION=1.0.0 ./scripts/build-debian-rootfs.sh
 # -> dist/debian-trixie-arm64.tar.gz (+ .sha256, .manifest.txt, .sizes.txt)
+#    (+ dist/debian-trixie-arm64.ext4.gz et .sha256, uml.manifest)
 ```
 
 Variables : `OUT_DIR`, `WORK_DIR`, `MIRROR`, `SUITE` (défauts dans le script).
@@ -43,7 +44,10 @@ Le script :
    le SHA-256, emballe en tar.gz à métadonnées normalisées
    (`--sort=name`, mtimes `SOURCE_DATE_EPOCH`, owners 0:0) et écrit les
    tailles réelle : `dist/debian-trixie-arm64.sizes.txt`
-   (compressée, décompressée, nombre de paquets, durée de build).
+   (compressée, décompressée, nombre de paquets, durée de build) ;
+5. crée aussi une image disque ext4 (`dist/debian-trixie-arm64.ext4.gz`,
+   `mke2fs -d` sur une extraction isolée du tar vérifié) pour le runtime UML
+   ARM64, avec son `.sha256`.
 
 **Reproductibilité** : les métadonnées tar sont normalisées, mais les
 bases dpkg générées peuvent encore différer entre deux builds. Le

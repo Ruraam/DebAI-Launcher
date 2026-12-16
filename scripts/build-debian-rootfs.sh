@@ -133,6 +133,8 @@ uncompressed_bytes: $UNCOMPRESSED_BYTES
 build_seconds: $BUILD_SECONDS
 EOF
 
+ROOTFS_VERSION="$ROOTFS_VERSION" "$ROOT/scripts/build-uml-image.sh" "$OUT_DIR"
+
 echo "==> done"
 cat "$OUT_DIR/debian-trixie-arm64.sizes.txt"
 cat "$OUT_DIR/$TARBALL.sha256"
