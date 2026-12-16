@@ -495,7 +495,7 @@ private fun runUmlBoot(
     } else {
         null
     }
-    val seenLines = java.util.Collections.synchronizedSet(HashSet<String>())
+    val seenLines = java.util.Collections.synchronizedList(mutableListOf<String>())
     if (backend != null && supervisorSock != null) {
         val backendClient = backend
         val sockPath = supervisorSock.absolutePath
@@ -635,19 +635,26 @@ private fun awaitSnapshot(backend: UmlBackend, id: String, needle: String, secon
     return out
 }
 
-private fun awaitSeen(seen: Set<String>, marker: String, seconds: Long): Boolean {
+internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean = synchronized(lines) {
+    lines.any { raw ->
+        val line = raw.trim()
+        line == marker || (line.endsWith(marker) && line.length - marker.length <= 2)
+    }
+}
+
+private fun awaitSeen(seen: List<String>, marker: String, seconds: Long): Boolean {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
     while (System.nanoTime() < deadline) {
-        if (marker in seen) return true
+        if (markerEmitted(seen, marker)) return true
         Thread.sleep(100)
     }
-    return marker in seen
+    return markerEmitted(seen, marker)
 }
 
 private fun runBackendStages(
     backend: UmlBackend,
     proc: Process,
-    seen: Set<String>,
+    seen: List<String>,
     net: UmlNetConfig?,
     debSize: Long,
     log: (String) -> Unit,
@@ -677,8 +684,8 @@ private fun runBackendStages(
     var initFailed = false
     val initDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
     while (System.nanoTime() < initDeadline && !initOk && !initFailed) {
-        initOk = "UML_STAGE_INIT_OK" in seen
-        initFailed = "UML_STAGE_INIT_FAILED" in seen
+        initOk = markerEmitted(seen, "UML_STAGE_INIT_OK")
+        initFailed = markerEmitted(seen, "UML_STAGE_INIT_FAILED")
         if (!initOk && !initFailed) Thread.sleep(100)
     }
     if (!initOk) {
@@ -691,8 +698,8 @@ private fun runBackendStages(
     var ttyFailed = false
     val ttyDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
     while (System.nanoTime() < ttyDeadline && !ttyOk && !ttyFailed) {
-        ttyOk = "UML_STAGE_TTY_OK" in seen
-        ttyFailed = "UML_STAGE_TTY_FAILED" in seen
+        ttyOk = markerEmitted(seen, "UML_STAGE_TTY_OK")
+        ttyFailed = markerEmitted(seen, "UML_STAGE_TTY_FAILED")
         if (!ttyOk && !ttyFailed) Thread.sleep(100)
     }
     if (!ttyOk) {
@@ -716,8 +723,8 @@ private fun runBackendStages(
     var failed = false
     val debDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
     while (System.nanoTime() < debDeadline && !installed && !failed) {
-        installed = "UML_STAGE_SUPERVISOR_INSTALLED" in seen
-        failed = "UML_STAGE_SUPERVISOR_FAILED" in seen
+        installed = markerEmitted(seen, "UML_STAGE_SUPERVISOR_INSTALLED")
+        failed = markerEmitted(seen, "UML_STAGE_SUPERVISOR_FAILED")
         if (!installed && !failed) Thread.sleep(100)
     }
     if (!installed) {

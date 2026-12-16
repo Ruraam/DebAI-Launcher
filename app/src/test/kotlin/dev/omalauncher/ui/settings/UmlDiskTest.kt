@@ -161,6 +161,10 @@ class UmlDiskTest {
         assertTrue("UML_STAGE_INIT_OK" in umlGuestInitScript("UML_STAGE_INIT_OK"))
         assertTrue("UML_IPV4_DIRECT_TCP_OK" in net)
         assertTrue("UML_IPV6_DIRECT_TCP_OK" in net)
+        assertTrue("UML_IPV6_DAD_OK" in net)
+        assertTrue("UML_IPV6_DAD_FAILED" in net)
+        assertTrue("UML_IPV6_DAD_TIMEOUT" in net)
+        assertTrue("ip -6 route get 2606:4700:4700::1111" in net)
         assertTrue("Socket::inet_pton(AF_INET6, \"2606:4700:4700::1111\")" in net)
         assertFalse("pack_sockaddr_in6(\"2606" in net)
         val deb = byteArrayOf(1, 2, 3, 4, 5)
@@ -182,6 +186,21 @@ class UmlDiskTest {
         val noDns = umlNetConfigScript(UmlNetConfig(null, null))
         assertFalse("nameserver" in noDns)
         assertTrue("UML_DNS6_NO_SERVER" in noDns)
+    }
+
+    @Test
+    fun promptPrefixedMarkersMatchButEchoedCommandsDoNot() {
+        assertTrue(markerEmitted(listOf("# UML_STAGE_INIT_OK"), "UML_STAGE_INIT_OK"))
+        assertTrue(markerEmitted(listOf("UML_STAGE_INIT_OK"), "UML_STAGE_INIT_OK"))
+        assertTrue(markerEmitted(listOf("# UML_STAGE_INIT_FAILED"), "UML_STAGE_INIT_FAILED"))
+        assertFalse(markerEmitted(listOf("# UML_STAGE_INIT_FAILED"), "UML_STAGE_INIT_OK"))
+        val echoed = "mount -t proc proc /proc && echo UML_STAGE_INIT_OK || echo UML_STAGE_INIT_FAILED"
+        assertFalse(markerEmitted(listOf(echoed), "UML_STAGE_INIT_OK"))
+        assertFalse(markerEmitted(listOf(echoed), "UML_STAGE_INIT_FAILED"))
+        assertFalse(markerEmitted(listOf("some other output"), "UML_STAGE_INIT_OK"))
+        val init = umlGuestInitScript("UML_STAGE_INIT_OK")
+        assertTrue(init.indexOf("mount -t tmpfs") < init.indexOf("UML_STAGE_INIT_OK"))
+        assertTrue(init.trimEnd().endsWith("fi"))
     }
 
     @Test
