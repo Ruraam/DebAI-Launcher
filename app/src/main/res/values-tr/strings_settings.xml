@@ -112,4 +112,6 @@
     <string name="uml_probe_title">UML probu (deneysel)</string>
     <string name="uml_probe_boot">Minimal UML konuğunu başlat</string>
     <string name="uml_probe_missing">Bu derlemede UML çekirdek veya stub ikili dosyası eksik</string>
+    <string name="uml_probe_stop">Durdur</string>
+    <string name="uml_probe_share">Günlüğü paylaş</string>
 </resources>

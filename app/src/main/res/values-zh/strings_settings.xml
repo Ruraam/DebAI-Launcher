@@ -111,4 +111,6 @@
     <string name="uml_probe_title">UML 探针（实验性）</string>
     <string name="uml_probe_boot">启动最小 UML 客户机</string>
     <string name="uml_probe_missing">此构建缺少 UML 内核或存根二进制文件</string>
+    <string name="uml_probe_stop">停止</string>
+    <string name="uml_probe_share">分享日志</string>
 </resources>

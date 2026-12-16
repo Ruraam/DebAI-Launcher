@@ -1,7 +1,9 @@
 package dev.omalauncher.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,30 +46,66 @@ fun UmlProbeScreen(
     val lines = remember { mutableStateListOf<String>() }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val logFile = remember { File(context.cacheDir, "uml-probe.log") }
     fun log(line: String) {
         lines.add(line)
         while (lines.size > 500) lines.removeAt(0)
+        try {
+            logFile.appendText(line + "\n")
+        } catch (e: Exception) {
+            // The on-screen log remains the record if the cache is unavailable.
+        }
     }
+    var proc by remember { mutableStateOf<Process?>(null) }
     OverlayPanel(stringResource(R.string.uml_probe_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
-        BracketAction(
-            stringResource(if (busy) R.string.packages_loading else R.string.uml_probe_boot),
-            Palette.accent,
-            Modifier
-                .padding(top = 8.dp)
-                .takesPassedKeys()
-                .passesKeys(),
-        ) {
-            if (!busy) {
-                busy = true
-                scope.launch(Dispatchers.IO) {
-                    try {
-                        runUmlBoot(context) { line -> log(line) }
-                    } catch (e: Exception) {
-                        log("ERROR ${e.javaClass.simpleName}: ${e.message}")
-                    } finally {
-                        withContext(Dispatchers.Main) { busy = false }
+        Row(Modifier.padding(top = 8.dp)) {
+            BracketAction(
+                stringResource(if (busy) R.string.packages_loading else R.string.uml_probe_boot),
+                Palette.accent,
+                Modifier
+                    .takesPassedKeys()
+                    .passesKeys(),
+            ) {
+                if (!busy) {
+                    busy = true
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            runUmlBoot(context, { line -> log(line) }) { started -> proc = started }
+                        } catch (e: Exception) {
+                            log("ERROR ${e.javaClass.simpleName}: ${e.message}")
+                        } finally {
+                            withContext(Dispatchers.Main) {
+                                busy = false
+                                proc = null
+                            }
+                        }
                     }
                 }
+            }
+            BracketAction(
+                stringResource(R.string.uml_probe_stop),
+                Palette.red,
+                Modifier
+                    .padding(start = 12.dp)
+                    .takesPassedKeys()
+                    .passesKeys(),
+            ) {
+                proc?.destroyForcibly()
+            }
+            BracketAction(
+                stringResource(R.string.uml_probe_share),
+                Palette.muted,
+                Modifier
+                    .padding(start = 12.dp)
+                    .takesPassedKeys()
+                    .passesKeys(),
+            ) {
+                val send =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
+                    }
+                context.startActivity(Intent.createChooser(send, context.getString(R.string.uml_probe_share)))
             }
         }
         LazyColumn(
@@ -85,6 +123,7 @@ fun UmlProbeScreen(
 private fun runUmlBoot(
     context: Context,
     log: (String) -> Unit,
+    onProcess: (Process?) -> Unit,
 ) {
     val nativeLib = File(context.applicationInfo.nativeLibraryDir)
     val kernel = File(nativeLib, "libuml.so")
@@ -112,6 +151,7 @@ private fun runUmlBoot(
             "root=/dev/ubda",
             "rw",
             "init=/bin/sh",
+            "initcall_debug",
             "con=null",
             "con0=fd:0,fd:1",
         )
@@ -120,22 +160,35 @@ private fun runUmlBoot(
         put("HOME", dir.absolutePath)
     }
     val proc = builder.redirectErrorStream(true).start()
+    onProcess(proc)
+    val reader =
+        thread {
+            try {
+                proc.inputStream.bufferedReader().forEachLine { line -> log(line) }
+            } catch (e: Exception) {
+                log("reader:${e.javaClass.simpleName}")
+            }
+        }
     thread {
         try {
             proc.outputStream.use { out ->
                 out.write("echo UML_BOOT_OK_MARKER\nuname -a\nid\npoweroff -f\n".toByteArray())
                 out.flush()
+                while (proc.isAlive) {
+                    Thread.sleep(250)
+                }
             }
         } catch (e: Exception) {
             log("stdin:${e.javaClass.simpleName}")
         }
     }
-    proc.inputStream.bufferedReader().forEachLine { line -> log(line) }
     val finished = proc.waitFor(90, TimeUnit.SECONDS)
     if (!finished) {
         log("TIMEOUT destroying")
         proc.destroyForcibly()
         proc.waitFor(5, TimeUnit.SECONDS)
     }
+    reader.join(2000)
+    onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
 }

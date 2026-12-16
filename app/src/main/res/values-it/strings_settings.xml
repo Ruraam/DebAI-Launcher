@@ -113,4 +113,6 @@
     <string name="uml_probe_title">Sonda UML (sperimentale)</string>
     <string name="uml_probe_boot">Avvia guest UML minimale</string>
     <string name="uml_probe_missing">Manca il binario kernel o stub UML in questa build</string>
+    <string name="uml_probe_stop">Arresta</string>
+    <string name="uml_probe_share">Condividi registro</string>
 </resources>

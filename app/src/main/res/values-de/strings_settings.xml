@@ -120,4 +120,6 @@
     <string name="uml_probe_title">UML-Prüfung (experimentell)</string>
     <string name="uml_probe_boot">Minimales UML-Gastsystem starten</string>
     <string name="uml_probe_missing">UML-Kernel- oder Stub-Binärdatei fehlt in diesem Build</string>
+    <string name="uml_probe_stop">Stopp</string>
+    <string name="uml_probe_share">Protokoll teilen</string>
 </resources>

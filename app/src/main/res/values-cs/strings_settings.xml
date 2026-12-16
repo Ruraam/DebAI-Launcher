@@ -110,4 +110,6 @@
     <string name="uml_probe_title">Sonda UML (experimentální)</string>
     <string name="uml_probe_boot">Spustit minimálního hosta UML</string>
     <string name="uml_probe_missing">V této sestavě chybí binární soubor jádra nebo stubu UML</string>
+    <string name="uml_probe_stop">Zastavit</string>
+    <string name="uml_probe_share">Sdílet protokol</string>
 </resources>

@@ -111,4 +111,6 @@
     <string name="uml_probe_title">UML プローブ (実験的)</string>
     <string name="uml_probe_boot">最小 UML ゲストを起動</string>
     <string name="uml_probe_missing">このビルドには UML カーネルまたはスタブのバイナリがありません</string>
+    <string name="uml_probe_stop">停止</string>
+    <string name="uml_probe_share">ログを共有</string>
 </resources>

@@ -126,4 +126,6 @@
     <string name="uml_probe_title">Dò UML (thử nghiệm)</string>
     <string name="uml_probe_boot">Khởi động guest UML tối thiểu</string>
     <string name="uml_probe_missing">Thiếu tệp nhị phân nhân hoặc stub UML trong bản dựng này</string>
+    <string name="uml_probe_stop">Dừng</string>
+    <string name="uml_probe_share">Chia sẻ nhật ký</string>
 </resources>

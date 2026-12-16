@@ -128,4 +128,6 @@
     <string name="uml_probe_title">UML probe (experimental)</string>
     <string name="uml_probe_boot">Boot minimal UML guest</string>
     <string name="uml_probe_missing">UML kernel or stub binary is missing in this build</string>
+    <string name="uml_probe_stop">Stop</string>
+    <string name="uml_probe_share">Share log</string>
 </resources>
