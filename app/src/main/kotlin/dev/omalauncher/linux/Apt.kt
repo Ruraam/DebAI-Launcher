@@ -245,7 +245,13 @@ class Apt(
 
     suspend fun debupTracked(): Map<String, String> {
         trackedCache?.let { if (it.first == revision.intValue) return it.second }
-        val fetched = parseDebupList(output("dbp -l", timeoutSeconds = 60))
+        val fromJson = DebupJson.parseTrackedList(output("dbp --json list", timeoutSeconds = 60))
+        val fetched =
+            if (!fromJson.isNullOrEmpty()) {
+                fromJson
+            } else {
+                parseDebupList(output("dbp -l", timeoutSeconds = 60))
+            }
         trackedCache = revision.intValue to fetched
         return fetched
     }

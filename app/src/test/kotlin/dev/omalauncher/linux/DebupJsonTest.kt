@@ -184,6 +184,18 @@ class DebupJsonTest {
         assertEquals(false, DebupJson.parsePlanCancelled("not json"))
     }
 
+    @Test fun readsTrackedListFromJsonEnvelope() {
+        val tracked =
+            DebupJson.parseTrackedList(
+                """{"schema":1,"command":"list","packages":[{"package":"uraam","repo":"Ruraam/Uraam","status":"active","installed_version":"5.2.0","latest_version":"5.2.0","state":"up_to_date"},{"package":"fastfetch","repo":"fastfetch-cli/fastfetch","status":"active","installed_version":"2.72.0","latest_version":"2.72.0","state":"up_to_date"},{"package":"broken","status":"active"}]}""",
+            )
+        assertEquals(mapOf("uraam" to "Ruraam/Uraam", "fastfetch" to "fastfetch-cli/fastfetch"), tracked)
+        assertEquals(emptyMap<String, String>(), DebupJson.parseTrackedList("""{"schema":1,"command":"list","packages":[]}"""))
+        assertNull(DebupJson.parseTrackedList("""{"schema":2,"command":"list","packages":[]}"""))
+        assertNull(DebupJson.parseTrackedList("""{"schema":1,"command":"stats","packages":[]}"""))
+        assertNull(DebupJson.parseTrackedList("not json"))
+    }
+
     @Test fun rejectsUnknownSchemaAndMalformedOutput() {
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"schema\":1", "\"schema\":2")))
         assertNull(DebupJson.parseSearchResults(fixture.replace("\"command\":\"search\"", "\"command\":\"list\"")))

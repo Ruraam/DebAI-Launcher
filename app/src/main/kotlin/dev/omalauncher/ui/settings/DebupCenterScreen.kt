@@ -150,6 +150,7 @@ fun DebupCenterScreen(
                         runtime = runtime,
                         initialTab = PackageTab.All,
                         embedded = true,
+                        installedOnly = true,
                     )
                 }
             DebupSection.Updates -> UpdatesSection(runtime, Modifier.weight(1f))

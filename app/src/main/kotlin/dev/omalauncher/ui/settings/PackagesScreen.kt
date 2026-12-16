@@ -43,6 +43,10 @@ import dev.omalauncher.linux.LinuxUpdate
 import dev.omalauncher.linux.LinuxUpdates
 import dev.omalauncher.linux.Package
 import dev.omalauncher.linux.CompatState
+import dev.omalauncher.linux.SourceProvenance
+import dev.omalauncher.linux.filterByProvenance
+import dev.omalauncher.linux.matchesInstalledQuery
+import dev.omalauncher.linux.shouldBrowseCatalog
 import dev.omalauncher.linux.PlanInfo
 import dev.omalauncher.linux.compatState
 import dev.omalauncher.linux.normalizeArchitecture
@@ -138,6 +142,7 @@ internal fun ColumnScope.PackagesContent(
     initialQuery: String = "",
     preferCompatible: Boolean = false,
     embedded: Boolean = false,
+    installedOnly: Boolean = false,
 ) {
     val apt = runtime.apt
     val scope = rememberCoroutineScope()
@@ -160,9 +165,13 @@ internal fun ColumnScope.PackagesContent(
         normalizeArchitecture(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64"),
         revision,
     ) { value = apt.guestArchitecture() }
-    val browse = query.isBlank() && tab == PackageTab.Debup
+    val browse = shouldBrowseCatalog(installedOnly, query, tab == PackageTab.Debup)
     var loaded by remember { mutableStateOf<Pair<String, List<Package>>?>(null) }
+    LaunchedEffect(revision, installedOnly) {
+        if (installedOnly) loaded = "" to apt.installed()
+    }
     LaunchedEffect(query, revision, browse) {
+        if (installedOnly) return@LaunchedEffect
         val q = query.trim()
         if (q.isNotEmpty()) delay(350)
         if (q.isEmpty() && !browse) {
@@ -176,7 +185,7 @@ internal fun ColumnScope.PackagesContent(
             loaded = q to (streamed ?: apt.search(q, aptOnly))
         }
     }
-    val searching = loaded?.first != query.trim()
+    val searching = !installedOnly && loaded?.first != query.trim()
     val aptTotal by produceState<Int?>(null, revision, query.isBlank(), browse) {
         value = if (query.isBlank() && !browse) apt.statsAptTotal() else null
     }
@@ -595,12 +604,21 @@ internal fun ColumnScope.PackagesContent(
             Spacer(Modifier.padding(bottom = 8.dp))
         }
         val list = loaded?.second.orEmpty()
-        val sourceFiltered =
-            when (tab) {
-                PackageTab.All -> list
-                PackageTab.Apt -> list.filter { it.debupRepo == null }
-                PackageTab.Debup -> list.filter { it.debupRepo != null }
+        val effectiveList =
+            if (installedOnly) {
+                list.filter { matchesInstalledQuery(it, query) }
+            } else {
+                list
             }
+        val sourceFiltered =
+            filterByProvenance(
+                effectiveList,
+                when (tab) {
+                    PackageTab.All -> SourceProvenance.All
+                    PackageTab.Apt -> SourceProvenance.Apt
+                    PackageTab.Debup -> SourceProvenance.Debup
+                },
+            )
         val browseFiltered =
             if (browse) {
                 sourceFiltered
