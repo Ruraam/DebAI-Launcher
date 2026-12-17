@@ -32,6 +32,7 @@ import dev.omalauncher.PickActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.DiskPhase
+import dev.omalauncher.terminal.UmlTerminals
 import dev.omalauncher.linux.UmlBackend
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
@@ -72,9 +73,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val PICK_MS = 110_000L
 
-private enum class ProbeMode { NORMAL, DIAGNOSTICS, NET, BACKEND }
+private enum class ProbeMode { NORMAL, DIAGNOSTICS, NET, BACKEND, TERMINAL }
+
+private val ProbeMode.supervised get() = this == ProbeMode.BACKEND || this == ProbeMode.TERMINAL
 
 private object Probe {
+    @Volatile var stopRequested = false
+    var supervised = false
     var debian by mutableStateOf(false)
     var running by mutableStateOf(false)
     var proc by mutableStateOf<Process?>(null)
@@ -175,6 +180,8 @@ fun UmlProbeScreen(
             logFile.renameTo(old)
         }
         val useDebian = debian
+        Probe.stopRequested = false
+        Probe.supervised = mode.supervised
         Probe.running = true
         Probe.scope.launch {
             try {
@@ -187,7 +194,7 @@ fun UmlProbeScreen(
                     } else {
                         null
                     }
-                    val net = if (mode == ProbeMode.NET || mode == ProbeMode.BACKEND) {
+                    val net = if (mode == ProbeMode.NET || mode.supervised) {
                         val cm = context.getSystemService(ConnectivityManager::class.java)
                         val servers = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
                             ?.mapNotNull { it.hostAddress }.orEmpty()
@@ -265,7 +272,7 @@ fun UmlProbeScreen(
                 BracketAction(stringResource(R.string.linux_cancel), Palette.red, keys) { Probe.transfer?.cancel() }
             } else if (Probe.running) {
                 BracketAction(stringResource(R.string.uml_probe_stop), Palette.red, keys) {
-                    Probe.proc?.let { process ->
+                    if (Probe.supervised) Probe.stopRequested = true else Probe.proc?.let { process ->
                         Probe.scope.launch {
                             runCatching {
                                 process.outputStream.write(shutdown(debian).toByteArray())
@@ -279,6 +286,7 @@ fun UmlProbeScreen(
                 if (debian) {
                     BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(ProbeMode.DIAGNOSTICS) }
                     BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
+                    BracketAction(stringResource(R.string.activity_terminal) + " · UML", Palette.accent, keys) { boot(ProbeMode.TERMINAL) }
                     BracketAction(stringResource(R.string.uml_probe_backend_test), Palette.accent, keys) { boot(ProbeMode.BACKEND) }
                 }
             }
@@ -443,7 +451,7 @@ private fun runUmlBoot(
         log("MISSING_NET_HELPERS")
         return
     }
-    if (mode == ProbeMode.BACKEND && (!File(nativeLib, "libumlrun.so").exists() || !File(nativeLib, "libumpasst.so").exists())) {
+    if (mode.supervised && (!File(nativeLib, "libumlrun.so").exists() || !File(nativeLib, "libumpasst.so").exists())) {
         log("MISSING_NET_HELPERS")
         return
     }
@@ -465,7 +473,7 @@ private fun runUmlBoot(
     log("rootfs=${rootfs.name}")
     if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
     var supervisorDebSize = 0L
-    val supervisorMedia = if (mode == ProbeMode.BACKEND) {
+    val supervisorMedia = if (mode.supervised) {
         runCatching {
             val deb = context.assets.open("uml/supervisor.deb").use { it.readBytes() }
             supervisorDebSize = deb.size.toLong()
@@ -480,26 +488,26 @@ private fun runUmlBoot(
     } else {
         null
     }
-    val supervisorSock = if (mode == ProbeMode.BACKEND) {
+    val supervisorSock = if (mode.supervised) {
         File(dir, "supervisor.sock").apply { delete() }
     } else {
         null
     }
     val proc = umlKernelCommand(
         nativeLib, dir, rootfs, media,
-        net.takeIf { mode == ProbeMode.NET || mode == ProbeMode.BACKEND },
+        net.takeIf { mode == ProbeMode.NET || mode.supervised },
         supervisorMedia,
         supervisorSock,
     ).start()
     onProcess(proc)
     val transportSocket = java.util.concurrent.atomic.AtomicReference<LocalSocket?>(null)
-    val backend = if (mode == ProbeMode.BACKEND) {
+    val writes = java.util.concurrent.ArrayBlockingQueue<String>(512)
+    val backend = if (mode.supervised) {
         UmlBackend(
             sendFrame = { line ->
-                val socket = transportSocket.get() ?: throw java.io.IOException("supervisor transport not connected")
-                synchronized(socket.outputStream) {
-                    socket.outputStream.write(line.toByteArray())
-                    socket.outputStream.flush()
+                if (!writes.offer(line)) {
+                    log("UML_TRANSPORT_QUEUE_FULL")
+                    runCatching { transportSocket.get()?.close() }
                 }
             },
             onOutput = { id, stream, text ->
@@ -520,19 +528,34 @@ private fun runUmlBoot(
             var connectedSocket: LocalSocket? = null
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
             while (System.nanoTime() < deadline && connectedSocket == null) {
+                val candidate = LocalSocket()
                 try {
-                    connectedSocket = LocalSocket().apply {
-                        connect(LocalSocketAddress(sockPath, LocalSocketAddress.Namespace.FILESYSTEM))
-                    }
+                    candidate.connect(LocalSocketAddress(sockPath, LocalSocketAddress.Namespace.FILESYSTEM))
+                    connectedSocket = candidate
                 } catch (e: Exception) {
+                    runCatching { candidate.close() }
                     Thread.sleep(250)
                 }
             }
             if (connectedSocket == null) {
+                backendClient.disconnect()
                 log("UML_BACKEND_TRANSPORT_FAILED")
                 return@thread
             }
             transportSocket.set(connectedSocket)
+            val socket = connectedSocket
+            val writer = thread(name = "uml-serial-writer") {
+                try {
+                    val out = socket.outputStream
+                    while (!backendClient.disconnected) {
+                        val frame = writes.poll(1, TimeUnit.SECONDS) ?: continue
+                        out.write(frame.toByteArray())
+                        out.flush()
+                    }
+                } catch (e: Exception) {
+                    runCatching { socket.close() }
+                }
+            }
             log("UML_BACKEND_TRANSPORT_OK")
             try {
                 connectedSocket.inputStream.bufferedReader().forEachLine { line ->
@@ -540,6 +563,10 @@ private fun runUmlBoot(
                 }
             } catch (e: Exception) {
                 if (proc.isAlive) log("BACKEND_TRANSPORT ${e.javaClass.simpleName}")
+            } finally {
+                backendClient.disconnect()
+                runCatching { socket.close() }
+                writer.join(2000)
             }
         }
     }
@@ -586,7 +613,7 @@ private fun runUmlBoot(
     thread {
         try {
             proc.outputStream.use { out ->
-                if (mode != ProbeMode.BACKEND) out.write(probeCommands(debian, extra).toByteArray())
+                if (!mode.supervised) out.write(probeCommands(debian, extra).toByteArray())
                 out.flush()
                 while (proc.isAlive) {
                     Thread.sleep(250)
@@ -607,11 +634,23 @@ private fun runUmlBoot(
     if (backend != null) {
         try {
             runBackendStages(backend, proc, seenLines, supervisorDebSize, log)
-            runBackendTest(backend, log)
-            runBackendNetStage(backend, net, log)
+            if (mode == ProbeMode.TERMINAL) {
+                val config = umlNetConfigScript(checkNotNull(net), diagnostics = false)
+                val result = backend.exec(config).future.get(20, TimeUnit.SECONDS)
+                log("UML_TERMINAL_NETWORK_EXIT=${result.exit}")
+                if (!Probe.stopRequested && !backend.disconnected) {
+                    UmlTerminals.active = backend
+                    log("UML_TERMINAL_READY")
+                    while (!Probe.stopRequested && proc.isAlive && !backend.disconnected) Thread.sleep(200)
+                }
+            } else if (!Probe.stopRequested) {
+                runBackendTest(backend, log)
+                if (!Probe.stopRequested) runBackendNetStage(backend, net, log)
+            }
         } catch (e: Exception) {
             log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
         } finally {
+            UmlTerminals.active = null
             runCatching { backend.quit().get(6, TimeUnit.SECONDS) }
                 .onSuccess { log("UML_BACKEND_STOP_OK") }
                 .onFailure { log("UML_BACKEND_STOP_UNCONFIRMED") }
@@ -624,7 +663,7 @@ private fun runUmlBoot(
     }
     val timeoutSeconds = when (mode) {
         ProbeMode.NET -> 480L
-        ProbeMode.BACKEND -> 30L
+        ProbeMode.BACKEND, ProbeMode.TERMINAL -> 30L
         else -> 90L
     }
     val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
@@ -636,6 +675,7 @@ private fun runUmlBoot(
             proc.waitFor(5, TimeUnit.SECONDS)
         }
     }
+    backend?.disconnect()
     runCatching { transportSocket.getAndSet(null)?.close() }
     reader.join(5000)
     if (!proc.isAlive) supervisorSock?.delete()
@@ -756,6 +796,12 @@ private fun runBackendStages(
         throw IllegalStateException("tty stage not acknowledged")
     }
     log("UML_BACKEND_STAGE_TTY_OK")
+    stage(
+        "PERSIST",
+        "if test -f /var/lib/debai-uml-boot; then echo UML_PREVIOUS_BOOT_FOUND; fi; " +
+            "date +%s > /var/lib/debai-uml-boot && echo UML_BOOT_WRITTEN",
+        "UML_BOOT_WRITTEN",
+    )
     stage("PING", "echo UML_STAGE_PING_OK", "UML_STAGE_PING_OK")
     stage(
         "QUERY",

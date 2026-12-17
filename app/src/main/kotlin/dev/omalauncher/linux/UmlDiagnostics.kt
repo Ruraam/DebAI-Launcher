@@ -148,7 +148,7 @@ private fun dnsQueryScript(server: String, ok: String, failed: String): String =
     ' && echo $ok || echo $failed
 """.trimIndent()
 
-internal fun umlNetConfigScript(net: UmlNetConfig): String {
+internal fun umlNetConfigScript(net: UmlNetConfig, diagnostics: Boolean = true): String {
     val dns4 = net.dns4?.let { "printf '%s\\n' 'nameserver $it' > /etc/resolv.conf\n" } ?: ""
     val dns6 = net.dns6?.let { "printf '%s\\n' 'nameserver $it' >> /etc/resolv.conf\n" } ?: ""
     val dns6Check = if (net.dns6 != null || net.dns4 != null) {
@@ -205,6 +205,7 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
           ' && echo UML_IPV6_ADDR_OK || echo UML_IPV6_ADDR_FAILED
         fi
         $dns4
+        ${if (diagnostics) "" else "$dns6\nexit 0"}
         cat /etc/resolv.conf
         cat /proc/net/dev
         cat /proc/net/route

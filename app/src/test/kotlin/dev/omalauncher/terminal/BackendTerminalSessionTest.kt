@@ -51,7 +51,7 @@ class BackendTerminalSessionTest {
         assertEquals(0, session.exitCode)
         assertFalse(session.type("late"))
         session.close()
-        assertTrue("\"t\":\"ptclose\"" in decodeFrame(sent.last()))
+        assertFalse("\"t\":\"ptclose\"" in decodeFrame(sent.last()))
     }
 
     companion object {

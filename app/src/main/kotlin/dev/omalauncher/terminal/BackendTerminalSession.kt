@@ -9,26 +9,28 @@ internal class BackendTerminalSession(
     command: String?,
     cols: Int,
     rows: Int,
-    onOutput: () -> Unit = {},
+    cellWidth: Int = 0,
+    cellHeight: Int = 0,
+    @Volatile override var onOutput: () -> Unit = {},
     private val onExit: (Int) -> Unit = {},
-) : AutoCloseable {
-    @Volatile var onEvent: (VtEvent) -> Unit = {}
+) : InteractiveSession {
+    @Volatile override var onEvent: (VtEvent) -> Unit = {}
 
-    val vt = Vt(cols, rows)
+    override val vt = Vt(cols, rows, cellWidth, cellHeight)
 
-    @Volatile var hasOutput = false
+    @Volatile override var hasOutput = false
         private set
 
-    @Volatile var exitCode: Int? = null
+    @Volatile override var exitCode: Int? = null
         private set
 
     private val open = AtomicBoolean(true)
     private val job: BackendJob
 
     init {
-        job = backend.pty(TerminalSession.guestScript(command), rows, cols)
-        backend.addBytesListener { id, bytes ->
-            if (id == job.id && open.get()) {
+        val shell = TerminalSession.guestScript(command, ownSession = true)
+        job = backend.pty("cd ~ && $shell", rows, cols) { bytes ->
+            if (open.get()) {
                 val left = vt.write(bytes, bytes.size)
                 if (left and Vt.REPLIES != 0) vt.replies()?.let(::send)
                 if (left and Vt.EVENTS != 0) for (e in vt.events()) onEvent(e)
@@ -44,41 +46,45 @@ internal class BackendTerminalSession(
         }
     }
 
-    fun send(bytes: ByteArray): Boolean {
+    override fun send(bytes: ByteArray): Boolean {
         if (!open.get()) return false
         backend.ptyInputBytes(job.id, bytes)
         return true
     }
 
-    fun type(text: String) = send(text.encodeToByteArray())
+    override fun type(text: String) = send(text.encodeToByteArray())
 
-    fun press(
+    override fun press(
         key: VtKey,
-        mods: Int = 0,
-        text: String? = null,
-        unshifted: Int = 0,
+        mods: Int,
+        text: String?,
+        unshifted: Int,
     ): Boolean = vt.key(key, mods, text, unshifted)?.let(::send) ?: false
 
-    fun paste(text: String) = vt.paste(text)?.let(::send) ?: false
+    override fun paste(text: String) = vt.paste(text)?.let(::send) ?: false
 
-    fun focus(gained: Boolean) = vt.focus(gained)?.let(::send) ?: false
+    override fun focus(gained: Boolean) = vt.focus(gained)?.let(::send) ?: false
 
-    fun resize(
+    override fun resize(
         cols: Int,
         rows: Int,
-        cellWidth: Int = 0,
-        cellHeight: Int = 0,
+        cellWidth: Int,
+        cellHeight: Int,
     ) {
         vt.resize(cols, rows, cellWidth, cellHeight)
-        backend.resize(job.id, rows, cols)
+        if (open.get()) backend.resize(job.id, rows, cols)
     }
 
-    fun hangUp() {
-        backend.ptclose(job.id)
+    override fun hangUp() {
+        if (open.getAndSet(false)) backend.ptclose(job.id)
     }
 
     override fun close() {
         hangUp()
         vt.close()
     }
+}
+
+internal object UmlTerminals {
+    @Volatile var active: UmlBackend? = null
 }

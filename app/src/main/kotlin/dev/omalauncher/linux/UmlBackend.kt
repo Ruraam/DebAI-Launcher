@@ -12,6 +12,23 @@ internal class UmlBackend(
     private val sendFrame: (String) -> Unit,
     private val onOutput: (id: String, stream: String, text: String) -> Unit = { _, _, _ -> },
 ) {
+    private val streams = ConcurrentHashMap<String, (ByteArray) -> Unit>()
+    @Volatile var disconnected = false
+        private set
+
+    fun disconnect() {
+        disconnected = true
+        val error = java.io.IOException("UML disconnected")
+        hello.completeExceptionally(error)
+        quitFuture.completeExceptionally(error)
+        pending.values.forEach { it.completeExceptionally(error) }
+        pings.values.forEach { it.completeExceptionally(error) }
+        streams.clear()
+        pending.clear()
+        outputs.clear()
+        pings.clear()
+    }
+
     private var seq = 0
     private val pending = ConcurrentHashMap<String, CompletableFuture<BackendExecResult>>()
     private val outputs = ConcurrentHashMap<String, Array<StringBuilder>>()
@@ -72,9 +89,14 @@ internal class UmlBackend(
         return job
     }
 
-    fun pty(script: String, rows: Int, cols: Int): BackendJob {
+    fun pty(script: String, rows: Int, cols: Int, stream: ((ByteArray) -> Unit)? = null): BackendJob {
         val id = nextId("p")
         val job = startJob(id)
+        if (stream != null) streams[id] = stream
+        if (disconnected) {
+            disconnect()
+            return job
+        }
         sendJson(listOf("t" to "pty", "id" to id, "script" to b64(script), "rows" to rows.toString(), "cols" to cols.toString()))
         return job
     }
@@ -135,6 +157,10 @@ internal class UmlBackend(
                 val bytes = field("data")?.let {
                     runCatching { Base64.getDecoder().decode(it) }.getOrDefault(ByteArray(0))
                 } ?: ByteArray(0)
+                streams[id]?.let {
+                    it(bytes)
+                    return true
+                }
                 val data = bytes.decodeToString()
                 val buffers = outputs[id]
                 if (buffers != null && data.isNotEmpty()) {
@@ -146,6 +172,8 @@ internal class UmlBackend(
             "end" -> {
                 val exit = Regex(""""exit":(-?\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: -1
                 val (out, err) = snapshot(id)
+                outputs.remove(id)
+                streams.remove(id)
                 pending.remove(id)?.complete(BackendExecResult(out, err, exit))
             }
         }

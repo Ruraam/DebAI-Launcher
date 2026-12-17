@@ -5,7 +5,10 @@ import android.os.Looper
 import androidx.annotation.MainThread
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.LinuxEngine
+import dev.omalauncher.terminal.BackendTerminalSession
+import dev.omalauncher.terminal.InteractiveSession
 import dev.omalauncher.terminal.TerminalSession
+import dev.omalauncher.terminal.UmlTerminals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +27,7 @@ class TerminalWindows(
         val agent: Agent?,
         val ownSize: Double?,
     ) {
-        var session: TerminalSession? = null
+        var session: InteractiveSession? = null
             internal set
 
         var ended = false
@@ -54,10 +57,17 @@ class TerminalWindows(
         rows: Int,
         cellWidth: Int,
         cellHeight: Int,
-    ): TerminalSession =
-        TerminalSession
-            .guest(engine, window.command, cols, rows, cellWidth, cellHeight, onExit = { main.post { end(window) } })
-            .also { window.session = it }
+    ): InteractiveSession {
+        val onExit: (Int) -> Unit = { main.post { end(window) } }
+        val backend = UmlTerminals.active
+        val session = if (backend != null && window.command == null && window.agent == null) {
+            BackendTerminalSession(backend, null, cols, rows, cellWidth, cellHeight, onExit = onExit)
+        } else {
+            TerminalSession.guest(engine, window.command, cols, rows, cellWidth, cellHeight, onExit = onExit)
+        }
+        window.session = session
+        return session
+    }
 
     private val main = Handler(Looper.getMainLooper())
 

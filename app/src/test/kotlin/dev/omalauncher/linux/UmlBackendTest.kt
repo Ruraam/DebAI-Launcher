@@ -84,4 +84,19 @@ class UmlBackendTest {
         backend.onLine(frame("""{"t":"hello","v":10}"""))
         assertTrue(backend.hello.isCompletedExceptionally)
     }
+
+    @Test
+    fun isolatedTerminalStreamsNeverReachLogsOrAccumulateInSnapshots() {
+        val backend = UmlBackend({}, { _, _, _ -> error("interactive output logged") })
+        val bytes = mutableListOf<Byte>()
+        val first = backend.pty("bash", 24, 80) { bytes.addAll(it.toList()) }
+        val other = backend.pty("bash", 24, 80) { error("wrong terminal") }
+        val data = Base64.getEncoder().encodeToString(ByteArray(8192) { 42 })
+        backend.onLine(frame("""{"data":"$data","id":"${first.id}","t":"out"}"""))
+        assertEquals(8192, bytes.size)
+        assertEquals("" to "", backend.snapshot(first.id))
+        backend.disconnect()
+        assertTrue(first.future.isCompletedExceptionally)
+        assertTrue(other.future.isCompletedExceptionally)
+    }
 }
