@@ -533,7 +533,11 @@ private fun runUmlBoot(
                 val chars = CharArray(8192)
                 var pending = ""
                 while (true) {
-                    val n = input.read(chars)
+                    val n = try {
+                        input.read(chars)
+                    } catch (e: java.io.InterruptedIOException) {
+                        continue
+                    }
                     if (n < 0) break
                     pending += String(chars, 0, n)
                     val chunk = mutableListOf<String>()
@@ -665,6 +669,22 @@ private fun runBackendStages(
             proc.outputStream.flush()
         }
     }
+    fun stage(id: String, line: String, okMarker: String, failedMarker: String? = null, seconds: Long = 15) {
+        sendLine(line)
+        var ok = false
+        var failed = false
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
+        while (System.nanoTime() < deadline && !ok && !failed) {
+            ok = markerEmitted(seen, okMarker)
+            failed = failedMarker != null && markerEmitted(seen, failedMarker)
+            if (!ok && !failed) Thread.sleep(100)
+        }
+        if (!ok) {
+            log("UML_BACKEND_STAGE_${id}_FAILED")
+            throw IllegalStateException("stage $id failed")
+        }
+        log("UML_BACKEND_STAGE_${id}_OK")
+    }
     var shellReady = false
     val shellDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
     while (!shellReady && System.nanoTime() < shellDeadline) {
@@ -718,20 +738,33 @@ private fun runBackendStages(
         }
         log("UML_BACKEND_STAGE_NET_OK")
     }
-    sendLine("ls -l /dev/ubdc; head -c $debSize /dev/ubdc > /tmp/supervisor.deb && sha256sum /tmp/supervisor.deb && dpkg -i /tmp/supervisor.deb && echo UML_STAGE_SUPERVISOR_INSTALLED || echo UML_STAGE_SUPERVISOR_FAILED")
-    var installed = false
-    var failed = false
-    val debDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
-    while (System.nanoTime() < debDeadline && !installed && !failed) {
-        installed = markerEmitted(seen, "UML_STAGE_SUPERVISOR_INSTALLED")
-        failed = markerEmitted(seen, "UML_STAGE_SUPERVISOR_FAILED")
-        if (!installed && !failed) Thread.sleep(100)
-    }
-    if (!installed) {
-        log("UML_BACKEND_STAGE_SUPERVISOR_FAILED")
-        throw IllegalStateException("supervisor deb install failed")
-    }
-    log("UML_BACKEND_STAGE_SUPERVISOR_OK")
+    stage("PING", "echo UML_STAGE_PING_OK", "UML_STAGE_PING_OK")
+    stage("MEDIA", "ls -l /dev/ubdc; echo UML_STAGE_MEDIA_OK", "UML_STAGE_MEDIA_OK")
+    stage(
+        "COPY",
+        "timeout 10 head -c $debSize /dev/ubdc > /tmp/supervisor.deb && echo UML_STAGE_COPY_OK || echo UML_STAGE_COPY_FAILED",
+        "UML_STAGE_COPY_OK", "UML_STAGE_COPY_FAILED", 20,
+    )
+    stage(
+        "SHA",
+        "sha256sum /tmp/supervisor.deb && ls -l /tmp/supervisor.deb && echo UML_STAGE_SHA_OK || echo UML_STAGE_SHA_FAILED",
+        "UML_STAGE_SHA_OK", "UML_STAGE_SHA_FAILED",
+    )
+    stage(
+        "INSPECT",
+        "timeout 10 dpkg-deb -I /tmp/supervisor.deb > /tmp/sup-inspect.log 2>&1; echo inspect_rc=\$?; head -20 /tmp/sup-inspect.log; echo UML_STAGE_INSPECT_OK",
+        "UML_STAGE_INSPECT_OK", seconds = 20,
+    )
+    stage(
+        "SUPERVISOR",
+        "timeout 60 dpkg -i /tmp/supervisor.deb && echo UML_STAGE_SUPERVISOR_INSTALLED || echo UML_STAGE_SUPERVISOR_FAILED",
+        "UML_STAGE_SUPERVISOR_INSTALLED", "UML_STAGE_SUPERVISOR_FAILED", 75,
+    )
+    stage(
+        "VERIFY",
+        "dpkg-query -W debai-uml-supervisor && test -x /usr/lib/debai/uml-supervisor.pl && echo UML_STAGE_VERIFY_OK || echo UML_STAGE_VERIFY_FAILED",
+        "UML_STAGE_VERIFY_OK", "UML_STAGE_VERIFY_FAILED",
+    )
     sendLine("exec /usr/lib/debai/uml-supervisor.pl /dev/ttyS64")
     backend.hello.get(30, TimeUnit.SECONDS)
     log("UML_BACKEND_HELLO_OK")
