@@ -8,9 +8,17 @@ use Time::HiRes qw(sleep);
 die "requires UML init" unless $$ == 1 && -b "/dev/ubda";
 $| = 1;
 chdir "/" or die $!;
+sub userspace {
+    my ($path) = @_;
+    open my $stat, "<", "$path/stat" or return 0;
+    local $/;
+    my $line = <$stat> // "";
+    return 0 unless $line =~ /^\d+ \(.*\) (\S) (?:\S+ ){5}(\d+) /s;
+    return $1 ne "Z" && !($2 & 0x00200000); # PF_KTHREAD
+}
 sub remaining {
     while (waitpid(-1, WNOHANG) > 0) {}
-    return grep { $_ ne "/proc/1" && -l "$_/exe" } glob "/proc/[0-9]*";
+    return grep { $_ ne "/proc/1" && userspace($_) } glob "/proc/[0-9]*";
 }
 sub report {
     for my $p (@_) {
@@ -23,8 +31,12 @@ sub report {
 }
 report(remaining());
 for my $sig ("TERM", "KILL") {
-    last unless remaining();
-    kill $sig, -1;
+    my @targets = remaining();
+    last unless @targets;
+    for my $path (@targets) {
+        my ($pid) = $path =~ m{^/proc/([0-9]+)$};
+        kill $sig, $pid if defined $pid && $pid > 1 && userspace($path);
+    }
     for (1..30) {
         last unless remaining();
         sleep 0.1;

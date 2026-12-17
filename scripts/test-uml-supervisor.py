@@ -50,7 +50,16 @@ with subprocess.Popen(["perl", "guest/uml/supervisor.pl"], stdin=subprocess.PIPE
     assert received == data + b"24 80\n", (len(received), received[-16:])
     send("req", "c", script=encoded("trap '' TERM; echo $$; exec sleep 60"))
     pid = int(base64.b64decode(read()["data"]))
+    send("req", "cancel", script=encoded("echo $$; exec sleep 60"))
+    cancelled = int(base64.b64decode(read()["data"]))
+    send("kill", "cancel")
+    end = read()
+    assert end["t"] == "end" and end["id"] == "cancel"
+    assert not os.path.exists(f"/proc/{cancelled}")
+    send("pty", "second", script=encoded("echo $$; exec cat"))
+    terminal = int(base64.b64decode(read()["data"]))
     send("quit", "q")
     assert read()["t"] == "bye"
     assert proc.wait(timeout=4) == 0
     assert not os.path.exists(f"/proc/{pid}")
+    assert not os.path.exists(f"/proc/{terminal}")

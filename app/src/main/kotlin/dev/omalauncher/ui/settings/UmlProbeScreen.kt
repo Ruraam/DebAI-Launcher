@@ -562,7 +562,10 @@ private fun runUmlBoot(
                     backendClient.onLine(line.trimEnd('\r'))
                 }
             } catch (e: Exception) {
-                if (proc.isAlive) log("BACKEND_TRANSPORT ${e.javaClass.simpleName}")
+                log("BACKEND_TRANSPORT ${e.stackTraceToString()}")
+                if (e is java.util.regex.PatternSyntaxException) {
+                    log("BACKEND_PATTERN ${e.pattern} index=${e.index}")
+                }
             } finally {
                 backendClient.disconnect()
                 runCatching { socket.close() }
@@ -659,7 +662,10 @@ private fun runUmlBoot(
                 }
                 .onFailure { log("UML_BACKEND_STOP_UNCONFIRMED") }
             runCatching {
-                val line = "cd /; if test -x /usr/lib/debai/uml-shutdown.pl; then exec /usr/lib/debai/uml-shutdown.pl; fi\n"
+                val wait = if (acknowledged) {
+                    "if wait \$(cat /tmp/sup.pid); then echo UML_SUPERVISOR_REAPED; else echo UML_SUPERVISOR_WAIT_FAILED; fi; "
+                } else ""
+                val line = wait + "cd /; if test -x /usr/lib/debai/uml-shutdown.pl; then exec /usr/lib/debai/uml-shutdown.pl; fi\n"
                 proc.outputStream.write((line + shutdown(true)).toByteArray())
                 proc.outputStream.flush()
             }.onFailure { log("UML_BACKEND_STOP_IO_FAILED $it") }
@@ -686,7 +692,7 @@ private fun runUmlBoot(
     if (backend != null) {
         val state = if (!proc.isAlive) runCatching { validateUmlDisk(rootfs) }.getOrNull() else null
         log("UML_EXT4_AFTER $state")
-        val clean = acknowledged && state?.clean == true && finished && proc.exitValue() == 0 && markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
+        val clean = acknowledged && markerEmitted(seenLines, "UML_SUPERVISOR_REAPED") && state?.clean == true && finished && proc.exitValue() == 0 && markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
             markerEmitted(seenLines, "UML_READ_ONLY")
         log(if (clean) "UML_BACKEND_POWERDOWN_OK" else "UML_BACKEND_POWERDOWN_UNVERIFIED")
     }
@@ -712,7 +718,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.4"
+private const val SUPERVISOR_VERSION = "0.1.5"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +

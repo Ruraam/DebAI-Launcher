@@ -143,12 +143,17 @@ internal class UmlBackend(
         if (!line.startsWith("@@")) return false
         val text = runCatching { Base64.getDecoder().decode(line.substring(2).trim()).decodeToString() }
             .getOrElse { return true }
-        fun field(key: String): String? = Regex("\"" + key + "\":\"([^\"]*)\"").find(text)?.groupValues?.get(1)
+        val frame = try {
+            org.json.JSONObject(text)
+        } catch (_: org.json.JSONException) {
+            return true
+        }
+        fun field(key: String) = frame.opt(key) as? String
         val type = field("t") ?: return true
         val id = field("id") ?: ""
         when (type) {
             "hello" -> {
-                if (Regex(""""v":1(?:,|})""").containsMatchIn(text)) hello.complete(Unit)
+                if (frame.opt("v") == 1) hello.complete(Unit)
                 else hello.completeExceptionally(IllegalStateException("Unsupported UML protocol"))
             }
             "pong" -> pings.remove(id)?.complete(Unit)
@@ -170,7 +175,7 @@ internal class UmlBackend(
                 }
             }
             "end" -> {
-                val exit = Regex(""""exit":(-?\d+)""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: -1
+                val exit = frame.opt("exit") as? Int ?: -1
                 val (out, err) = snapshot(id)
                 outputs.remove(id)
                 streams.remove(id)

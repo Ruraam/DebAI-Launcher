@@ -58,6 +58,20 @@ class UmlBackendTest {
     }
 
     @Test
+    fun helloRequiresTopLevelIntegerVersion() {
+        for (json in listOf("""{"v":1,"t":"hello"}""", """{"t":"hello", "v": 1}""")) {
+            val backend = UmlBackend({})
+            backend.onLine(frame(json))
+            backend.hello.get(1, TimeUnit.SECONDS)
+        }
+        for (fields in listOf(""""v":"1"""", """"v":1.5""", """"nested":{"v":1}""")) {
+            val backend = UmlBackend({})
+            backend.onLine(frame("""{"t":"hello",$fields}"""))
+            assertTrue(backend.hello.isCompletedExceptionally)
+        }
+    }
+
+    @Test
     fun helloPtyKillAndQuitFrames() {
         val sent = mutableListOf<String>()
         val backend = UmlBackend(sent::add)
