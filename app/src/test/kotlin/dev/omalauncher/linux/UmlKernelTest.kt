@@ -56,9 +56,11 @@ class UmlKernelTest {
             net = UmlNetConfig("192.0.2.1", null),
             supervisorMedia = media,
             supervisorSock = sock,
+            initMedia = File(dir, "init.ubd"),
         ).command()
         assertEquals(File(native, "libumlrun.so").absolutePath, command[0])
         assertEquals(sock.absolutePath, command[command.indexOf("--supervisor-sock") + 1])
+        assertTrue(command.contains("ubd3r=${dir.absolutePath}/init.ubd"))
         assertTrue(command.contains("ubd2r=${media.absolutePath}"))
         assertTrue(command.none { it == File(native, "libumnet.so").absolutePath })
     }

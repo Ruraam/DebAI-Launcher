@@ -39,6 +39,7 @@ import dev.omalauncher.linux.UmlNetConfig
 import dev.omalauncher.linux.parseKbField
 import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
+import dev.omalauncher.linux.probePackageDisk
 import dev.omalauncher.linux.probeSupervisorDisk
 import dev.omalauncher.linux.selectGuestDns
 import dev.omalauncher.linux.supervisorDeviceFrom
@@ -493,11 +494,17 @@ private fun runUmlBoot(
     } else {
         null
     }
+    val initMedia = if (debian) {
+        context.assets.open("uml/init.deb").use { probePackageDisk(File(dir, "init.ubd"), it.readBytes()) }
+    } else {
+        null
+    }
     val proc = umlKernelCommand(
         nativeLib, dir, rootfs, media,
         net.takeIf { mode == ProbeMode.NET || mode.supervised },
         supervisorMedia,
         supervisorSock,
+        initMedia,
     ).start()
     onProcess(proc)
     val transportSocket = java.util.concurrent.atomic.AtomicReference<LocalSocket?>(null)
@@ -794,7 +801,7 @@ private fun runBackendStages(
     }
     var initOk = false
     var initFailed = false
-    val initDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+    val initDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(75)
     while (System.nanoTime() < initDeadline && !initOk && !initFailed) {
         initOk = markerEmitted(seen, "UML_STAGE_INIT_OK")
         initFailed = markerEmitted(seen, "UML_STAGE_INIT_FAILED")

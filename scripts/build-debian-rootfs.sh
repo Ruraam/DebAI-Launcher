@@ -76,7 +76,9 @@ echo "==> mmdebstrap finished in ${BUILD_SECONDS}s"
 
 SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.6_all.deb"
 "$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.6 "$SUPERVISOR_DEB" >/dev/null
-dpkg --root="$ROOTFS_DIR" --install "$SUPERVISOR_DEB" >/dev/null
+INIT_DEB="$WORK_DIR/debai-uml-init.deb"
+"$ROOT/scripts/build-uml-init-deb.sh" "$INIT_DEB" >/dev/null
+dpkg --root="$ROOTFS_DIR" --install "$SUPERVISOR_DEB" "$INIT_DEB" >/dev/null
 
 echo "==> applying DebAI guest configuration"
 # proot: the _apt sandbox user cannot drop privileges there; APT::Sandbox::User "root"

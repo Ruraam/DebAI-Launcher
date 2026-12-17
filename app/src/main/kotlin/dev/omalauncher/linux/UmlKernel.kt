@@ -14,6 +14,7 @@ internal fun umlKernelCommand(
     net: UmlNetConfig? = null,
     supervisorMedia: File? = null,
     supervisorSock: File? = null,
+    initMedia: File? = null,
 ): ProcessBuilder {
     require(supervisorSock == null || net != null) { "supervisor launcher needs a network config" }
     val hostRoot = File(dir, "hostfs")
@@ -37,6 +38,7 @@ internal fun umlKernelCommand(
     )
     if (readOnlyMedia != null) kernel.add("ubd1r=${readOnlyMedia.absolutePath}")
     if (supervisorMedia != null) kernel.add("ubd2r=${supervisorMedia.absolutePath}")
+    if (initMedia != null) kernel.add("ubd3r=${initMedia.absolutePath}")
     val command = if (net == null) {
         kernel
     } else {

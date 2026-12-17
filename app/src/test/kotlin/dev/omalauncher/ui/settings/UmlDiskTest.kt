@@ -204,7 +204,12 @@ class UmlDiskTest {
         assertFalse(markerEmitted(listOf(echoed), "UML_STAGE_INIT_FAILED"))
         assertFalse(markerEmitted(listOf("some other output"), "UML_STAGE_INIT_OK"))
         val init = umlGuestInitScript("UML_STAGE_INIT_OK")
-        assertTrue(init.indexOf("mount -t tmpfs") < init.indexOf("UML_STAGE_INIT_OK"))
+        assertTrue(init.indexOf("/usr/lib/debai/uml-init") in 1 until init.indexOf("UML_STAGE_INIT_OK"))
+        assertTrue("debai-uml-init" in init)
+        assertTrue("/dev/ubdd" in init)
+        assertTrue("uml-check-dev" in umlDiagnostics(false))
+        assertFalse("mount -t devpts" in umlDiagnostics(false))
+        assertFalse("debai-uml-init" in probeCommands(false))
         assertTrue(init.trimEnd().endsWith("fi"))
     }
 

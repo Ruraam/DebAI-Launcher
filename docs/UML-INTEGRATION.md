@@ -411,3 +411,26 @@ Mesurer les copies et la latence avant toute expérimentation GPU.
    rollback. Retirer le code PRoot après validation de la migration et
    de la récupération. Conserver les données historiques jusqu’à décision
    explicite. Zen et Eco restent des expériences ultérieures.
+
+## Backend13 — périphériques Debian
+
+Le démarrage Debian monte proc, devtmpfs et sysfs. Le disque en lecture
+seule ubd3 (/dev/ubdd) transporte le paquet indépendant debai-uml-init.
+Une image existante le reçoit par dpkg au premier démarrage ou si sa
+version est trop ancienne. Une version plus récente installée par APT
+est conservée. Le paquet ne contient aucun service ni script de
+post-installation. Seul le démarrage UML appelle /usr/lib/debai/uml-init.
+
+À chaque démarrage, le script rétablit les liens fd, stdin, stdout et
+stderr dans /dev. Il conserve le périphérique ptmx du noyau et utilise
+pts/ptmx en son absence. Il évite de superposer les montages de devpts,
+de /dev/shm et de /run/user/0.
+
+Pour vérifier une image de test, lancer deux fois /usr/lib/debai/uml-init
+puis /usr/lib/debai/uml-check-dev. Vérifier UML_PROCESS_SUBSTITUTION_OK,
+UML_DEV_CHECK_OK et une seule entrée par montage dans /proc/self/mounts.
+Redémarrer et répéter les contrôles. Avec le réseau, lancer dbp doctor.
+
+Sur le Galaxy S24+ avec le noyau de Backend12 et une copie du disque
+Debian, les deux substitutions, le PTY root:tty 0620, le redimensionnement,
+le redémarrage et les huit contrôles de dbp doctor ont réussi.

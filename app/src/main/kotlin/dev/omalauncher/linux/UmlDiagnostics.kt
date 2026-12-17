@@ -38,13 +38,22 @@ internal fun umlGuestInitScript(okMarker: String = "UML_GUEST_INIT_OK"): String 
     val failedMarker = okMarker.replace("OK", "FAILED")
     return """
         export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-        if mount -t proc proc /proc; then
-          mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
-          mount -t sysfs sysfs /sys 2>/dev/null || true
-          mkdir -p /dev/pts /run/user/0
-          ln -sf pts/ptmx /dev/ptmx 2>/dev/null || true
-          mount -t devpts devpts /dev/pts 2>/dev/null || true
-          mount -t tmpfs tmpfs /run/user/0 2>/dev/null || true
+        prepare_debian() (
+          set -e
+          test -r /proc/self/mounts || mount -t proc proc /proc
+          grep -q ' /dev devtmpfs ' /proc/self/mounts || mount -t devtmpfs devtmpfs /dev
+          grep -q ' /sys sysfs ' /proc/self/mounts || mount -t sysfs sysfs /sys
+          v=$(dpkg-query -W -f='${'$'}{db:Status-Status} ${'$'}{Version}' debai-uml-init 2>/dev/null || :)
+          if ! test "${'$'}{v%% *}" = installed || ! dpkg --compare-versions "${'$'}{v#* }" ge 0.1.0 || ! test -x /usr/lib/debai/uml-init; then
+            deb=$(mktemp --suffix=.deb)
+            trap 'rm -f "${'$'}deb"' EXIT
+            cat /dev/ubdd > "${'$'}deb"
+            dpkg -i "${'$'}deb" </dev/null
+          fi
+          /usr/lib/debai/uml-init
+        )
+        prepare_debian
+        if test "${'$'}?" = 0; then
           cat /proc/mounts
           echo $okMarker
         else
@@ -59,8 +68,9 @@ internal fun umlSupervisorDiscoveryLine(): String =
         "if [ ! -e \"/dev/\$n\" ]; then mm=\$(cat \$d/dev); mknod /dev/\$n c \${mm%*:*} \${mm#*:} 2>/dev/null; fi; " +
         "[ -e \"/dev/\$n\" ] && dev=\$n && break; done; echo UML_SUPERVISOR_DEVICE=\${dev:+/dev/\$dev}"
 
-internal fun probeSupervisorDisk(dir: File, deb: ByteArray): File {
-    val block = File(dir, "supervisor.ubd")
+internal fun probeSupervisorDisk(dir: File, deb: ByteArray): File = probePackageDisk(File(dir, "supervisor.ubd"), deb)
+
+internal fun probePackageDisk(block: File, deb: ByteArray): File {
     RandomAccessFile(block, "rw").use { output ->
         output.setLength(0)
         output.write(deb)
@@ -77,8 +87,7 @@ internal fun umlDiagnostics(hasPackage: Boolean): String {
         cat /proc/net/route
         cat /proc/meminfo | head -3
         getconf _NPROCESSORS_ONLN
-        mkdir -p /dev/pts
-        mount -t devpts devpts /dev/pts
+        /usr/lib/debai/uml-check-dev || echo UML_DEV_CHECK_FAILED
         timeout 8 script -qec 'test -t 0 && stty rows 31 cols 91 && stty size | grep -qx "31 91"' /dev/null </dev/null && echo UML_PTY_RESIZE_OK || echo UML_PTY_RESIZE_FAILED
         timeout 6 perl -MIO::Socket::INET -e '
             socket(my ${'$'}sock,AF_INET,SOCK_DGRAM,0) or die "socket";
