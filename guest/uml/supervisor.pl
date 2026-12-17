@@ -47,10 +47,9 @@ sub set_nonblock {
     fcntl($fh, F_SETFL, $flags | O_NONBLOCK) if defined $flags;
 }
 
-sub spawn {
-    my ($id, $argv, $cwd, $env) = @_;
-    my %saved = %ENV;
-    %ENV = (
+sub default_env {
+    my ($env) = @_;
+    return (
         HOME => "/root",
         USER => "root",
         LOGNAME => "root",
@@ -62,6 +61,12 @@ sub spawn {
         XDG_RUNTIME_DIR => "/run/user/0",
         %{$env || {}},
     );
+}
+
+sub spawn {
+    my ($id, $argv, $cwd, $env) = @_;
+    my %saved = %ENV;
+    %ENV = default_env($env);
     pipe(my $in_r, my $in_w) or die "pipe $!";
     pipe(my $out_r, my $out_w) or die "pipe $!";
     pipe(my $err_r, my $err_w) or die "pipe $!";
@@ -98,10 +103,55 @@ sub spawn {
     return $job;
 }
 
+sub spawn_pty {
+    my ($id, $script, $rows, $cols, $cwd, $env) = @_;
+    open(my $master, "+>", "/dev/ptmx") or die "ptmx: $!";
+    my $ptnbuf = "\0" x 4;
+    ioctl($master, 0x80045430, $ptnbuf) or die "TIOCGPTN: $!";
+    my $ptn = unpack("I", $ptnbuf);
+    my $unlock = pack("I", 0);
+    ioctl($master, 0x40045431, $unlock) or die "TIOCSPTLCK: $!";
+    my $winsz = pack("S4", $rows, $cols, 0, 0);
+    ioctl($master, 0x5414, $winsz) or die "TIOCSWINSZ: $!";
+    my %saved = %ENV;
+    %ENV = default_env($env);
+    my $pid = fork();
+    die "fork $!" unless defined $pid;
+    if ($pid == 0) {
+        POSIX::setsid();
+        open(my $slave, "+>", "/dev/pts/$ptn") or POSIX::_exit(127);
+        my $ctty = pack("I", 0);
+        ioctl($slave, 0x540E, $ctty);
+        if (defined $cwd && length $cwd) {
+            chdir($cwd) or do { print STDERR "chdir $cwd failed: $!\n"; POSIX::_exit(127); };
+        }
+        open(STDIN, "<&", $slave);
+        open(STDOUT, ">&", $slave);
+        open(STDERR, ">&", $slave);
+        for my $fd (3 .. 255) { POSIX::close($fd); }
+        exec("/bin/bash", "--noprofile", "--norc", "-c", $script)
+            or do { print STDERR "exec failed: $!\n"; POSIX::_exit(127); };
+    }
+    %ENV = %saved;
+    set_nonblock($master);
+    $master->autoflush(1);
+    my $job = {
+        id => $id, pid => $pid, in => $master, out => $master, err => undef,
+        out_eof => 0, err_eof => 1, exit => undef, kill_at => undef, pty => 1,
+    };
+    $jobs{$id} = $job;
+    $sel->add($master);
+    $byfd{fileno($master)} = [$job, "out"];
+    return $job;
+}
+
 sub finish_if_done {
     my ($job) = @_;
     return unless defined $job->{exit} && $job->{out_eof} && $job->{err_eof};
     frame("end", $job->{id}, undef, $job->{exit});
+    close($job->{out}) if $job->{out};
+    close($job->{err}) if $job->{err};
+    close($job->{in}) if $job->{in} && $job->{in} != $job->{out} && fileno($job->{in}) != fileno($job->{out});
     delete $jobs{$job->{id}};
 }
 
@@ -125,8 +175,11 @@ sub kill_job {
 }
 
 sub poweroff {
+    print STDERR "supervisor quit: syncing\n";
     system("sync");
-    syscall(142, 0xfee1dead, 0x28121969, 0x4321fedc, 0);
+    my $r = syscall(142, 0xfee1dead, 0x28121969, 0x4321fedc, 0);
+    print STDERR "supervisor quit: reboot syscall returned " . (defined $r ? $r : "undef") . " ($!)\n";
+    if ($$ != 1) { exit(0); }
     while (1) { sleep 3600; }
 }
 
@@ -154,15 +207,34 @@ sub handle_frame {
         my $script = decode_base64($req->{script} // "");
         my $rows = int($req->{rows} // 24);
         my $cols = int($req->{cols} // 80);
-        my $wrapped = "stty rows $rows cols $cols 2>/dev/null; $script";
-        spawn($id, ["script", "-qec", $wrapped, "/dev/null"], undef, {});
+        spawn_pty($id, $script, $rows, $cols, undef, {});
     } elsif ($t eq "ptin") {
         my $job = $jobs{$id};
         if ($job && $job->{in}) {
             print {$job->{in}} decode_base64($req->{data} // "");
         }
     } elsif ($t eq "pwin") {
-        frame("err", $id, "resize-unsupported");
+        my $job = $jobs{$id};
+        if ($job && $job->{pty}) {
+            my $rows = int($req->{rows} // 24);
+            my $cols = int($req->{cols} // 80);
+            my $winsz = pack("S4", $rows, $cols, 0, 0);
+            ioctl($job->{out}, 0x5414, $winsz);
+            kill("WINCH", -$job->{pid});
+        } else {
+            frame("err", $id, "resize-unsupported");
+        }
+    } elsif ($t eq "ptclose") {
+        my $job = $jobs{$id};
+        if ($job) {
+            $sel->remove($job->{out});
+            delete $byfd{fileno($job->{out})};
+            close($job->{out});
+            $job->{in} = undef;
+            $job->{out_eof} = 1;
+            kill_job($job, "TERM");
+            $job->{kill_at} = time;
+        }
     } elsif ($t eq "kill") {
         my $job = $jobs{$id};
         if ($job) {
@@ -208,7 +280,7 @@ while (1) {
             my $n = sysread($fh, $chunk, 8192);
             if (defined $n && $n > 0) {
                 frame($which, $job->{id}, $chunk, undef);
-            } elsif (defined $n && $n == 0) {
+            } elsif (!defined $n || $n == 0) {
                 if ($which eq "out") { $job->{out_eof} = 1; } else { $job->{err_eof} = 1; }
                 $sel->remove($fh);
             }

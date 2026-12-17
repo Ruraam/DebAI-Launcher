@@ -611,6 +611,25 @@ private fun runUmlBoot(
             runBackendNetStage(backend, net, log)
             backend.quit()
             log("UML_BACKEND_STOP_OK")
+            if (proc.waitFor(10, TimeUnit.SECONDS)) {
+                log("UML_BACKEND_POWERDOWN_OK")
+            } else {
+                log("UML_BACKEND_SHUTDOWN_FALLBACK")
+                try {
+                    backend.exec("cat /tmp/supervisor.err").future.get(5, TimeUnit.SECONDS)
+                } catch (ignored: Exception) {
+                }
+                synchronized(proc.outputStream) {
+                    proc.outputStream.write(shutdown(debian).toByteArray())
+                    proc.outputStream.flush()
+                }
+                if (proc.waitFor(15, TimeUnit.SECONDS)) {
+                    log("UML_BACKEND_SHUTDOWN_FALLBACK_OK")
+                } else {
+                    log("UML_BACKEND_SHUTDOWN_TIMEOUT")
+                    proc.destroy()
+                }
+            }
             log("HOST_PSS ${hostPssKb()}")
             log("HOST_PSS_DEBUG ${hostPssDebug()}")
         } catch (e: Exception) {
@@ -666,7 +685,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.1"
+private const val SUPERVISOR_VERSION = "0.1.2"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +
@@ -859,16 +878,20 @@ private fun runBackendTest(backend: UmlBackend, log: (String) -> Unit) {
     } else {
         log("UML_BACKEND_PARALLEL_FAILED order=$order")
     }
-    val pty = backend.pty("stty size; echo pty-ready; cat", 31, 91)
+    val pty = backend.pty("bash --noprofile --norc -i", 31, 91)
+    backend.ptyInput(pty.id, "stty size; echo pty-ready\n")
     var ptyOut = awaitSnapshot(backend, pty.id, "pty-ready", 10)
-    backend.ptyInput(pty.id, "hello-pty\n")
+    backend.resize(pty.id, 24, 80)
+    backend.ptyInput(pty.id, "stty size\n")
+    ptyOut = awaitSnapshot(backend, pty.id, "24 80", 10)
+    backend.ptyInput(pty.id, "echo hello-pty\n")
     ptyOut = awaitSnapshot(backend, pty.id, "hello-pty", 10)
-    if ("31 91" in ptyOut && "pty-ready" in ptyOut && "hello-pty" in ptyOut) {
+    if ("31 91" in ptyOut && "24 80" in ptyOut && "pty-ready" in ptyOut && "hello-pty" in ptyOut) {
         log("UML_BACKEND_PTY_OK")
     } else {
         log("UML_BACKEND_PTY_FAILED out=$ptyOut")
     }
-    backend.kill(pty.id)
+    backend.ptclose(pty.id)
     runCatching { pty.future.get(10, TimeUnit.SECONDS) }
     val longJob = backend.exec("echo long-started; sleep 30")
     awaitSnapshot(backend, longJob.id, "long-started", 5)

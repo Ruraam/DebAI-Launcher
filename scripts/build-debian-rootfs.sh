@@ -74,8 +74,8 @@ mmdebstrap \
 BUILD_SECONDS=$((SECONDS - START_SECONDS))
 echo "==> mmdebstrap finished in ${BUILD_SECONDS}s"
 
-SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.1_all.deb"
-"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.1 "$SUPERVISOR_DEB" >/dev/null
+SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.2_all.deb"
+"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.2 "$SUPERVISOR_DEB" >/dev/null
 dpkg --root="$ROOTFS_DIR" --install "$SUPERVISOR_DEB" >/dev/null
 
 echo "==> applying DebAI guest configuration"

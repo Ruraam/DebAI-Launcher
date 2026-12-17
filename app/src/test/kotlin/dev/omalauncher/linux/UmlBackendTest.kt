@@ -36,6 +36,28 @@ class UmlBackendTest {
     }
 
     @Test
+    fun resizePtcloseAndByteListeners() {
+        val sent = mutableListOf<String>()
+        val backend = UmlBackend(sent::add)
+        val seenBytes = mutableListOf<ByteArray>()
+        backend.addBytesListener { _, bytes -> seenBytes.add(bytes) }
+        val pty = backend.pty("cat", 31, 91)
+        backend.resize(pty.id, 24, 80)
+        val resizeJson = decodeFrame(sent.last())
+        assertTrue("\"t\":\"pwin\"" in resizeJson)
+        assertTrue("\"rows\":\"24\"" in resizeJson)
+        assertTrue("\"cols\":\"80\"" in resizeJson)
+        backend.ptyInputBytes(pty.id, byteArrayOf(0x61, 0x62))
+        assertTrue("\"t\":\"ptin\"" in decodeFrame(sent.last()))
+        backend.ptclose(pty.id)
+        assertTrue("\"t\":\"ptclose\"" in decodeFrame(sent.last()))
+        val data = Base64.getEncoder().encodeToString("xy".toByteArray())
+        assertTrue(backend.onLine(frame("""{"data":"$data","id":"${pty.id}","t":"out"}""")))
+        assertEquals(1, seenBytes.size)
+        assertTrue(seenBytes.single().contentEquals("xy".toByteArray()))
+    }
+
+    @Test
     fun helloPtyKillAndQuitFrames() {
         val sent = mutableListOf<String>()
         val backend = UmlBackend(sent::add)

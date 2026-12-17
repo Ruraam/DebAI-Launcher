@@ -17,7 +17,12 @@ internal class UmlBackend(
     private val outputs = ConcurrentHashMap<String, Array<StringBuilder>>()
     private val pings = ConcurrentHashMap<String, CompletableFuture<Unit>>()
     private val quitFuture = CompletableFuture<Unit>()
+    private val byteListeners = java.util.concurrent.CopyOnWriteArrayList<(String, ByteArray) -> Unit>()
     val hello = CompletableFuture<Unit>()
+
+    fun addBytesListener(listener: (String, ByteArray) -> Unit) {
+        byteListeners.add(listener)
+    }
 
     @Synchronized
     private fun nextId(prefix: String): String {
@@ -78,6 +83,18 @@ internal class UmlBackend(
         sendJson(listOf("t" to "ptin", "id" to id, "data" to b64(text)))
     }
 
+    fun ptyInputBytes(id: String, bytes: ByteArray) {
+        sendJson(listOf("t" to "ptin", "id" to id, "data" to Base64.getEncoder().encodeToString(bytes)))
+    }
+
+    fun resize(id: String, rows: Int, cols: Int) {
+        sendJson(listOf("t" to "pwin", "id" to id, "rows" to rows.toString(), "cols" to cols.toString()))
+    }
+
+    fun ptclose(id: String) {
+        sendJson(listOf("t" to "ptclose", "id" to id))
+    }
+
     fun kill(id: String) {
         sendJson(listOf("t" to "kill", "id" to id))
     }
@@ -111,10 +128,14 @@ internal class UmlBackend(
             "pong" -> pings.remove(id)?.complete(Unit)
             "bye" -> quitFuture.complete(Unit)
             "out", "err" -> {
-                val data = field("data")?.let { runCatching { Base64.getDecoder().decode(it).decodeToString() }.getOrDefault("") } ?: ""
+                val bytes = field("data")?.let {
+                    runCatching { Base64.getDecoder().decode(it) }.getOrDefault(ByteArray(0))
+                } ?: ByteArray(0)
+                val data = bytes.decodeToString()
                 val buffers = outputs[id]
                 if (buffers != null && data.isNotEmpty()) {
                     synchronized(buffers) { buffers[if (type == "out") 0 else 1].append(data) }
+                    byteListeners.forEach { it(id, bytes) }
                     onOutput(id, type, data)
                 }
             }

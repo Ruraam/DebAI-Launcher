@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.1.1}
+version=${1:-0.1.2}
 out=${2:-debai-uml-supervisor_${version}_all.deb}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
