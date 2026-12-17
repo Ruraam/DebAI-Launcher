@@ -209,7 +209,9 @@ internal fun umlNetConfigScript(net: UmlNetConfig): String {
         dad_ok=0; dad_failed=0
         for i in ${'$'}(seq 1 20); do line=${'$'}(awk '$2 == "vec0" && $1 == "fd00000000000000000000000000000002" { print $4 }' /proc/net/if_inet6); if [ -z "${'$'}line" ]; then dad_failed=1; break; fi; flags=${'$'}((0x${'$'}line)); if [ ${'$'}((flags & 8)) -ne 0 ]; then dad_failed=1; break; fi; if [ ${'$'}((flags & 64)) -eq 0 ]; then dad_ok=1; break; fi; sleep 0.5; done
         if [ ${'$'}dad_ok = 1 ]; then echo UML_IPV6_DAD_OK; elif [ ${'$'}dad_failed = 1 ]; then echo UML_IPV6_DAD_FAILED; else echo UML_IPV6_DAD_TIMEOUT; fi
+        if [ ${'$'}dad_failed = 1 ] && command -v ip >/dev/null 2>&1; then ip -6 addr del fd00::2/64 dev vec0 2>/dev/null; ip -6 addr add fd00::2/64 dev vec0 nodad && echo UML_IPV6_ADDR_NODAD_OK || echo UML_IPV6_ADDR_NODAD_FAILED; fi
         command -v ip >/dev/null 2>&1 && ip -6 route get 2606:4700:4700::1111 || true
+        command -v ip >/dev/null 2>&1 && ip -6 neigh show dev vec0 || true
         dmesg 2>/dev/null | grep -iE 'ndisc|dad|addrconf' | tail -5 || true
         $dns6
         $dnsDirect

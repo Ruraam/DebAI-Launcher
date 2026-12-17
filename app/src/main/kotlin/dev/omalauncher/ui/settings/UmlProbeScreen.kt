@@ -589,8 +589,11 @@ private fun runUmlBoot(
     }
     if (backend != null) {
         try {
-            runBackendStages(backend, proc, seenLines, net, supervisorDebSize, log)
+            runBackendStages(backend, proc, seenLines, supervisorDebSize, log)
             runBackendTest(backend, log)
+            runBackendNetStage(backend, net, log)
+            backend.quit()
+            log("UML_BACKEND_STOP_OK")
             log("HOST_PSS ${hostPssKb()}")
             log("HOST_PSS_DEBUG ${hostPssDebug()}")
         } catch (e: Exception) {
@@ -659,11 +662,11 @@ private fun runBackendStages(
     backend: UmlBackend,
     proc: Process,
     seen: List<String>,
-    net: UmlNetConfig?,
     debSize: Long,
     log: (String) -> Unit,
 ) {
     fun sendLine(line: String) {
+        log("BACKEND_STDIN ${line.take(80)}")
         synchronized(proc.outputStream) {
             proc.outputStream.write((line + "\n").toByteArray())
             proc.outputStream.flush()
@@ -681,6 +684,7 @@ private fun runBackendStages(
         }
         if (!ok) {
             log("UML_BACKEND_STAGE_${id}_FAILED")
+            log("UML_BACKEND_DEBUG ${backendDebugState(proc, seen)}")
             throw IllegalStateException("stage $id failed")
         }
         log("UML_BACKEND_STAGE_${id}_OK")
@@ -727,17 +731,6 @@ private fun runBackendStages(
         throw IllegalStateException("tty stage not acknowledged")
     }
     log("UML_BACKEND_STAGE_TTY_OK")
-    if (net != null) {
-        synchronized(proc.outputStream) {
-            proc.outputStream.write(umlNetConfigScript(net).toByteArray())
-            proc.outputStream.flush()
-        }
-        if (!awaitSeen(seen, "UML_NET_END", 60)) {
-            log("UML_BACKEND_STAGE_NET_FAILED")
-            throw IllegalStateException("network stage not acknowledged")
-        }
-        log("UML_BACKEND_STAGE_NET_OK")
-    }
     stage("PING", "echo UML_STAGE_PING_OK", "UML_STAGE_PING_OK")
     stage("MEDIA", "ls -l /dev/ubdc; echo UML_STAGE_MEDIA_OK", "UML_STAGE_MEDIA_OK")
     stage(
@@ -814,6 +807,43 @@ private fun runBackendTest(backend: UmlBackend, log: (String) -> Unit) {
     } else {
         log("UML_BACKEND_CANCEL_FAILED exit=${longResult.exit}")
     }
-    backend.quit()
-    log("UML_BACKEND_STOP_OK")
+}
+
+private fun runBackendNetStage(backend: UmlBackend, net: UmlNetConfig?, log: (String) -> Unit) {
+    if (net == null) {
+        log("UML_BACKEND_STAGE_NET_SKIPPED")
+        return
+    }
+    val job = backend.exec(umlNetConfigScript(net))
+    val result = try {
+        job.future.get(150, TimeUnit.SECONDS)
+    } catch (e: Exception) {
+        val (out, err) = backend.snapshot(job.id)
+        log("UML_BACKEND_STAGE_NET_FAILED ${e.javaClass.simpleName} out_tail=${out.takeLast(300)} err_tail=${err.takeLast(300)}")
+        throw IllegalStateException("network stage via backend failed")
+    }
+    if (result.exit == 0 && markerEmitted(result.stdout.lines(), "UML_NET_END")) {
+        log("UML_BACKEND_STAGE_NET_OK")
+    } else {
+        log("UML_BACKEND_STAGE_NET_FAILED exit=${result.exit}")
+        throw IllegalStateException("network stage via backend failed")
+    }
+}
+
+private fun backendDebugState(proc: Process, seen: List<String>): String {
+    val pid = proc.pid()
+    val children = mutableListOf<String>()
+    for (dir in File("/proc").listFiles().orEmpty()) {
+        val childPid = dir.name.toIntOrNull() ?: continue
+        val stat = runCatching { File(dir, "stat").readText() }.getOrNull() ?: continue
+        val fields = stat.substringAfterLast(')').trim().split(Regex("""\s+"""))
+        if (fields.getOrNull(1)?.toIntOrNull() != pid) continue
+        val cmdline = runCatching {
+            File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ')
+        }.getOrNull().orEmpty()
+        children.add("$childPid:${cmdline.trim().substringBefore(' ').take(32)}")
+        if (children.size >= 8) break
+    }
+    val tail = synchronized(seen) { seen.takeLast(3) }
+    return "alive=${proc.isAlive} seen=${seen.size} last=$tail children=$children"
 }

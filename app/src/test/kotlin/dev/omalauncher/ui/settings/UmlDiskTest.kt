@@ -164,6 +164,7 @@ class UmlDiskTest {
         assertTrue("UML_IPV6_DAD_OK" in net)
         assertTrue("UML_IPV6_DAD_FAILED" in net)
         assertTrue("UML_IPV6_DAD_TIMEOUT" in net)
+        assertTrue("UML_IPV6_ADDR_NODAD_OK" in net)
         assertTrue("(flags & 8)" in net)
         assertTrue("(flags & 64)" in net)
         assertTrue("ip -6 addr show dev vec0" in net)
