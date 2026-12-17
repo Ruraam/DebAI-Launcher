@@ -831,19 +831,23 @@ private fun runBackendNetStage(backend: UmlBackend, net: UmlNetConfig?, log: (St
 }
 
 private fun backendDebugState(proc: Process, seen: List<String>): String {
-    val pid = proc.pid()
-    val children = mutableListOf<String>()
-    for (dir in File("/proc").listFiles().orEmpty()) {
-        val childPid = dir.name.toIntOrNull() ?: continue
-        val stat = runCatching { File(dir, "stat").readText() }.getOrNull() ?: continue
-        val fields = stat.substringAfterLast(')').trim().split(Regex("""\s+"""))
-        if (fields.getOrNull(1)?.toIntOrNull() != pid) continue
-        val cmdline = runCatching {
-            File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ')
-        }.getOrNull().orEmpty()
-        children.add("$childPid:${cmdline.trim().substringBefore(' ').take(32)}")
-        if (children.size >= 8) break
-    }
+    fun childrenOf(parent: Int): List<Pair<Int, String>> =
+        File("/proc").listFiles().orEmpty().mapNotNull { dir ->
+            val childPid = dir.name.toIntOrNull() ?: return@mapNotNull null
+            val stat = runCatching { File(dir, "stat").readText() }.getOrNull() ?: return@mapNotNull null
+            val fields = stat.substringAfterLast(')').trim().split(Regex("""\s+"""))
+            if (fields.getOrNull(1)?.toIntOrNull() != parent) return@mapNotNull null
+            val cmdline = runCatching {
+                File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ')
+            }.getOrNull().orEmpty()
+            childPid to cmdline.trim().substringBefore(' ').take(32)
+        }
+    val appPid = Os.getpid()
+    val direct = childrenOf(appPid)
+    val launcherPid = direct.firstOrNull { "libumlrun" in it.second || "libumnet" in it.second }?.first
+    val level2 = launcherPid?.let { childrenOf(it) }.orEmpty()
+    val kernelPid = level2.firstOrNull { "libuml" in it.second }?.first
+    val level3 = kernelPid?.let { childrenOf(it) }.orEmpty()
     val tail = synchronized(seen) { seen.takeLast(3) }
-    return "alive=${proc.isAlive} seen=${seen.size} last=$tail children=$children"
+    return "alive=${proc.isAlive} seen=${seen.size} last=$tail app=$appPid direct=$direct launcherChildren=$level2 kernelChildren=$level3"
 }
