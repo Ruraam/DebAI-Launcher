@@ -754,8 +754,11 @@ private fun runBackendStages(
         "dpkg-query -W -f='\${Package} \${Version}\\n' debai-uml-supervisor 2>/dev/null; echo UML_STAGE_QUERY_DONE",
         "UML_STAGE_QUERY_DONE",
     )
-    val installedVersion = seen.lastNotNullOfOrNull {
-        Regex("""^debai-uml-supervisor\s+(\S+)""").find(it.trim())?.groupValues?.get(1)
+    var installedVersion: String? = null
+    for (seenLine in seen) {
+        Regex("""^debai-uml-supervisor\s+(\S+)""").find(seenLine.trim())?.groupValues?.get(1)?.let {
+            installedVersion = it
+        }
     }
     if (installedVersion == "0.1.0") {
         log("UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK version=0.1.0")
