@@ -25,7 +25,7 @@ Déjà mutualisés sur `LinuxEngine` (Codex, commits antérieurs) :
 | Cycle de vie Linux | `Runtime.kt`, `Proot.prepare/stop/killAll` | `proot.stopped`, `procShim`, `prepare()` (binds, faux /proc, /sys) | `engine.prepare/stop/killAll` déjà appelés par Runtime | `prepare` = instances/placeholder guest ; `stop` = arrêt superviseur propre + sync | Distinguer disque présent / guest joignable / setup terminé | Suite JVM + smoke PRoot terminal/drawer | Démarrage auto à la 1ʳᵉ demande, arrêt sans orphelins | Mutualisé (interface), impl. sonde |
 | Installation 1ʳᵉ utilisation | `Bootstrap.kt`, `StepJournal`, `Provisioner`, `ManagedFiles` | Étapes tar, écritures `/etc`, journal `rootfs-steps-debian.json`, suppressions directes du rootfs | `RootfsTransfer` (reprise, SHA-256), `UmlDisk.ensureInstalled` (manifeste ECDSA, publication atomique) | Branche ext4 dans le même parcours ; `Download`/`Extract` = étapes existantes ; aucun re-téléchargement si disque présent | Deux formats issus de la même recette (`build-debian-rootfs.sh`) pendant la transition | `UmlDiskTest` (publication atomique, reprise, offline) | Installation propre depuis zéro avec le même parcours UX | Sonde validée ; Bootstrap PRoot |
 | Commandes one-shot | `Shell.kt`, `GuestShell.kt`, `ShellPool` | `process()` rend un `ProcessBuilder` par commande — incompatible avec un guest durable | Sémantique `run`/`runJob`/`trackedJob`, `OutputTail`, codes de sortie | Sessions superviseur identifiées (voir backend v0) derrière la même sémantique ; l’interface `process()` devra évoluer sans casser les appelants | Une commande perdue après envoi ne se rejoue pas (effets de bord) | `UmlBackendTest` + suite | Plusieurs commandes simultanées dans un même guest | Backend v0 sonde |
-| Terminal | `TerminalSession.kt`, `pty.c`/`PtyNative`, Ghostty | PTY Android ouvert par l’hôte, `resize` ioctl hôte | UI terminal, Ghostty, `ptyCommand` via engine | PTY créé dans le guest (`script(1)` en v0), octets + taille transportés par le superviseur ; resize en session à implémenter (v0 : taille initiale) | Ctrl-C/Z, fg/bg, UTF-8, réouverture à valider | Test PTY sonde (`UML_PTY_RESIZE_OK`), suite | Terminal interactif identique, resize/sous-tâches | Sonde (partiel) |
+| Terminal | TerminalSession, PtyNative, Ghostty | PTY hôte par défaut | InteractiveSession, TerminalWindows, NativeTerminalView | BackendTerminalSession et ptmx invité, TIOCSWINSZ | Shell interactif seul, opt-in | JVM et scripts/test-uml-supervisor.py | Resize en sonde validé Backend9, fenêtres et fluidité à valider | Expérimental |
 | Centre Debup / APT | `Apt.kt`, `DebupJson.kt`, `SystemUpdates.kt`, écrans existants | Aucune pour les jobs (`engine.trackedJob`) ; `readGuestText` dpkg | Tout le Centre, formats JSON Debup 5.0, transactions/annulation | Aucune adaptation UI ; exécution via backend | Cache par installation à isoler pendant la transition | Séries Debup CI + sonde (`UML_DEBUP_*`) | Recherche APT/GitHub, install/retrait/update réels dans UML, persistance | Mutualisé ; ops réelles sonde validées |
 | Agents IA | `Agents.kt`, `AgentStore`, `VoiceSession`, `AgentLink` (ACP), `WidgetPrompts` | Type `Proot` concret : `home`, `launcherConfig`, `applications`, `rootfs` (config Codex écrite hôte), `proot.trackedJob` | **Toute** l’implémentation agents : sélection, modèles, fournisseurs, auth, configs, historiques, intégration terminal/OWL/voix | Uniquement les chemins d’exécution : fichiers via ops guest, lancement via sessions backend ; profils vides d’abord, aucun token copié automatiquement | Sandbox Codex sous PRoot déjà contourné par des commentaires existants — à revalider sous UML, pas à réécrire | Suite JVM agents + smoke PRoot | OpenCode/Codex lancés à l’identique sous UML, session vide puis autorisée | PRoot — **ne pas toucher** |
 | mise | `Agents.kt` (`curl https://mise.run \| sh`, `mise self-update`) | Chemins `~/.local/bin/mise`, shims `~/.local/share/mise/shims` vérifiés sans suivre les liens | Mécanisme actuel complet | **Aucune** : l’amont jdx/mise v2026.12.10 ne publie aucun `.deb` (binaires glibc/musl + `install.sh`, SHASUMS signés) ; un `.deb` maison créerait une maintenance parallèle et casserait les chemins shim | `mise` reste géré par lui-même, Debup ne le remplace pas | Suite agents | Installation agents via mise inchangée sous UML | Décidé : inchangé |
@@ -57,17 +57,16 @@ trames JSON+base64 passe désormais par le canal série dédié
 (`patches/uml/umnet-supervisor.patch`, thread relais vers un socket
 Unix applicatif `LocalSocket`) : les messages du noyau restent sur la
 console, les trames ne s’y mélangent plus. Requêtes parallèles, flux
-streamés, `kill` par groupe, `ping`, `quit` propre suivi d’une
-séquence d’extinction complète côté hôte (attente d’extinction →
-repli console sync/remount-ro/poweroff → SIGTERM en dernier recours),
-PTY alloué directement sur ptmx dans le superviseur (resize réel
-`TIOCSWINSZ`+SIGWINCH, `ptclose` SIGHUP). L’adaptateur
-`BackendTerminalSession` (même API que `TerminalSession`) est
-implémenté et testé unitairement, en attente du câblage UI quand
-`Runtime` possédera le backend.
-Le client Kotlin (`UmlBackend.kt`) est le futur cœur du backend
-`LinuxEngine` ; il n’est pas encore raccordé aux consommateurs (PRoot
-reste le moteur ordinaire).
+streamés, `kill` par groupe, `ping`, PTY direct et redimensionnement ont été
+exercés en sonde. Sur le S24+ de l’utilisateur, Backend9 a changé la taille
+de Bash de 31×91 à 24×80. Le repli avec racine occupée laisse l’arrêt à valider.
+
+**Backend10 — implémenté, à valider sur matériel.** L’action Terminal · UML
+de la sonde Debian garde le verrou exclusif et partage un noyau entre les
+nouvelles fenêtres sans commande ni agent après `UML_TERMINAL_READY`.
+Les fenêtres ouvertes restent sur leur moteur. Arrêter dans la sonde
+rétablit le routage ordinaire. Le disque UML et la racine PRoot restent
+distincts. Voir [le protocole de recette](RUNTIME-PROBES.md#backend10).
 
 Avec VPN et NextDNS activés (configuration validée matériellement),
 le DNS direct fonctionne (`198.18.53.53`), le DNS via le forwarder

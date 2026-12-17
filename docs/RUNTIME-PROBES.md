@@ -785,3 +785,40 @@ to the test destination either. That classifies the remaining guest
 IPv6 TCP failure as host-network absence for this test, not a proven
 passt defect; guest DAD/NDP diagnostics stay in place for a future
 IPv6-capable network and IPv6 still gates nothing.
+
+## Backend10
+
+Implémenté sur la branche expérimentale. La recette matérielle reste à faire.
+L’essai ne modifie ni les données PRoot ni le choix du moteur au prochain démarrage.
+
+1. Tester un terminal PRoot avant l’essai. Dans la sonde Debian 13, lancer
+   le test du backend. Conserver le journal complet. Contrôler les étapes
+   HELLO, EXEC, PARALLEL, PTY et CANCEL indépendamment de l’arrêt.
+2. Choisir **Terminal · UML**. Après `UML_TERMINAL_READY`, ouvrir deux
+   terminaux ordinaires sans commande. Vérifier le même boot_id et des
+   PID, tty, cwd et variables indépendants. Vérifier l’historique Bash,
+   les couleurs, Unicode, btop, redimensionnement, Ctrl+C, Ctrl+Z, fg,
+   Ctrl+D et le collage. Fermer puis rouvrir sans changer de boot_id.
+   Comparer le débit et les pauses d’interface sous sortie volumineuse.
+   Le PTY fusionne stdout/stderr. Les requêtes non interactives les séparent.
+3. Vérifier APT et Debup sur IPv4. Refaire le démarrage sans VPN puis hors
+   ligne. La configuration du terminal saute les tests Internet. La sonde
+   réseau conserve les diagnostics hôte, DAD et NDP. L’échec IPv6 simultané
+   sur l’hôte et dans UML ne permet pas de l’attribuer à passt.
+4. Écrire un fichier témoin avec somme de contrôle. Attendre la fin de toute
+   transaction dpkg. Arrêter dans la sonde, y compris avec un PTY ouvert.
+   Rechercher UML_BACKEND_STOP_OK (bye), UML_TASKS_DRAINED, UML_READ_ONLY,
+   UML_EXT4_AFTER avec valid=true et needsRecovery=false, puis
+   UML_BACKEND_POWERDOWN_OK et EXIT=0. Inspecter UML_STOP_TASK et UML_STOP_FD
+   pour les processus restants. Vérifier disparition des processus et du
+   socket ainsi que la reprise du verrou au démarrage suivant.
+5. Répéter trois cycles. Comparer UML_EXT4_BEFORE, contrôler UML_PERSIST_OK,
+   le fichier témoin et l’absence de récupération ou erreur EXT4/JBD2 au boot.
+   Le premier démarrage après Backend9 peut déjà trouver un journal sale.
+   Les indicateurs du superbloc ne remplacent pas un contrôle hors ligne
+   sur copie du disque arrêté. Tester à nouveau PRoot après arrêt.
+
+Le superviseur Backend9 demandait le reboot depuis un enfant du shell init
+et accusait réception avant récolte. L’hôte annonçait STOP dès l’envoi.
+Les redirections sur /tmp et les descendants sont des suspects, à confirmer
+par les traces. Le PID 1 prend désormais la main après la sortie du service.

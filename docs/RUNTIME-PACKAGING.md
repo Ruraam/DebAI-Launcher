@@ -211,3 +211,32 @@ half-activate.
 Per-artifact source offers follow `RUNTIME-LICENSES.md`: every GPL
 payload ships with its source repository/tag recorded in
 `provenance.json` and linked from the release and the Licences screen.
+
+## Backend10 guest update contract
+
+The APK carries the Android executables, native bridges and a bootstrap copy
+of debai-uml-supervisor 0.1.4 for offline upgrades of existing images.
+The same Debian recipe installs it on new images. The supervisor and PID 1
+shutdown helper evolve together. Debian version comparison preserves newer
+installations. Protocol v1 requires hello v1, a dedicated serial channel and
+bye after child cleanup. Reject unknown versions. A newer package must keep
+the v1 interface and both executable paths while these APKs are supported.
+This is a compatibility check. Capability negotiation remains future work.
+
+Publish from a tagged GitHub Actions build after guest tests, archive the
+.deb and SHA-256 by version, then promote the tested bytes to the owner's
+signed APT repository with protected signing credentials. Verify InRelease,
+install and upgrade through APT and Debup, and test interrupted configuration
+on a disposable copy before promotion. This publication path is planned.
+Keep the previous signed package available for explicit recovery. Inspect
+dpkg --audit and finish pending configuration before retrying. Never replace
+the disk or silently downgrade to recover a protocol mismatch.
+
+Prefer Debian dependencies. Introduce debai-runtime as a metapackage once
+there are independent release cycles. Split init and networking only when
+necessary. Keep guest adapters for Wayland, audio, clipboard and storage
+separate from Android-specific bridges. Future sensors follow the Omalauncher
+1.22.0 integration. AI tooling packages may supply dependencies while keeping
+agent and mise implementations intact. Keep runtime ownership independent
+of the launcher UI for future consumers. Remove bootstrap payloads only
+after first install and offline recovery are covered.
