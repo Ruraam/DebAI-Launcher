@@ -69,3 +69,8 @@ passt est refusé : la configuration statique contourne ce forwarder
 (le guest interroge le DNS Android directement), le marqueur reste
 informatif. La compatibilité sans VPN ni NextDNS reste à valider avant
 remplacement définitif de PRoot, sans bloquer le backend.
+
+Amont à récupérer plus tard, hors chantier backend : Omalauncher
+1.22.0 annonce l’accès des agents IA aux capteurs Android ; compatibilité
+à étudier lors de la resynchronisation, sans modifier l’implémentation
+agents existante dans cette branche.

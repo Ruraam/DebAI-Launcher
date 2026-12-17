@@ -183,8 +183,10 @@ en contexte liste a fait échouer le premier boot Generic-Net), tampons
 cas la configuration reste statique — aucun client DHCP dans le guest —
 avec `/etc/resolv.conf` écrit depuis le DNS Android transmis par la
 console, l’adresse IPv6 `fd00::2/64` — dont la phase DAD est attendue
-explicitement (flag `IFA_F_TENTATIVE` dans `/proc/net/if_inet6`,
-marqueurs `UML_IPV6_DAD_OK`/`_FAILED`/`_TIMEOUT`) avant tout test
+explicitement (flags `/proc/net/if_inet6` classés par bits :
+tentative `0x40` en attente, dadfailed `0x08` en échec immédiat,
+permanent `0x80` sans tentative en succès ; marqueurs
+`UML_IPV6_DAD_OK`/`_FAILED`/`_TIMEOUT`) avant tout test
 TCP/HTTPS, faute de quoi la sélection de source échoue en
 `EADDRNOTAVAIL` — et la route par défaut statique
 (`ip -6 route add default via fe80::1 dev vec0` quand `ip` est là,

@@ -594,3 +594,38 @@ are distinguishable in one log. IPv6 remains informational only:
 nothing gates boot, APT or Debup on it. The supervisor deb install
 was not reached in this run; with INIT fixed it is the next stage,
 now fully instrumented as described above.
+
+## Backend v0.2 hardware result at 0316b845 (2026-12-17)
+
+Maintainer-reported from `uml-probe (8).log` (7254 cumulative lines):
+INIT false negative is fixed on hardware —
+`UML_BACKEND_TRANSPORT_OK`, `_STAGE_SHELL_OK`, `_STAGE_INIT_OK`,
+`_STAGE_TTY_OK`, `_STAGE_NET_OK` all pass, and NET/APT/Debup remain
+green. The supervisor stage fails with **no guest output at all**
+for `/dev/ubdc`, the checksum or dpkg, and the ending regressed to
+`EXIT=143` with no `UML_READ_ONLY`/powerdown. The exact point where
+console input stops being consumed is still not proven; consistent
+with the evidence, a wedged shell (e.g. blocked in an unbounded
+`head` on the media device) would queue both the install line and
+the shutdown lines behind it and end in SIGTERM. The install is
+therefore decomposed into separately acknowledged steps — PING
+(shell liveness after NET), MEDIA (`ls` of `/dev/ubdc`), COPY
+(`timeout 10 head` exact-size), SHA, INSPECT (`dpkg-deb -I` bounded),
+INSTALL (`timeout 60 dpkg -i`, unredirected), VERIFY (`dpkg-query` +
+executable test) — so the next log names the exact step that stops
+answering, and no single command can wedge the shell unbounded.
+The console reader also no longer dies on `InterruptedIOException`.
+
+IPv6 in the same run: address assigned, static route OK, AAAA
+resolves (`UML_DNS6_OK`), TCP/HTTPS still fail. The flags observed
+in `/proc/net/if_inet6` are `c0`, i.e. `IFA_F_PERMANENT(0x80) |
+IFA_F_TENTATIVE(0x40)` — not `IFA_F_DADFAILED(0x08)`. The previous
+loop declared FAILED only on address disappearance, losing the
+distinction. It now classifies by bit: dadfailed bit → FAILED
+immediately, tentative bit clear → OK, address gone → FAILED,
+otherwise TIMEOUT — simulated locally against flag sequences
+40→80, c0→80, 08 and c8 with the expected verdicts. `ip -6 addr
+show` and recent `ndisc|dad|addrconf` kernel messages are printed
+so NS/NA behaviour and the persistent RA-route message can be read
+from the next log; DAD itself stays enabled and IPv6 still gates
+nothing.
