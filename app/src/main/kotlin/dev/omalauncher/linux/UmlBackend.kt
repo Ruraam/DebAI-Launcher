@@ -107,8 +107,9 @@ internal class UmlBackend(
         return future
     }
 
-    fun quit() {
+    fun quit(): CompletableFuture<Unit> {
         sendJson(listOf("t" to "quit", "id" to nextId("q")))
+        return quitFuture
     }
 
     fun snapshot(id: String): Pair<String, String> {
@@ -120,11 +121,14 @@ internal class UmlBackend(
         if (!line.startsWith("@@")) return false
         val text = runCatching { Base64.getDecoder().decode(line.substring(2).trim()).decodeToString() }
             .getOrElse { return true }
-        fun field(key: String): String? = Regex("\"${Regex.escape(key)}\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(text)?.groupValues?.get(1)
+        fun field(key: String): String? = Regex("\"" + key + "\":\"([^\"]*)\"").find(text)?.groupValues?.get(1)
         val type = field("t") ?: return true
         val id = field("id") ?: ""
         when (type) {
-            "hello" -> hello.complete(Unit)
+            "hello" -> {
+                if (Regex(""""v":1(?:,|})""").containsMatchIn(text)) hello.complete(Unit)
+                else hello.completeExceptionally(IllegalStateException("Unsupported UML protocol"))
+            }
             "pong" -> pings.remove(id)?.complete(Unit)
             "bye" -> quitFuture.complete(Unit)
             "out", "err" -> {

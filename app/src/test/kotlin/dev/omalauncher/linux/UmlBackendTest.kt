@@ -71,7 +71,17 @@ class UmlBackendTest {
         assertTrue("\"t\":\"ptin\"" in decodeFrame(sent.last()))
         backend.kill(pty.id)
         assertTrue("\"t\":\"kill\"" in decodeFrame(sent.last()))
-        backend.quit()
+        val stopped = backend.quit()
+        assertFalse(stopped.isDone)
+        backend.onLine(frame("""{"t":"bye","id":"q2"}"""))
+        assertTrue(stopped.isDone)
         assertTrue("\"t\":\"quit\"" in decodeFrame(sent.last()))
+    }
+
+    @Test
+    fun rejectsUnknownProtocol() {
+        val backend = UmlBackend({})
+        backend.onLine(frame("""{"t":"hello","v":10}"""))
+        assertTrue(backend.hello.isCompletedExceptionally)
     }
 }

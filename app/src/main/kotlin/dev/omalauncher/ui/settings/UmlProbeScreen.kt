@@ -609,48 +609,22 @@ private fun runUmlBoot(
             runBackendStages(backend, proc, seenLines, supervisorDebSize, log)
             runBackendTest(backend, log)
             runBackendNetStage(backend, net, log)
-            backend.quit()
-            log("UML_BACKEND_STOP_OK")
-            if (proc.waitFor(10, TimeUnit.SECONDS)) {
-                log("UML_BACKEND_POWERDOWN_OK")
-            } else {
-                log("UML_BACKEND_SHUTDOWN_FALLBACK")
-                try {
-                    backend.exec("cat /tmp/supervisor.err").future.get(5, TimeUnit.SECONDS)
-                } catch (ignored: Exception) {
-                }
-                synchronized(proc.outputStream) {
-                    proc.outputStream.write(shutdown(debian).toByteArray())
-                    proc.outputStream.flush()
-                }
-                if (proc.waitFor(15, TimeUnit.SECONDS)) {
-                    log("UML_BACKEND_SHUTDOWN_FALLBACK_OK")
-                } else {
-                    log("UML_BACKEND_SHUTDOWN_TIMEOUT")
-                    proc.destroy()
-                }
-            }
-            log("HOST_PSS ${hostPssKb()}")
-            log("HOST_PSS_DEBUG ${hostPssDebug()}")
         } catch (e: Exception) {
             log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
-            try {
-                if (backend.hello.isDone) {
-                    backend.quit()
-                } else {
-                    synchronized(proc.outputStream) {
-                        proc.outputStream.write(shutdown(debian).toByteArray())
-                        proc.outputStream.flush()
-                    }
-                }
-            } catch (ignored: Exception) {
-            }
-            if (!proc.waitFor(10, TimeUnit.SECONDS)) proc.destroy()
+        } finally {
+            runCatching { backend.quit().get(6, TimeUnit.SECONDS) }
+                .onSuccess { log("UML_BACKEND_STOP_OK") }
+                .onFailure { log("UML_BACKEND_STOP_UNCONFIRMED") }
+            runCatching {
+                val line = "cd /; if test -x /usr/lib/debai/uml-shutdown.pl; then exec /usr/lib/debai/uml-shutdown.pl; fi\n"
+                proc.outputStream.write((line + shutdown(true)).toByteArray())
+                proc.outputStream.flush()
+            }.onFailure { log("UML_BACKEND_STOP_IO_FAILED $it") }
         }
     }
     val timeoutSeconds = when (mode) {
         ProbeMode.NET -> 480L
-        ProbeMode.BACKEND -> 120L
+        ProbeMode.BACKEND -> 30L
         else -> 90L
     }
     val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
@@ -662,7 +636,14 @@ private fun runUmlBoot(
             proc.waitFor(5, TimeUnit.SECONDS)
         }
     }
+    runCatching { transportSocket.getAndSet(null)?.close() }
     reader.join(5000)
+    if (!proc.isAlive) supervisorSock?.delete()
+    if (backend != null) {
+        val clean = finished && proc.exitValue() == 0 && markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
+            markerEmitted(seenLines, "UML_READ_ONLY")
+        log(if (clean) "UML_BACKEND_POWERDOWN_OK" else "UML_BACKEND_POWERDOWN_UNVERIFIED")
+    }
     onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
 }
@@ -685,7 +666,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.2"
+private const val SUPERVISOR_VERSION = "0.1.3"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +
@@ -778,17 +759,13 @@ private fun runBackendStages(
     stage("PING", "echo UML_STAGE_PING_OK", "UML_STAGE_PING_OK")
     stage(
         "QUERY",
-        "dpkg-query -W -f='\${Package} \${Version}\\n' debai-uml-supervisor 2>/dev/null; echo UML_STAGE_QUERY_DONE",
+        "v=\$(dpkg-query -W -f='\${Version}' debai-uml-supervisor 2>/dev/null); " +
+            "echo installed=\$v; if test -n \"\$v\" && dpkg --compare-versions \"\$v\" ge $SUPERVISOR_VERSION; " +
+            "then echo UML_KEEP_SUPERVISOR; fi; echo UML_STAGE_QUERY_DONE",
         "UML_STAGE_QUERY_DONE",
     )
-    var installedVersion: String? = null
-    for (seenLine in seen) {
-        Regex("""^debai-uml-supervisor\s+(\S+)""").find(seenLine.trim())?.groupValues?.get(1)?.let {
-            installedVersion = it
-        }
-    }
-    if (installedVersion == SUPERVISOR_VERSION) {
-        log("UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK version=$SUPERVISOR_VERSION")
+    if (markerEmitted(seen, "UML_KEEP_SUPERVISOR")) {
+        log("UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK")
     } else {
         stage("MEDIA", "ls -l /dev/ubdc; echo UML_STAGE_MEDIA_OK", "UML_STAGE_MEDIA_OK")
     stage(
@@ -814,7 +791,7 @@ private fun runBackendStages(
     }
     stage(
         "VERIFY",
-        "dpkg-query -W debai-uml-supervisor && test -x /usr/lib/debai/uml-supervisor.pl && echo UML_STAGE_VERIFY_OK || echo UML_STAGE_VERIFY_FAILED",
+        "test -x /usr/lib/debai/uml-shutdown.pl && test -x /usr/lib/debai/uml-supervisor.pl && echo UML_STAGE_VERIFY_OK || echo UML_STAGE_VERIFY_FAILED",
         "UML_STAGE_VERIFY_OK", "UML_STAGE_VERIFY_FAILED",
     )
     stage(

@@ -149,9 +149,10 @@ sub finish_if_done {
     my ($job) = @_;
     return unless defined $job->{exit} && $job->{out_eof} && $job->{err_eof};
     frame("end", $job->{id}, undef, $job->{exit});
+    delete $byfd{fileno($_)} for grep { $_ && defined fileno($_) } ($job->{out}, $job->{err});
     close($job->{out}) if $job->{out};
     close($job->{err}) if $job->{err};
-    close($job->{in}) if $job->{in} && $job->{in} != $job->{out} && fileno($job->{in}) != fileno($job->{out});
+    close($job->{in}) if $job->{in} && $job->{in} != $job->{out};
     delete $jobs{$job->{id}};
 }
 
@@ -174,13 +175,25 @@ sub kill_job {
     kill($sig, -$job->{pid}) || kill($sig, $job->{pid});
 }
 
-sub poweroff {
-    print STDERR "supervisor quit: syncing\n";
-    system("sync");
-    my $r = syscall(142, 0xfee1dead, 0x28121969, 0x4321fedc, 0);
-    print STDERR "supervisor quit: reboot syscall returned " . (defined $r ? $r : "undef") . " ($!)\n";
-    if ($$ != 1) { exit(0); }
-    while (1) { sleep 3600; }
+sub drain {
+    for my $job (values %jobs) {
+        kill_job($job, "TERM") unless defined $job->{exit};
+        close($job->{in}) if $job->{in};
+    }
+    for (1..20) {
+        reap();
+        last unless grep { !defined $_->{exit} } values %jobs;
+        select undef, undef, undef, 0.1;
+    }
+    for my $job (values %jobs) {
+        next if defined $job->{exit};
+        kill_job($job, "KILL");
+        waitpid($job->{pid}, 0);
+    }
+    %byfd = ();
+    %jobs = ();
+    frame("bye", $_[0], undef, undef) if defined $_[0];
+    exit 0;
 }
 
 sub handle_frame {
@@ -230,6 +243,7 @@ sub handle_frame {
             $sel->remove($job->{out});
             delete $byfd{fileno($job->{out})};
             close($job->{out});
+            $job->{out} = undef;
             $job->{in} = undef;
             $job->{out_eof} = 1;
             kill_job($job, "TERM");
@@ -244,9 +258,7 @@ sub handle_frame {
     } elsif ($t eq "ping") {
         frame("pong", $id, undef, undef);
     } elsif ($t eq "quit") {
-        frame("bye", $id, undef, undef);
-        kill_job($_, "TERM") for values %jobs;
-        poweroff();
+        drain($id);
     } else {
         frame("err", $id, "unknown frame $t");
     }
@@ -264,9 +276,9 @@ while (1) {
             my $n = sysread($fh, $chunk, 8192);
             if (!defined $n) {
                 next if $!{EAGAIN} || $!{EWOULDBLOCK};
-                poweroff();
+                drain();
             }
-            if ($n == 0) { poweroff(); }
+            if ($n == 0) { drain(); }
             $stdin_buf .= $chunk;
             while ($stdin_buf =~ s/\A([^\n]*)\n//) {
                 my $line = $1;

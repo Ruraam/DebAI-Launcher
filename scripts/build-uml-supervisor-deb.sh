@@ -1,12 +1,13 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.1.2}
+version=${1:-0.1.3}
 out=${2:-debai-uml-supervisor_${version}_all.deb}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/usr/lib/debai" "$stage/usr/share/doc/debai-uml-supervisor" "$stage/DEBIAN"
 install -m 755 guest/uml/supervisor.pl "$stage/usr/lib/debai/uml-supervisor.pl"
+install -m 755 guest/uml/shutdown.pl "$stage/usr/lib/debai/uml-shutdown.pl"
 install -m 644 guest/uml/copyright "$stage/usr/share/doc/debai-uml-supervisor/copyright"
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: debai-uml-supervisor
@@ -15,10 +16,10 @@ Section: utils
 Priority: optional
 Architecture: all
 Maintainer: Ruraam <112347754+Ruraam@users.noreply.github.com>
-Depends: perl-base (>= 5.40), bash, coreutils, util-linux
+Depends: perl (>= 5.40), bash, coreutils, util-linux, mount
 Description: UML guest supervisor for DebAI-Launcher
  Permanent in-guest supervisor speaking the framed Android/Linux
- protocol: parallel command sessions, PTY sessions via script(1),
+ protocol: parallel command sessions, PTY sessions via ptmx,
  signals and clean shutdown. Installed from the shared Debian
  recipe for new images or from the probe media disk on existing
  ones; updates after that ride APT/Debup like any Debian package.
