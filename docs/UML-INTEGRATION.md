@@ -348,8 +348,14 @@ sonde avant généralisation :
    La configuration réseau n’intervient qu’après le hello, comme job
    du backend : le démarrage du moteur ne dépend d’aucun test
    DNS/TCP/HTTPS/IPv6. Protocole trames JSON+base64, jobs parallèles,
-   `kill` par groupe, PTY `script(1)`.
-3. **Canal série dédié (`ssl0=fd:N`, `/dev/ttyS64`).** Le noyau épinglé
+   `kill` par groupe, PTY alloué directement sur ptmx dans le
+   superviseur (resize `TIOCSWINSZ`+SIGWINCH réels, `ptclose` =
+   fermeture du master/SIGHUP). L’arrêt complet est une séquence
+   explicite côté hôte : quit superviseur → attente d’extinction
+   réelle → repli console sync/remount-ro/poweroff → seulement alors
+   SIGTERM ; les marqueurs distinguent l’acquittement STOP de
+   l’extinction effective.
+3. **Canal série dédié (`ssl0=fd:N`).** Le noyau épinglé
    expose le canal `fd` générique et le pilote ssl place `ssl0` en
    minor 64, sans collision avec la console (`ttyS0`). Le launcher
    `uml-run` (dérivé d’umnet épinglé par

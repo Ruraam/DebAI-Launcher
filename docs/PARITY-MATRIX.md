@@ -57,8 +57,14 @@ trames JSON+base64 passe désormais par le canal série dédié
 (`patches/uml/umnet-supervisor.patch`, thread relais vers un socket
 Unix applicatif `LocalSocket`) : les messages du noyau restent sur la
 console, les trames ne s’y mélangent plus. Requêtes parallèles, flux
-streamés, `kill` par groupe, `ping`, `quit` propre, PTY `script(1)`
-(taille initiale ; resize en session toujours en erreur explicite).
+streamés, `kill` par groupe, `ping`, `quit` propre suivi d’une
+séquence d’extinction complète côté hôte (attente d’extinction →
+repli console sync/remount-ro/poweroff → SIGTERM en dernier recours),
+PTY alloué directement sur ptmx dans le superviseur (resize réel
+`TIOCSWINSZ`+SIGWINCH, `ptclose` SIGHUP). L’adaptateur
+`BackendTerminalSession` (même API que `TerminalSession`) est
+implémenté et testé unitairement, en attente du câblage UI quand
+`Runtime` possédera le backend.
 Le client Kotlin (`UmlBackend.kt`) est le futur cœur du backend
 `LinuxEngine` ; il n’est pas encore raccordé aux consommateurs (PRoot
 reste le moteur ordinaire).

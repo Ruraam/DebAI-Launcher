@@ -719,6 +719,40 @@ so NS/NA behaviour and the persistent RA-route message can be read
 from the next log; DAD itself stays enabled and IPv6 still gates
 nothing.
 
+## Backend v0.4 hardware result at 934d50a9 (2026-12-17)
+
+Maintainer-reported from `uml-probe (10) (2).log` (9955 lines): the
+full backend cycle now works on the S24+ — supervisor 0.1.0→0.1.1
+install/update verified by SHA-256, device `/dev/ttyS0` (major 4,
+minor 64: node named by line index, dev_t by `minor_start`), PID 1
+protected, and `HELLO_OK`, `EXEC_OK`, `PARALLEL_OK`, `PTY_OK`
+(31×91 interactive), `CANCEL_OK`, network-via-backend and
+`STOP_OK` all confirmed. The one remaining defect is the final
+ending: after `UML_BACKEND_STOP_OK` the guest does not power off,
+the probe times out destroying (`reader:IOException`, `EXIT=143`)
+— STOP acknowledgement and real kernel shutdown are different
+events and are now reported separately.
+
+Fixes in this build: the supervisor quit path logs each step to its
+stderr file and exits (instead of sleeping forever) when the reboot
+syscall returns and it is not PID 1; the host waits 10 s for natural
+power-off (`UML_BACKEND_POWERDOWN_OK`), then falls back to reading
+the supervisor error log via the backend and the console
+sync/remount-ro/poweroff sequence (`UML_BACKEND_SHUTDOWN_FALLBACK_OK`),
+and only then SIGTERM→SIGKILL (`_TIMEOUT` marker, honest `EXIT=143`).
+PTY sessions move from `script(1)` to direct ptmx allocation in the
+supervisor (TIOCGPTN/TIOCSPTLCK/TIOCSWINSZ/TIOCSCTTY via core Perl
+ioctls, validated locally): `pwin` now really resizes (with
+SIGWINCH to the session group) and `ptclose` closes the master
+(SIGHUP semantics) — the probe PTY test now runs interactive bash
+and checks `stty size` before and after a resize. The supervisor
+package is bumped to 0.1.2 (PTY v2 + quit hardening), so existing
+disks reinstall once from media and skip thereafter. A
+`BackendTerminalSession` adapter mirroring `TerminalSession`'s API
+over the backend PTY is implemented and unit-tested, ready to wire
+into the terminal windows once Runtime owns the backend; PRoot
+remains the default engine throughout.
+
 ## Backend v0.3 hardware result at 934d50a9 (2026-12-17)
 
 Maintainer-reported from `uml-probe (10) (1).log` (9154 lines):
