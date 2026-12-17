@@ -718,3 +718,36 @@ show` and recent `ndisc|dad|addrconf` kernel messages are printed
 so NS/NA behaviour and the persistent RA-route message can be read
 from the next log; DAD itself stays enabled and IPv6 still gates
 nothing.
+
+## Backend v0.3 hardware result at 934d50a9 (2026-12-17)
+
+Maintainer-reported from `uml-probe (10) (1).log` (9154 lines):
+supervisor 0.1.0 installed and persistent, unnecessary reinstall
+correctly skipped, serial device identified on hardware as
+`/dev/ttyS0` major 4 minor 64 (node named by line index, dev_t by
+`minor_start`), PID 1 protection works, and the failure ending is
+graceful (`UML_READ_ONLY`, `EXIT=0`). The launch itself never ran
+the supervisor: the staged line sent was literally
+`/dev/ttyS0 & echo $! > /tmp/sup.pid; …` — the executable path was
+missing from the Kotlin string, so the shell tried to execute the
+device node and got `Permission denied` before any open. That is a
+host-side construction bug, now covered by a regression test on the
+exact launch line. The STARTED marker also no longer means merely
+"backgrounded": the line now sleeps 1 s and requires
+`kill -0 <pid>` before emitting it, printing the supervisor's
+captured stderr on failure.
+
+Versioning: the installed 0.1.0 predates the Perl `exec` warning fix
+that shipped in the same version number, so the package is bumped to
+0.1.1 everywhere it is built (build script default, recipe, CI asset)
+and the skip-if-present check compares against `SUPERVISOR_VERSION`.
+The existing disk therefore reinstalls once from media to 0.1.1 and
+skips thereafter; APT/Debup maintenance is unchanged.
+
+IPv6 host evidence: the new host-side probe reports
+`HOST_IPV6_TCP_FAILED NoRouteToHostException` with
+`HOST_IPV4_TCP_OK`, i.e. this Android network offers no IPv6 route
+to the test destination either. That classifies the remaining guest
+IPv6 TCP failure as host-network absence for this test, not a proven
+passt defect; guest DAD/NDP diagnostics stay in place for a future
+IPv6-capable network and IPv6 still gates nothing.

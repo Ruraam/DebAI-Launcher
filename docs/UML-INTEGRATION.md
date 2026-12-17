@@ -339,7 +339,12 @@ sonde avant généralisation :
    périphérique série réel (`/sys/class/tty`, console exclue, `mknod`
    depuis le n° majeur:mineur sysfs si devtmpfs n’a pas créé le nœud)
    → superviseur lancé en **enfant** du shell PID 1, jamais en
-   remplacement), chaque étape attend son marqueur avant la suivante.
+   remplacement, avec confirmation de survie du processus avant le
+   marqueur STARTED), chaque étape attend son marqueur avant la suivante.
+   Le nommage réel constaté sur matériel est par index de ligne
+   (`ssl0` = `/dev/ttyS0`, dev_t minor 64) : la découverte par
+   `/sys/class/tty` reste la règle, aucun nom n’est codé en dur côté
+   Android.
    La configuration réseau n’intervient qu’après le hello, comme job
    du backend : le démarrage du moteur ne dépend d’aucun test
    DNS/TCP/HTTPS/IPv6. Protocole trames JSON+base64, jobs parallèles,
