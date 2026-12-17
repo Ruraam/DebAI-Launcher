@@ -20,6 +20,33 @@ with subprocess.Popen(["perl", "guest/uml/supervisor.pl"], stdin=subprocess.PIPE
         return base64.b64encode(text.encode()).decode()
 
     assert read() == {"t": "hello", "v": 1}
+    def serial(t, id, **fields):
+        payload = base64.b64encode(json.dumps(dict(t=t, id=id, **fields)).encode())
+        for start in range(0, len(payload), 1536):
+            tag = b"@!" if start + 1536 >= len(payload) else b"@+"
+            proc.stdin.write(tag + payload[start:start + 1536] + b"\n")
+            proc.stdin.flush()
+            assert proc.stdout.readline() == b"@OK\n"
+
+    serial("req", "setup", script=encoded("#" + "x" * 12000 + "\necho configured"))
+    assert read()["data"] == encoded("configured\n")
+    assert read()["exit"] == 0
+    serial("ping", "after")
+    assert read()["t"] == "pong"
+    serial("pty", "interactive", script=encoded("export PS1=B12prompt; exec /bin/bash --noprofile --norc -i"))
+    def until(marker):
+        data = b""
+        while marker not in data:
+            frame = read()
+            assert frame["t"] == "out"
+            data += base64.b64decode(frame["data"])
+        return data
+
+    until(b"B12prompt")
+    serial("ptin", "interactive", data=encoded("printf 'B12_%s\\n' OK; exit\n"))
+    until(b"B12_OK")
+    while read()["t"] != "end":
+        pass
     send("req", "e", script=encoded("echo out; echo err >&2; exit 7"))
     frames = [read() for _ in range(3)]
     assert frames[-1]["exit"] == 7

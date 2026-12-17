@@ -544,22 +544,30 @@ private fun runUmlBoot(
             }
             transportSocket.set(connectedSocket)
             val socket = connectedSocket
+            val ack = java.util.concurrent.Semaphore(0)
             val writer = thread(name = "uml-serial-writer") {
                 try {
                     val out = socket.outputStream
                     while (!backendClient.disconnected) {
                         val frame = writes.poll(1, TimeUnit.SECONDS) ?: continue
-                        out.write(frame.toByteArray())
-                        out.flush()
+                        val payload = frame.removePrefix("@@").removeSuffix("\n")
+                        for (start in payload.indices step 1536) {
+                            val end = minOf(start + 1536, payload.length)
+                            val tag = if (end == payload.length) "@!" else "@+"
+                            out.write((tag + payload.substring(start, end) + "\n").toByteArray())
+                            out.flush()
+                            check(ack.tryAcquire(10, TimeUnit.SECONDS)) { "UML serial ACK timeout" }
+                        }
                     }
                 } catch (e: Exception) {
+                    if (!backendClient.disconnected) log("UML_SERIAL_WRITE_FAILED ${e.message}")
                     runCatching { socket.close() }
                 }
             }
             log("UML_BACKEND_TRANSPORT_OK")
             try {
                 connectedSocket.inputStream.bufferedReader().forEachLine { line ->
-                    backendClient.onLine(line.trimEnd('\r'))
+                    if (line == "@OK") ack.release() else backendClient.onLine(line.trimEnd('\r'))
                 }
             } catch (e: Exception) {
                 log("BACKEND_TRANSPORT ${e.stackTraceToString()}")
@@ -569,6 +577,7 @@ private fun runUmlBoot(
             } finally {
                 backendClient.disconnect()
                 runCatching { socket.close() }
+                ack.release()
                 writer.join(2000)
             }
         }
@@ -643,6 +652,8 @@ private fun runUmlBoot(
                 val result = backend.exec(config).future.get(20, TimeUnit.SECONDS)
                 log("UML_TERMINAL_NETWORK_EXIT=${result.exit}")
                 if (!Probe.stopRequested && !backend.disconnected) {
+                    backend.ping().get(10, TimeUnit.SECONDS)
+                    log("UML_TERMINAL_POST_NETWORK_PONG")
                     UmlTerminals.active = backend
                     log("UML_TERMINAL_READY")
                     while (!Probe.stopRequested && proc.isAlive && !backend.disconnected) Thread.sleep(200)
@@ -718,7 +729,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.5"
+private const val SUPERVISOR_VERSION = "0.1.6"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +

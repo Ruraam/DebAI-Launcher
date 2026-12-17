@@ -14,6 +14,7 @@ my $sel = IO::Select->new;
 my %jobs;
 my %byfd;
 my $stdin_buf = "";
+my $payload = "";
 
 $SIG{PIPE} = 'IGNORE';
 STDOUT->autoflush(1);
@@ -30,6 +31,11 @@ if (defined $ARGV[0]) {
 sub emit {
     my ($frame) = @_;
     my $line = "@@" . encode_base64($json->encode($frame), "") . "\n";
+    write_line($line);
+}
+
+sub write_line {
+    my ($line) = @_;
     my $offset = 0;
     while ($offset < length $line) {
         my $n = syswrite(STDOUT, $line, length($line) - $offset, $offset);
@@ -303,6 +309,14 @@ while (1) {
             $stdin_buf .= $chunk;
             while ($stdin_buf =~ s/\A([^\n]*)\n//) {
                 my $line = $1;
+                if ($line =~ /\A@([+!])([A-Za-z0-9+\/=]+)\z/) {
+                    my $last = $1 eq "!";
+                    $payload .= $2;
+                    write_line('@OK' . "\n");
+                    next unless $last;
+                    $line = '@@' . $payload;
+                    $payload = "";
+                }
                 next unless $line =~ /\A@@(.+)\z/;
                 handle_frame(decode_base64($1));
             }
