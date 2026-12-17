@@ -666,6 +666,14 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
+private const val SUPERVISOR_VERSION = "0.1.1"
+
+internal fun supervisorLaunchLine(device: String): String =
+    "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +
+        "echo \$! > /tmp/sup.pid; sleep 1; " +
+        "if kill -0 \$(cat /tmp/sup.pid) 2>/dev/null; then echo UML_STAGE_SUPERVISOR_STARTED; " +
+        "else echo UML_STAGE_SUPERVISOR_START_FAILED; cat /tmp/supervisor.err; fi"
+
 private fun awaitSeen(seen: List<String>, marker: String, seconds: Long): Boolean {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
     while (System.nanoTime() < deadline) {
@@ -760,8 +768,8 @@ private fun runBackendStages(
             installedVersion = it
         }
     }
-    if (installedVersion == "0.1.0") {
-        log("UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK version=0.1.0")
+    if (installedVersion == SUPERVISOR_VERSION) {
+        log("UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK version=$SUPERVISOR_VERSION")
     } else {
         stage("MEDIA", "ls -l /dev/ubdc; echo UML_STAGE_MEDIA_OK", "UML_STAGE_MEDIA_OK")
     stage(
@@ -808,10 +816,19 @@ private fun runBackendStages(
         throw IllegalStateException("no supervisor serial device found")
     }
     log("UML_BACKEND_STAGE_DEVICE_OK $device")
-    sendLine("$device & echo \$! > /tmp/sup.pid; echo UML_STAGE_SUPERVISOR_STARTED")
-    if (!awaitSeen(seen, "UML_STAGE_SUPERVISOR_STARTED", 10)) {
+    sendLine(supervisorLaunchLine(device))
+    var started = false
+    var startFailed = false
+    val startDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+    while (System.nanoTime() < startDeadline && !started && !startFailed) {
+        started = markerEmitted(seen, "UML_STAGE_SUPERVISOR_STARTED")
+        startFailed = markerEmitted(seen, "UML_STAGE_SUPERVISOR_START_FAILED")
+        if (!started && !startFailed) Thread.sleep(100)
+    }
+    if (!started) {
         log("UML_BACKEND_STAGE_START_FAILED")
-        throw IllegalStateException("supervisor start not acknowledged")
+        log("UML_BACKEND_DEBUG ${backendDebugState(proc, seen)}")
+        throw IllegalStateException("supervisor process did not stay up")
     }
     log("UML_BACKEND_STAGE_START_OK")
     backend.hello.get(30, TimeUnit.SECONDS)

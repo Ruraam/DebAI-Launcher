@@ -208,6 +208,17 @@ class UmlDiskTest {
     }
 
     @Test
+    fun supervisorLaunchLineExecutesTheSupervisorWithTheDeviceAsArgument() {
+        val line = supervisorLaunchLine("/dev/ttyS0")
+        assertTrue(line.startsWith("/usr/lib/debai/uml-supervisor.pl /dev/ttyS0 "))
+        assertTrue(line.contains("& echo $! > /tmp/sup.pid"))
+        assertTrue(line.contains("kill -0 $(cat /tmp/sup.pid)"))
+        assertTrue(line.contains("UML_STAGE_SUPERVISOR_STARTED"))
+        assertTrue(line.contains("cat /tmp/supervisor.err"))
+        assertFalse(line.startsWith("/dev/ttyS0 &"))
+    }
+
+    @Test
     fun onlyDebianRunsThePersistenceCheck() {
         assertTrue("UML_PERSIST_OK" in probeCommands(true))
         assertFalse("UML_PERSIST_OK" in probeCommands(false))
