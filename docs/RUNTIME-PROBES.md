@@ -639,6 +639,51 @@ Response in this build, without raising timeouts as a fix:
   kernel dump and neighbour table now printed. IPv6 still gates
   nothing.
 
+## Backend v0.3 hardware result at 0316b845→16fa94c2 (2026-12-17)
+
+Maintainer-reported from `uml-probe (10).log` (8476 cumulative lines)
+for Backend6 commit `16fa94c2`: the supervisor deb install now
+succeeds on device through every decomposed step
+(`MEDIA/COPY/SHA/INSPECT/SUPERVISOR/VERIFY_OK`, SHA-256 verified,
+`debai-uml-supervisor 0.1.0` really installed), but starting it
+fails: `open /dev/ttyS64: No such file or directory`, then the
+kernel aborts because the supervisor had `exec`ed over PID 1
+(`EXIT=134`). The serial device name was assumed from the ssl
+driver's `minor_start=64` without checking what node the guest
+actually exposes; devtmpfs naming and first-open registration make
+that assumption unsafe.
+
+Fixes in this build:
+
+- **Device discovery, not assumption**: a DEVICES stage dumps
+  `/sys/class/tty`, `/dev/ttyS*`, `/proc/tty/drivers` and the console
+  symlink target; a guest shell loop then picks the first non-console
+  `ttyS*` (preferring a minor-64 node when present), creates the
+  node from `/sys/class/tty/<name>/dev` with `mknod` when devtmpfs
+  has not, and echoes `UML_SUPERVISOR_DEVICE=<path>` for Android to
+  parse (pure, unit-tested; echoed command text cannot match).
+  Init also tries mounting devtmpfs on `/dev` best-effort.
+- **Init survives supervisor failure**: the supervisor is launched
+  as a background child of the PID 1 shell (`&`, pidfile, STARTED
+  marker) instead of `exec` replacing it. An open failure now kills
+  only the supervisor; the shell stays PID 1, reports to the console,
+  and the existing graceful shutdown path remains available. The
+  Perl exec warning is fixed with the `exec … or do {}` idiom.
+- **Install skipped when current**: a QUERY stage reads the installed
+  version; `0.1.0` present skips media/copy/install entirely (still
+  VERIFY + exec every boot), so persistence across boots is used
+  instead of reinstalling each time. Older/absent versions install
+  from the `ubd2r` media as before.
+- **IPv6**: `nodad` recovery works on hardware (source selection
+  succeeds, `src fd00::2` in route get) but TCP still gets
+  `Connection refused` while AAAA resolves. The probe now also tests
+  IPv6/IPv4 TCP from the Android host process itself
+  (`HOST_IPV6_TCP_*` / `HOST_IPV4_TCP_*` before boot), separating
+  host-network IPv6 absence from guest/passt transport in one log.
+  DAD remains enabled first; `nodad` stays an experimental fallback
+  until the ND exchange evidence (neighbour table + kernel dump,
+  now printed) proves the passt conflict.
+
 ## Backend v0.2 hardware result at 0316b845 (2026-12-17)
 
 Maintainer-reported from `uml-probe (8).log` (7254 cumulative lines):
