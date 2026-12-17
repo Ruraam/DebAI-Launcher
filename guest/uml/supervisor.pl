@@ -29,7 +29,17 @@ if (defined $ARGV[0]) {
 
 sub emit {
     my ($frame) = @_;
-    print "@@" . encode_base64($json->encode($frame), "") . "\n";
+    my $line = "@@" . encode_base64($json->encode($frame), "") . "\n";
+    my $offset = 0;
+    while ($offset < length $line) {
+        my $n = syswrite(STDOUT, $line, length($line) - $offset, $offset);
+        if (!defined $n && ($!{EAGAIN} || $!{EINTR})) {
+            IO::Select->new(\*STDOUT)->can_write(1);
+            next;
+        }
+        drain() unless $n;
+        $offset += $n;
+    }
 }
 
 sub frame {
@@ -224,11 +234,11 @@ sub handle_frame {
     } elsif ($t eq "ptin") {
         my $job = $jobs{$id};
         if ($job && $job->{in}) {
-            print {$job->{in}} decode_base64($req->{data} // "");
+            $job->{input} .= decode_base64($req->{data} // "");
         }
     } elsif ($t eq "pwin") {
         my $job = $jobs{$id};
-        if ($job && $job->{pty}) {
+        if ($job && $job->{pty} && $job->{out}) {
             my $rows = int($req->{rows} // 24);
             my $cols = int($req->{cols} // 80);
             my $winsz = pack("S4", $rows, $cols, 0, 0);
@@ -239,7 +249,7 @@ sub handle_frame {
         }
     } elsif ($t eq "ptclose") {
         my $job = $jobs{$id};
-        if ($job) {
+        if ($job && $job->{out}) {
             $sel->remove($job->{out});
             delete $byfd{fileno($job->{out})};
             close($job->{out});
@@ -269,8 +279,19 @@ set_nonblock(\*STDIN);
 $sel->add(\*STDIN);
 
 while (1) {
-    my @ready = $sel->can_read(0.1);
+    my $writers = IO::Select->new;
+    for my $job (values %jobs) {
+        $writers->add($job->{in}) if $job->{in} && length($job->{input} // "");
+    }
+    my ($reads, $writes) = IO::Select->select($sel, $writers, undef, 0.1);
+    for my $fh (@{$writes || []}) {
+        my ($job) = @{$byfd{fileno($fh)}};
+        my $n = syswrite($fh, $job->{input});
+        substr($job->{input}, 0, $n, "") if $n;
+    }
+    my @ready = @{$reads || []};
     for my $fh (@ready) {
+        next unless defined fileno($fh);
         if (fileno($fh) == fileno(\*STDIN)) {
             my $chunk = "";
             my $n = sysread($fh, $chunk, 8192);
@@ -292,7 +313,9 @@ while (1) {
             my $n = sysread($fh, $chunk, 8192);
             if (defined $n && $n > 0) {
                 frame($which, $job->{id}, $chunk, undef);
-            } elsif (!defined $n || $n == 0) {
+            } elsif (!defined $n && ($!{EAGAIN} || $!{EINTR})) {
+                next;
+            } else {
                 if ($which eq "out") { $job->{out_eof} = 1; } else { $job->{err_eof} = 1; }
                 $sel->remove($fh);
             }

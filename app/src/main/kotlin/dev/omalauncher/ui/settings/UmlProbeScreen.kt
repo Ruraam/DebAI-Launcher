@@ -465,7 +465,7 @@ private fun runUmlBoot(
         }
         check(temp.renameTo(rootfs))
     }
-    if (debian) validateUmlDisk(rootfs)
+    if (debian) log("UML_EXT4_BEFORE ${validateUmlDisk(rootfs)}")
     if (mode == ProbeMode.NET || mode == ProbeMode.BACKEND) {
         hostTcpProbe("HOST_IPV6_TCP", "2606:4700:4700::1111", log)
         hostTcpProbe("HOST_IPV4_TCP", "1.1.1.1", log)
@@ -631,6 +631,7 @@ private fun runUmlBoot(
             log("HOST_PSS_DEBUG ${hostPssDebug()}")
         }
     }
+    var acknowledged = false
     if (backend != null) {
         try {
             runBackendStages(backend, proc, seenLines, supervisorDebSize, log)
@@ -652,7 +653,10 @@ private fun runUmlBoot(
         } finally {
             UmlTerminals.active = null
             runCatching { backend.quit().get(6, TimeUnit.SECONDS) }
-                .onSuccess { log("UML_BACKEND_STOP_OK") }
+                .onSuccess {
+                    acknowledged = true
+                    log("UML_BACKEND_STOP_OK")
+                }
                 .onFailure { log("UML_BACKEND_STOP_UNCONFIRMED") }
             runCatching {
                 val line = "cd /; if test -x /usr/lib/debai/uml-shutdown.pl; then exec /usr/lib/debai/uml-shutdown.pl; fi\n"
@@ -680,7 +684,9 @@ private fun runUmlBoot(
     reader.join(5000)
     if (!proc.isAlive) supervisorSock?.delete()
     if (backend != null) {
-        val clean = finished && proc.exitValue() == 0 && markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
+        val state = if (!proc.isAlive) runCatching { validateUmlDisk(rootfs) }.getOrNull() else null
+        log("UML_EXT4_AFTER $state")
+        val clean = acknowledged && state?.clean == true && finished && proc.exitValue() == 0 && markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
             markerEmitted(seenLines, "UML_READ_ONLY")
         log(if (clean) "UML_BACKEND_POWERDOWN_OK" else "UML_BACKEND_POWERDOWN_UNVERIFIED")
     }
@@ -706,7 +712,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.3"
+private const val SUPERVISOR_VERSION = "0.1.4"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +
@@ -798,8 +804,8 @@ private fun runBackendStages(
     log("UML_BACKEND_STAGE_TTY_OK")
     stage(
         "PERSIST",
-        "if test -f /var/lib/debai-uml-boot; then echo UML_PREVIOUS_BOOT_FOUND; fi; " +
-            "date +%s > /var/lib/debai-uml-boot && echo UML_BOOT_WRITTEN",
+        "if grep -qx UML_PERSIST_V1 /var/lib/uml-probe-state 2>/dev/null; then echo UML_PERSIST_OK; fi; " +
+            "echo UML_PERSIST_V1 > /var/lib/uml-probe-state && echo UML_BOOT_WRITTEN",
         "UML_BOOT_WRITTEN",
     )
     stage("PING", "echo UML_STAGE_PING_OK", "UML_STAGE_PING_OK")
@@ -903,12 +909,12 @@ private fun runBackendTest(backend: UmlBackend, log: (String) -> Unit) {
     }
     val pty = backend.pty("bash --noprofile --norc -i", 31, 91)
     backend.ptyInput(pty.id, "stty size; echo pty-ready\n")
-    var ptyOut = awaitSnapshot(backend, pty.id, "pty-ready", 10)
+    awaitSnapshot(backend, pty.id, "31 91", 10)
     backend.resize(pty.id, 24, 80)
     backend.ptyInput(pty.id, "stty size\n")
-    ptyOut = awaitSnapshot(backend, pty.id, "24 80", 10)
+    awaitSnapshot(backend, pty.id, "24 80", 10)
     backend.ptyInput(pty.id, "echo hello-pty\n")
-    ptyOut = awaitSnapshot(backend, pty.id, "hello-pty", 10)
+    val ptyOut = awaitSnapshot(backend, pty.id, "hello-pty", 10)
     if ("31 91" in ptyOut && "24 80" in ptyOut && "pty-ready" in ptyOut && "hello-pty" in ptyOut) {
         log("UML_BACKEND_PTY_OK")
     } else {

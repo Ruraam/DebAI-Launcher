@@ -253,7 +253,7 @@ jobs:
       - name: Build UML supervisor deb asset
         run: |
           mkdir -p app/src/main/assets/uml
-          scripts/build-uml-supervisor-deb.sh 0.1.3 app/src/main/assets/uml/supervisor.deb
+          scripts/build-uml-supervisor-deb.sh 0.1.4 app/src/main/assets/uml/supervisor.deb
           ls -lh app/src/main/assets/uml/supervisor.deb
           sha256sum app/src/main/assets/uml/supervisor.deb
 

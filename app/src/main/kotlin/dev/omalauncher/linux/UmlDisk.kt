@@ -36,7 +36,11 @@ internal fun verifyUmlManifest(bytes: ByteArray, signature: ByteArray): UmlManif
     return manifest
 }
 
-internal fun validateUmlDisk(file: File) {
+internal data class Ext4State(val valid: Boolean, val needsRecovery: Boolean) {
+    val clean get() = valid && !needsRecovery
+}
+
+internal fun validateUmlDisk(file: File): Ext4State {
     val block = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)
     RandomAccessFile(file, "r").use {
         it.seek(1024)
@@ -46,6 +50,7 @@ internal fun validateUmlDisk(file: File) {
     val shift = block.getInt(24)
     require(shift in 0..2 && block.getInt(4).toLong() * (1024L shl shift) == file.length()) { "Invalid ext4 size" }
     require(block.getInt(96) and 0x40 != 0) { "Missing extents" }
+    return Ext4State(block.getShort(58).toInt() == 1, block.getInt(96) and 4 != 0)
 }
 
 private fun connection(version: Int, asset: String) =

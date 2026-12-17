@@ -1,6 +1,7 @@
 package dev.omalauncher.ui.settings
 
 import dev.omalauncher.linux.umlDiagnostics
+import dev.omalauncher.linux.validateUmlDisk
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
 import dev.omalauncher.linux.probeSupervisorDisk
@@ -223,5 +224,21 @@ class UmlDiskTest {
         assertTrue("UML_PERSIST_OK" in probeCommands(true))
         assertFalse("UML_PERSIST_OK" in probeCommands(false))
         assertTrue(probeCommands(false).endsWith("poweroff -f\n"))
+    }
+
+    @Test
+    fun ext4RequiresValidStateAndNoJournalReplay() {
+        val file = folder.newFile()
+        val disk = ByteBuffer.allocate(2048).order(ByteOrder.LITTLE_ENDIAN)
+        disk.putInt(1024 + 4, 2)
+        disk.putShort(1024 + 56, 0xef53.toShort())
+        for (state in 0..3) {
+            for (flags in listOf(0x40, 0x44)) {
+                disk.putShort(1024 + 58, state.toShort())
+                disk.putInt(1024 + 96, flags)
+                file.writeBytes(disk.array())
+                assertEquals(state == 1 && flags == 0x40, validateUmlDisk(file).clean)
+            }
+        }
     }
 }

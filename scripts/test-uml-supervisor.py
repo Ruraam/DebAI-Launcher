@@ -30,6 +30,24 @@ with subprocess.Popen(["perl", "guest/uml/supervisor.pl"], stdin=subprocess.PIPE
         assert f["id"] == id and b"31 91" in base64.b64decode(f["data"])
     send("ptclose", "a")
     assert read()["t"] == "end"
+    send("pty", "raw", script=encoded("stty raw -echo; echo ready; head -c 131072; stty size"))
+    ready = b""
+    while not ready.endswith(b"\n"):
+        ready += base64.b64decode(read()["data"])
+    assert ready == b"ready\n"
+    send("pwin", "raw", rows="24", cols="80")
+    payload = "déjà vu! " * 12000
+    data = payload.encode()[:131072]
+    send("ptin", "raw", data=base64.b64encode(data).decode())
+    received = bytearray()
+    while True:
+        f = read()
+        assert f["id"] == "raw"
+        if f["t"] == "end":
+            assert f["exit"] == 0
+            break
+        received.extend(base64.b64decode(f["data"]))
+    assert received == data + b"24 80\n", (len(received), received[-16:])
     send("req", "c", script=encoded("trap '' TERM; echo $$; exec sleep 60"))
     pid = int(base64.b64decode(read()["data"]))
     send("quit", "q")
