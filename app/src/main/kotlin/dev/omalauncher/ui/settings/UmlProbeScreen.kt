@@ -184,7 +184,7 @@ fun UmlProbeScreen(
             try {
                 log("UML_GROW_BEGIN GiB=$gib")
                 val backup = disk.grow(gib, { parent ->
-                    val fd = Os.open(parent.absolutePath, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
+                    val fd = Os.open(parent.absolutePath, OsConstants.O_RDONLY, 0)
                     try {
                         Os.fsync(fd)
                     } finally {

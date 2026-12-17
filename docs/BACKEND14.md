@@ -117,9 +117,13 @@ vérification exigée par resize2fs. La passe -fp porte exclusivement sur
 la copie. Sur 4 Gio, 1 082 520 Kio alloués physiquement avant redémarrage.
 Le taux de remplissage est passé de 89 % à 22 % selon df. Les contrôles
 JVM couvrent aussi le refus d’une taille incorrecte, le verrou concurrent,
-le résidu après interruption et la conservation de la sauvegarde. La commande
-Kotlin a été jouée sous ADB et la copie, le SHA-256 et le renommage ont été
-exercés séparément. La séquence complète depuis les boutons reste à valider.
+le résidu après interruption et la conservation de la sauvegarde. Le code Kotlin de stockage a aussi été compilé en DEX et exécuté sous
+ART via run-as sur le S24+. Un drapeau O_DIRECTORY indisponible a interrompu
+le premier essai avant publication en laissant la source intacte. Après
+correction, le parcours 1 → 2 Gio a validé le verrou, les deux fsync de
+répertoire, le SHA-256, le remplacement atomique et les permissions 0600
+de la sauvegarde et de la cible. La séquence depuis les boutons de l’APK
+reste à valider.
 
 ## Distribution et prochaines étapes
 

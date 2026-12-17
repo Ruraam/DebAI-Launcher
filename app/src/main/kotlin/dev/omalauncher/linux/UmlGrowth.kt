@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -55,6 +56,7 @@ internal fun resizeOffline(native: File, dir: File, source: File, copy: File, lo
 }
 
 private fun sparseCopy(source: File, copy: File, size: Long) {
+    Files.setPosixFilePermissions(copy.toPath(), PosixFilePermissions.fromString("rw-------"))
     RandomAccessFile(copy, "rw").use { out ->
         source.inputStream().use { input ->
             val data = ByteArray(65536)
