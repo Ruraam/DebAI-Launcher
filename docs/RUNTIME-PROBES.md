@@ -598,6 +598,50 @@ now fully instrumented as described above.
 ## Backend v0.2 hardware result at 0316b845 (2026-12-17)
 
 Maintainer-reported from `uml-probe (8).log` (7254 cumulative lines):
+INIT is confirmed fixed on hardware (transport, shell, init, tty and
+network stages all pass), NET/APT/Debup remain green, and IPv6 shows
+address + static route + AAAA resolution with TCP/HTTPS still failing.
+The supervisor stage now fails earlier and more precisely:
+`UML_BACKEND_STAGE_PING_FAILED` immediately after `STAGE_NET_OK` —
+no guest output at all for the ping, media, checksum or dpkg, before
+any package work. The final `reader:IOException` is consistent with
+teardown after the forced stop, not established as the initial cause.
+Ending regressed to `EXIT=143` without read-only remount/powerdown:
+with the shell not answering console input, the graceful lines queue
+behind whatever wedged it (the unbounded `head` is one candidate,
+now timeout-bounded) and SIGTERM is what remains.
+
+Response in this build, without raising timeouts as a fix:
+
+- **Backend decoupled from network diagnostics**: order is now
+  shell → init → tty → ping → supervisor deb steps → exec →
+  HELLO → EXEC/PARALLEL/PTY/CANCEL → network configuration *via the
+  backend* (the net script runs as a backend exec job, its markers
+  checked in job output) → quit. The backend therefore no longer
+  depends on DNS/TCP/HTTPS/IPv6 quality at all; with no Android DNS
+  it still boots through the launcher with `--dns none` (passt stays
+  an inert process in the launcher — a true no-passt direct boot
+  remains possible via the supervisor's console mode and is not
+  wired in the probe). Every console line sent is logged
+  (`BACKEND_STDIN …`), and a stage failure logs
+  `UML_BACKEND_DEBUG` (process alive, seen-line count and tail,
+  kernel child cmdlines) so the next log separates shell-dead,
+  reader-dead and wedged-command cases.
+- **IPv6 DAD**: flags `c0` are PERMANENT|TENTATIVE; the previous
+  FAILED verdict came from the address disappearing during the
+  poll window (DAD failure removes it), after the tentative
+  snapshot in the same log. The loop now also exits on the dadfailed
+  bit `0x08`. On genuine DAD failure the diagnostic falls back to
+  re-adding the address with `nodad` (marker
+  `UML_IPV6_ADDR_NODAD_OK`) — the guest address is the one passt is
+  configured with, so passt answering its own ND solicitation is
+  the leading hypothesis, to be confirmed by the `ndisc|dad`
+  kernel dump and neighbour table now printed. IPv6 still gates
+  nothing.
+
+## Backend v0.2 hardware result at 0316b845 (2026-12-17)
+
+Maintainer-reported from `uml-probe (8).log` (7254 cumulative lines):
 INIT false negative is fixed on hardware —
 `UML_BACKEND_TRANSPORT_OK`, `_STAGE_SHELL_OK`, `_STAGE_INIT_OK`,
 `_STAGE_TTY_OK`, `_STAGE_NET_OK` all pass, and NET/APT/Debup remain

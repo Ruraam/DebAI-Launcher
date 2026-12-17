@@ -332,10 +332,13 @@ sonde avant généralisation :
    pour les disques existants) au lieu d’être réinjecté en heredoc
    console — l’injection avant que le shell soit prêt a fait échouer
    le premier boot backend matériel. Le démarrage est acquitté par
-   étapes (`UML_BACKEND_STAGE_*` : shell prouvé → tty/printk coupé →
-   réseau → installation du paquet → `exec`), chaque étape attend son
-   marqueur avant la suivante. Protocole trames JSON+base64, jobs
-   parallèles, `kill` par groupe, PTY `script(1)`.
+   étapes (`UML_BACKEND_STAGE_*` : shell prouvé → init commune →
+   tty/printk coupé → ping → installation du paquet en sous-étapes
+   acquittées et bornées → `exec`), chaque étape attend son
+   marqueur avant la suivante. La configuration réseau n’intervient
+   qu’après le hello, comme job du backend : le démarrage du moteur
+   ne dépend d’aucun test DNS/TCP/HTTPS/IPv6. Protocole trames
+   JSON+base64, jobs parallèles, `kill` par groupe, PTY `script(1)`.
 3. **Canal série dédié (`ssl0=fd:N`, `/dev/ttyS64`).** Le noyau épinglé
    expose le canal `fd` générique et le pilote ssl place `ssl0` en
    minor 64, sans collision avec la console (`ttyS0`). Le launcher
