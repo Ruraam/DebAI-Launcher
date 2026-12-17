@@ -1,10 +1,22 @@
 # Matrice de parité PRoot/UML — intégration dans l’architecture OmaLauncher
 
-État du 16 décembre 2026, branche `feat/linux-runtime-experimental`.
+État du 17 décembre 2026, branche `feat/linux-runtime-experimental`.
 Exigence directrice : **même launcher, mêmes interfaces, même expérience
 utilisateur ; seul le moteur Linux change.** Aucune application Linux
 parallèle, aucune seconde UI, aucun nouveau compositeur, aucun agent IA
 réécrit. La sonde UML reste un outil de diagnostic, pas un produit.
+
+Les [essais Backend13 et Backend14](BACKEND14.md) précisent les mesures,
+les limites de validation et la récupération du stockage. PRoot reste
+le choix stable par défaut.
+
+| Domaine | Référence Backend13 | Backend14 | Parité restante |
+|---|---|---|---|
+| Runtime | Deux PTY dans Ghostty sur le S24+ | UmlRuntime partagé, arrêt contrôlé, trois cycles sur copie | Démarrage automatique et reprise après perte du launcher |
+| Stockage | Disque 1 Gio | Contrôles ext4, agrandissement avec sauvegarde, 2 et 4 Gio testés sur copies | Validation des boutons Android et restauration guidée |
+| Terminal | Bash et substitution de processus | Ctrl+C, Ctrl+U, top, taille, fermeture et réouverture au niveau PTY | Clavier et rendu Ghostty dans le nouvel APK |
+| Réseau | APT, IPv4, HTTPS et Debup 8/8 | Essais hors ligne et en ligne sur copie agrandie | IPv6 et tests sans VPN |
+| Agents, mise et fichiers | PRoot | Audit des chemins, aucun transfert | Exécution commune, profils, sauvegardes et accès invité |
 
 Inventaire reproductible :
 `git grep -nE '\b[Pp]root\b|libproot|PROOT_|proot' -- app/src/main/kotlin app/build.gradle.kts scripts .github`
@@ -25,7 +37,7 @@ Déjà mutualisés sur `LinuxEngine` (Codex, commits antérieurs) :
 | Cycle de vie Linux | `Runtime.kt`, `Proot.prepare/stop/killAll` | `proot.stopped`, `procShim`, `prepare()` (binds, faux /proc, /sys) | `engine.prepare/stop/killAll` déjà appelés par Runtime | `prepare` = instances/placeholder guest ; `stop` = arrêt superviseur propre + sync | Distinguer disque présent / guest joignable / setup terminé | Suite JVM + smoke PRoot terminal/drawer | Démarrage auto à la 1ʳᵉ demande, arrêt sans orphelins | Mutualisé (interface), impl. sonde |
 | Installation 1ʳᵉ utilisation | `Bootstrap.kt`, `StepJournal`, `Provisioner`, `ManagedFiles` | Étapes tar, écritures `/etc`, journal `rootfs-steps-debian.json`, suppressions directes du rootfs | `RootfsTransfer` (reprise, SHA-256), `UmlDisk.ensureInstalled` (manifeste ECDSA, publication atomique) | Branche ext4 dans le même parcours ; `Download`/`Extract` = étapes existantes ; aucun re-téléchargement si disque présent | Deux formats issus de la même recette (`build-debian-rootfs.sh`) pendant la transition | `UmlDiskTest` (publication atomique, reprise, offline) | Installation propre depuis zéro avec le même parcours UX | Sonde validée ; Bootstrap PRoot |
 | Commandes one-shot | `Shell.kt`, `GuestShell.kt`, `ShellPool` | `process()` rend un `ProcessBuilder` par commande — incompatible avec un guest durable | Sémantique `run`/`runJob`/`trackedJob`, `OutputTail`, codes de sortie | Sessions superviseur identifiées (voir backend v0) derrière la même sémantique ; l’interface `process()` devra évoluer sans casser les appelants | Une commande perdue après envoi ne se rejoue pas (effets de bord) | `UmlBackendTest` + suite | Plusieurs commandes simultanées dans un même guest | Backend v0 sonde |
-| Terminal | TerminalSession, PtyNative, Ghostty | PTY hôte par défaut | InteractiveSession, TerminalWindows, NativeTerminalView | BackendTerminalSession et ptmx invité, TIOCSWINSZ | Shell interactif seul, opt-in | JVM et scripts/test-uml-supervisor.py | Resize en sonde validé Backend9, fenêtres et fluidité à valider | Expérimental |
+| Terminal | TerminalSession, PtyNative, Ghostty | PTY hôte par défaut | InteractiveSession, TerminalWindows, NativeTerminalView | BackendTerminalSession et ptmx invité, TIOCSWINSZ | Shell interactif seul, opt-in | JVM et scripts/test-uml-supervisor.py | Ghostty Backend13 validé sur S24+, tests PTY Backend14 sur copie | Expérimental |
 | Centre Debup / APT | `Apt.kt`, `DebupJson.kt`, `SystemUpdates.kt`, écrans existants | Aucune pour les jobs (`engine.trackedJob`) ; `readGuestText` dpkg | Tout le Centre, formats JSON Debup 5.0, transactions/annulation | Aucune adaptation UI ; exécution via backend | Cache par installation à isoler pendant la transition | Séries Debup CI + sonde (`UML_DEBUP_*`) | Recherche APT/GitHub, install/retrait/update réels dans UML, persistance | Mutualisé ; ops réelles sonde validées |
 | Agents IA | `Agents.kt`, `AgentStore`, `VoiceSession`, `AgentLink` (ACP), `WidgetPrompts` | Type `Proot` concret : `home`, `launcherConfig`, `applications`, `rootfs` (config Codex écrite hôte), `proot.trackedJob` | **Toute** l’implémentation agents : sélection, modèles, fournisseurs, auth, configs, historiques, intégration terminal/OWL/voix | Uniquement les chemins d’exécution : fichiers via ops guest, lancement via sessions backend ; profils vides d’abord, aucun token copié automatiquement | Sandbox Codex sous PRoot déjà contourné par des commentaires existants — à revalider sous UML, pas à réécrire | Suite JVM agents + smoke PRoot | OpenCode/Codex lancés à l’identique sous UML, session vide puis autorisée | PRoot — **ne pas toucher** |
 | mise | `Agents.kt` (`curl https://mise.run \| sh`, `mise self-update`) | Chemins `~/.local/bin/mise`, shims `~/.local/share/mise/shims` vérifiés sans suivre les liens | Mécanisme actuel complet | **Aucune** : l’amont jdx/mise v2026.12.10 ne publie aucun `.deb` (binaires glibc/musl + `install.sh`, SHASUMS signés) ; un `.deb` maison créerait une maintenance parallèle et casserait les chemins shim | `mise` reste géré par lui-même, Debup ne le remplace pas | Suite agents | Installation agents via mise inchangée sous UML | Décidé : inchangé |

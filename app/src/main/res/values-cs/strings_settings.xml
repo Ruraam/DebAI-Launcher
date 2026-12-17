@@ -121,4 +121,8 @@
     <string name="uml_probe_check_rootfs_update">Vyhledat aktualizaci obrazu</string>
     <string name="uml_probe_net_diagnostics">Otestovat síť, aktualizaci APT a Debup 5 online</string>
     <string name="uml_probe_backend_test">Otestovat trvalý backend v jednom spuštění</string>
+    <string name="uml_growth_size">Kapacita %1$d GiB</string>
+    <string name="uml_growth_apply">Zvětšit na %1$d GiB</string>
+    <string name="uml_growth_note">Záloha se zachová. V Debianu spusťte apt install e2fsprogs.</string>
+    <string name="uml_growth_busy">Zvětšování disku…</string>
 </resources>

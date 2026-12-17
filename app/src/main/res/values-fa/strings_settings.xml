@@ -138,4 +138,8 @@
     <string name="uml_probe_check_rootfs_update">بررسی به‌روزرسانی تصویر</string>
     <string name="uml_probe_net_diagnostics">آزمایش شبکه، به‌روزرسانی APT و Debup 5 آنلاین</string>
     <string name="uml_probe_backend_test">آزمایش بک‌اند دائمی در یک بوت</string>
+    <string name="uml_growth_size">ظرفیت %1$d GiB</string>
+    <string name="uml_growth_apply">افزایش به %1$d GiB</string>
+    <string name="uml_growth_note">نسخه پشتیبان حفظ می‌شود. در Debian دستور apt install e2fsprogs را اجرا کنید.</string>
+    <string name="uml_growth_busy">در حال افزایش ظرفیت دیسک…</string>
 </resources>

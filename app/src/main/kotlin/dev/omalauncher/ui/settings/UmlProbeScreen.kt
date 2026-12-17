@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.system.Os
+import android.system.OsConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,11 +33,13 @@ import dev.omalauncher.PickActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.DiskPhase
-import dev.omalauncher.terminal.UmlTerminals
+import dev.omalauncher.linux.UmlRuntime
 import dev.omalauncher.linux.UmlBackend
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
-import dev.omalauncher.linux.parseKbField
+import dev.omalauncher.linux.GIB
+import dev.omalauncher.linux.grow
+import dev.omalauncher.linux.resizeOffline
 import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
 import dev.omalauncher.linux.probePackageDisk
@@ -79,9 +82,9 @@ private enum class ProbeMode { NORMAL, DIAGNOSTICS, NET, BACKEND, TERMINAL }
 private val ProbeMode.supervised get() = this == ProbeMode.BACKEND || this == ProbeMode.TERMINAL
 
 private object Probe {
-    @Volatile var stopRequested = false
     var supervised = false
     var debian by mutableStateOf(false)
+    var growing by mutableStateOf(false)
     var running by mutableStateOf(false)
     var proc by mutableStateOf<Process?>(null)
     var transfer by mutableStateOf<Job?>(null)
@@ -136,8 +139,9 @@ fun UmlProbeScreen(
     val dir = remember { File(context.filesDir, "uml-probe").apply { mkdirs() } }
     val logFile = remember { File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() } }
     val debian = Probe.debian
-    val busy = Probe.running || Probe.transfer != null
+    val busy = Probe.running || Probe.growing || Probe.transfer != null
     val disk = remember(dir) { UmlDisk(dir) { _, _, _ -> } }
+    var growth by remember(debian, busy) { mutableStateOf(0) }
     val ready = disk.target.isFile
     val version = if (ready) runCatching { disk.version.readText() }.getOrNull() ?: "ext4" else "—"
     fun log(line: String) = Probe.log(logFile, line)
@@ -149,7 +153,7 @@ fun UmlProbeScreen(
     }
 
     fun transfer(action: suspend (UmlDisk) -> Unit) {
-        if (Probe.running || Probe.transfer != null) return
+        if (Probe.running || Probe.growing || Probe.transfer != null) return
         val job = Probe.scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
                 val jobContext = coroutineContext
@@ -173,15 +177,40 @@ fun UmlProbeScreen(
         job.start()
     }
 
+    fun expand(gib: Int) {
+        if (Probe.running || Probe.growing || Probe.transfer != null) return
+        Probe.growing = true
+        Probe.scope.launch {
+            try {
+                log("UML_GROW_BEGIN GiB=$gib")
+                val backup = disk.grow(gib, { parent ->
+                    val fd = Os.open(parent.absolutePath, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
+                    try {
+                        Os.fsync(fd)
+                    } finally {
+                        Os.close(fd)
+                    }
+                }) { source, copy ->
+                    resizeOffline(File(context.applicationInfo.nativeLibraryDir), dir, source, copy, ::log)
+                }
+                log("UML_GROW_OK bytes=${disk.target.length()} backup=$backup")
+            } catch (e: Exception) {
+                log("UML_GROW_FAILED $e")
+            } finally {
+                Probe.growing = false
+            }
+        }
+    }
+
     fun boot(mode: ProbeMode = ProbeMode.NORMAL) {
-        if (Probe.running || Probe.transfer != null || (debian && !ready)) return
+        if (Probe.running || Probe.growing || Probe.transfer != null || (debian && !ready)) return
         if (logFile.length() > 4194304L) {
             val old = File(logFile.path + ".old")
             old.delete()
             logFile.renameTo(old)
         }
         val useDebian = debian
-        Probe.stopRequested = false
+        if (mode.supervised) runtime.umlRuntime.begin()
         Probe.supervised = mode.supervised
         Probe.running = true
         Probe.scope.launch {
@@ -209,11 +238,12 @@ fun UmlProbeScreen(
                         mode == ProbeMode.DIAGNOSTICS && useDebian -> umlDiagnostics(media != null)
                         else -> ""
                     }
-                    runUmlBoot(context.applicationContext, useDebian, disk.target, media, extra, net, mode, { Probe.logLines(logFile, it) }, ::log) { Probe.proc = it }
+                    runUmlBoot(context.applicationContext, runtime.umlRuntime, useDebian, disk.target, media, extra, net, mode, { Probe.logLines(logFile, it) }, ::log) { Probe.proc = it }
                 }
             } catch (e: Exception) {
                 log(e.stackTraceToString())
             } finally {
+                if (mode.supervised) runtime.umlRuntime.finish()
                 Probe.proc = null
                 Probe.running = false
             }
@@ -269,11 +299,13 @@ fun UmlProbeScreen(
                     }
                 }
             }
-            if (Probe.transfer != null) {
+            if (Probe.growing) {
+                BasicText(stringResource(R.string.uml_growth_busy), style = Mono.copy(color = Palette.muted))
+            } else if (Probe.transfer != null) {
                 BracketAction(stringResource(R.string.linux_cancel), Palette.red, keys) { Probe.transfer?.cancel() }
             } else if (Probe.running) {
                 BracketAction(stringResource(R.string.uml_probe_stop), Palette.red, keys) {
-                    if (Probe.supervised) Probe.stopRequested = true else Probe.proc?.let { process ->
+                    if (Probe.supervised) runtime.umlRuntime.stop() else Probe.proc?.let { process ->
                         Probe.scope.launch {
                             runCatching {
                                 process.outputStream.write(shutdown(debian).toByteArray())
@@ -289,6 +321,17 @@ fun UmlProbeScreen(
                     BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
                     BracketAction(stringResource(R.string.activity_terminal) + " · UML", Palette.accent, keys) { boot(ProbeMode.TERMINAL) }
                     BracketAction(stringResource(R.string.uml_probe_backend_test), Palette.accent, keys) { boot(ProbeMode.BACKEND) }
+                    val choices = listOf(2, 4, 8, 16).filter { it * GIB > disk.target.length() }
+                    if (choices.isNotEmpty()) {
+                        BracketAction(stringResource(R.string.uml_growth_size, growth.takeIf { it > 0 } ?: choices.first()), Palette.muted, keys) {
+                            growth = choices[(choices.indexOf(growth) + 1) % choices.size]
+                        }
+                        if (growth > 0) {
+                            BasicText(stringResource(R.string.uml_growth_note), style = Mono.copy(color = Palette.muted))
+                            BracketAction(stringResource(R.string.uml_growth_apply, growth), Palette.red, keys) { expand(growth) }
+                            BracketAction(stringResource(R.string.linux_cancel), Palette.muted, keys) { growth = 0 }
+                        }
+                    }
                 }
             }
             val shareLabel = stringResource(R.string.uml_probe_share)
@@ -338,10 +381,9 @@ fun UmlProbeScreen(
 private fun umlProcs(): List<Pair<String, Pair<Int, File>>> =
     File("/proc").listFiles().orEmpty().mapNotNull { dir ->
         val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
-        val cmdline =
-            runCatching { File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ') }.getOrNull()
-                ?: return@mapNotNull null
-        val label = umlProcessLabel(cmdline) ?: return@mapNotNull null
+        val cmdline = runCatching { File(dir, "cmdline").readText().replace('\u0000', ' ') }.getOrDefault("")
+        val name = cmdline.ifBlank { runCatching { File(dir, "comm").readText().trim() }.getOrDefault("") }
+        val label = umlProcessLabel(name) ?: return@mapNotNull null
         label to (pid to dir)
     }
 
@@ -358,11 +400,10 @@ private fun hostPssKb(): String {
     for ((label, entry) in umlProcs()) {
         val dir = entry.second
         val rollup = runCatching { File(dir, "smaps_rollup").readText() }.getOrNull()
-        val status = runCatching { File(dir, "status").readText() }.getOrNull()
-        val kb = (rollup?.let { parsePssKb(it) }) ?: status?.let { parseKbField(it, "VmRSS:") }
+        val kb = rollup?.let { parsePssKb(it) }
         if (kb != null) sums[label] = (sums[label] ?: 0L) + kb else unreadable.add(label)
     }
-    val parts = listOf("kernel", "stub", "umnet", "passt")
+    val parts = listOf("kernel", "stub", "relay", "umnet", "passt")
         .filter { it in sums || it in unreadable }
         .map { label ->
             when {
@@ -429,6 +470,7 @@ internal fun probeCommands(debian: Boolean, extra: String = ""): String {
 
 private fun runUmlBoot(
     context: Context,
+    runtime: UmlRuntime,
     debian: Boolean,
     debianDisk: File,
     media: File?,
@@ -658,21 +700,23 @@ private fun runUmlBoot(
                 val config = umlNetConfigScript(checkNotNull(net), diagnostics = false)
                 val result = backend.exec(config).future.get(20, TimeUnit.SECONDS)
                 log("UML_TERMINAL_NETWORK_EXIT=${result.exit}")
-                if (!Probe.stopRequested && !backend.disconnected) {
+                if (runtime.phase != UmlRuntime.Phase.Stopping && !backend.disconnected) {
                     backend.ping().get(10, TimeUnit.SECONDS)
                     log("UML_TERMINAL_POST_NETWORK_PONG")
-                    UmlTerminals.active = backend
-                    log("UML_TERMINAL_READY")
-                    while (!Probe.stopRequested && proc.isAlive && !backend.disconnected) Thread.sleep(200)
+                    if (runtime.publish(backend)) {
+                        log("UML_TERMINAL_READY")
+                        while (runtime.phase == UmlRuntime.Phase.Ready && proc.isAlive && !backend.disconnected) Thread.sleep(200)
+                        log("UML_TERMINAL_PSS_KIB ${hostPssKb()}")
+                    }
                 }
-            } else if (!Probe.stopRequested) {
+            } else if (runtime.phase != UmlRuntime.Phase.Stopping) {
                 runBackendTest(backend, log)
-                if (!Probe.stopRequested) runBackendNetStage(backend, net, log)
+                if (runtime.phase != UmlRuntime.Phase.Stopping) runBackendNetStage(backend, net, log)
             }
         } catch (e: Exception) {
             log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
         } finally {
-            UmlTerminals.active = null
+            runtime.stop()
             runCatching { backend.quit().get(6, TimeUnit.SECONDS) }
                 .onSuccess {
                     acknowledged = true
@@ -736,7 +780,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.6"
+private const val SUPERVISOR_VERSION = "0.1.7"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +

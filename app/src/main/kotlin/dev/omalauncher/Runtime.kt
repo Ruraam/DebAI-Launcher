@@ -40,6 +40,7 @@ import dev.omalauncher.linux.ComputerLink
 import dev.omalauncher.linux.DeviceSync
 import dev.omalauncher.linux.Apt
 import dev.omalauncher.linux.LinuxEngine
+import dev.omalauncher.linux.UmlRuntime
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.SessionBus
 import dev.omalauncher.linux.SystemUpdates
@@ -226,7 +227,8 @@ class Runtime(
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
 
-    val terminalWindows = TerminalWindows(engine, scope)
+    internal val umlRuntime = UmlRuntime()
+    val terminalWindows = TerminalWindows(engine, scope, umlRuntime)
     private var started = false
     private var prepared = false
 

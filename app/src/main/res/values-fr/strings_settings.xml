@@ -124,4 +124,8 @@
     <string name="uml_probe_check_rootfs_update">Rechercher une mise à jour de l’image</string>
     <string name="uml_probe_net_diagnostics">Tester le réseau, la mise à jour APT et Debup 5 en ligne</string>
     <string name="uml_probe_backend_test">Tester le backend permanent en un seul démarrage</string>
+    <string name="uml_growth_size">Capacité %1$d Gio</string>
+    <string name="uml_growth_apply">Agrandir à %1$d Gio</string>
+    <string name="uml_growth_note">Une sauvegarde sera conservée. Prérequis dans Debian : apt install e2fsprogs.</string>
+    <string name="uml_growth_busy">Agrandissement du disque…</string>
 </resources>

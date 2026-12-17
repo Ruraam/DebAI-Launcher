@@ -15,8 +15,10 @@ internal fun umlKernelCommand(
     supervisorMedia: File? = null,
     supervisorSock: File? = null,
     initMedia: File? = null,
+    growthCopy: File? = null,
 ): ProcessBuilder {
     require(supervisorSock == null || net != null) { "supervisor launcher needs a network config" }
+    require(growthCopy == null || (net == null && readOnlyMedia == null && supervisorMedia == null && initMedia == null && growthCopy != rootfs))
     val hostRoot = File(dir, "hostfs")
     val tmp = File(dir, "tmp")
     for (folder in listOf(hostRoot, tmp)) {
@@ -28,14 +30,18 @@ internal fun umlKernelCommand(
         File(nativeDir, "libuml.so").absolutePath,
         "mem=256M",
         "stub_exe=${File(nativeDir, "libumlstub.so").absolutePath}",
-        "ubd0=${rootfs.absolutePath}",
+        if (growthCopy == null) "ubd0=${rootfs.absolutePath}" else "ubd0r=${rootfs.absolutePath}",
         "root=/dev/ubda",
-        "rw",
+        if (growthCopy == null) "rw" else "ro",
         "init=/bin/sh",
         "con=null",
         "con0=fd:0,fd:1",
         "hostfs=${hostRoot.absolutePath}",
     )
+    if (growthCopy != null) {
+        kernel.add("rootflags=noload")
+        kernel.add("ubd1=${growthCopy.absolutePath}")
+    }
     if (readOnlyMedia != null) kernel.add("ubd1r=${readOnlyMedia.absolutePath}")
     if (supervisorMedia != null) kernel.add("ubd2r=${supervisorMedia.absolutePath}")
     if (initMedia != null) kernel.add("ubd3r=${initMedia.absolutePath}")

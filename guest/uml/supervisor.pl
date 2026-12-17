@@ -79,6 +79,12 @@ sub default_env {
     );
 }
 
+sub child_session {
+    defined POSIX::setsid() or POSIX::_exit(127);
+    $SIG{$_} = 'DEFAULT' for qw(INT QUIT HUP TERM PIPE TSTP TTIN TTOU WINCH);
+    POSIX::sigprocmask(SIG_SETMASK, POSIX::SigSet->new()) or POSIX::_exit(127);
+}
+
 sub spawn {
     my ($id, $argv, $cwd, $env) = @_;
     my %saved = %ENV;
@@ -89,7 +95,7 @@ sub spawn {
     my $pid = fork();
     die "fork $!" unless defined $pid;
     if ($pid == 0) {
-        POSIX::setsid();
+        child_session();
         if (defined $cwd && length $cwd) {
             chdir($cwd) or do { print STDERR "chdir $cwd failed: $!\n"; POSIX::_exit(127); };
         }
@@ -134,7 +140,7 @@ sub spawn_pty {
     my $pid = fork();
     die "fork $!" unless defined $pid;
     if ($pid == 0) {
-        POSIX::setsid();
+        child_session();
         open(my $slave, "+>", "/dev/pts/$ptn") or POSIX::_exit(127);
         my $ctty = pack("I", 0);
         ioctl($slave, 0x540E, $ctty);
@@ -187,7 +193,7 @@ sub reap {
 
 sub kill_job {
     my ($job, $sig) = @_;
-    return unless $job;
+    return if !$job || defined $job->{exit};
     kill($sig, -$job->{pid}) || kill($sig, $job->{pid});
 }
 
@@ -249,13 +255,12 @@ sub handle_frame {
             my $cols = int($req->{cols} // 80);
             my $winsz = pack("S4", $rows, $cols, 0, 0);
             ioctl($job->{out}, 0x5414, $winsz);
-            kill("WINCH", -$job->{pid});
         } else {
             frame("err", $id, "resize-unsupported");
         }
     } elsif ($t eq "ptclose") {
         my $job = $jobs{$id};
-        if ($job && $job->{out}) {
+        if ($job && $job->{pty} && $job->{out}) {
             $sel->remove($job->{out});
             delete $byfd{fileno($job->{out})};
             close($job->{out});

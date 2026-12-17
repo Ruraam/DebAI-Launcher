@@ -124,4 +124,8 @@
     <string name="uml_probe_check_rootfs_update">Verificar atualizações da imagem</string>
     <string name="uml_probe_net_diagnostics">Testar rede, atualização APT e Debup 5 online</string>
     <string name="uml_probe_backend_test">Testar o backend permanente numa inicialização</string>
+    <string name="uml_growth_size">Capacidade %1$d GiB</string>
+    <string name="uml_growth_apply">Expandir para %1$d GiB</string>
+    <string name="uml_growth_note">Será mantida uma cópia de segurança. Execute apt install e2fsprogs no Debian.</string>
+    <string name="uml_growth_busy">Expandindo o disco…</string>
 </resources>

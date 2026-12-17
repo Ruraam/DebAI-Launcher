@@ -4,8 +4,11 @@ import os
 import signal
 import subprocess
 
-signal.alarm(20)
+signal.alarm(25)
+previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
 with subprocess.Popen(["perl", "guest/uml/supervisor.pl"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+    signal.signal(signal.SIGINT, previous)
+
     def send(t, id, **fields):
         frame = json.dumps(dict(t=t, id=id, **fields)).encode()
         proc.stdin.write(b"@@" + base64.b64encode(frame) + b"\n")
@@ -75,6 +78,11 @@ with subprocess.Popen(["perl", "guest/uml/supervisor.pl"], stdin=subprocess.PIPE
             break
         received.extend(base64.b64decode(f["data"]))
     assert received == data + b"24 80\n", (len(received), received[-16:])
+    send("pty", "interrupt", script=encoded("stty -echo; echo SIGNAL_READY; exec sleep 30"))
+    until(b"SIGNAL_READY")
+    send("ptin", "interrupt", data=encoded("\x03"))
+    interrupted = read()
+    assert interrupted["t"] == "end" and interrupted["exit"] == -signal.SIGINT, interrupted
     send("req", "c", script=encoded("trap '' TERM; echo $$; exec sleep 60"))
     pid = int(base64.b64decode(read()["data"]))
     send("req", "cancel", script=encoded("echo $$; exec sleep 60"))

@@ -137,4 +137,8 @@
     <string name="uml_probe_check_rootfs_update">Kiểm tra bản cập nhật ảnh đĩa</string>
     <string name="uml_probe_net_diagnostics">Kiểm tra mạng, cập nhật APT và Debup 5 trực tuyến</string>
     <string name="uml_probe_backend_test">Kiểm tra backend thường trực trong một lần khởi động</string>
+    <string name="uml_growth_size">Dung lượng %1$d GiB</string>
+    <string name="uml_growth_apply">Tăng lên %1$d GiB</string>
+    <string name="uml_growth_note">Bản sao lưu sẽ được giữ lại. Chạy apt install e2fsprogs trong Debian.</string>
+    <string name="uml_growth_busy">Đang mở rộng đĩa…</string>
 </resources>

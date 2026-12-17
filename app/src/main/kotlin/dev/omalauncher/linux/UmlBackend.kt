@@ -16,6 +16,10 @@ internal class UmlBackend(
     @Volatile var disconnected = false
         private set
 
+    @Volatile private var stopping = false
+    val accepting get() = !stopping && !disconnected
+
+    @Synchronized
     fun disconnect() {
         disconnected = true
         val error = java.io.IOException("UML disconnected")
@@ -74,8 +78,14 @@ internal class UmlBackend(
         return BackendJob(id, future)
     }
 
+    private fun rejected(id: String) = BackendJob(id, CompletableFuture<BackendExecResult>().apply {
+        completeExceptionally(java.io.IOException("UML stopped"))
+    })
+
+    @Synchronized
     fun exec(script: String, env: Map<String, String> = emptyMap(), cwd: String? = null): BackendJob {
         val id = nextId("r")
+        if (!accepting) return rejected(id)
         val job = startJob(id)
         val fields = mutableListOf("t" to "req", "id" to id, "script" to b64(script))
         if (cwd != null) fields.add("cwd" to b64(cwd))
@@ -89,47 +99,66 @@ internal class UmlBackend(
         return job
     }
 
-    fun pty(script: String, rows: Int, cols: Int, stream: ((ByteArray) -> Unit)? = null): BackendJob {
+    fun pty(script: String, rows: Int, cols: Int, stream: ((ByteArray) -> Unit)? = null): BackendJob =
+        openPty(script, rows, cols, stream?.let { receive -> { _, bytes -> receive(bytes) } })
+
+    @Synchronized
+    fun openPty(script: String, rows: Int, cols: Int, stream: ((String, ByteArray) -> Unit)?): BackendJob {
         val id = nextId("p")
+        if (!accepting) return rejected(id)
         val job = startJob(id)
-        if (stream != null) streams[id] = stream
-        if (disconnected) {
-            disconnect()
-            return job
-        }
+        if (stream != null) streams[id] = { stream(id, it) }
         sendJson(listOf("t" to "pty", "id" to id, "script" to b64(script), "rows" to rows.toString(), "cols" to cols.toString()))
         return job
     }
 
+    @Synchronized
     fun ptyInput(id: String, text: String) {
+        if (!accepting || !pending.containsKey(id)) return
         sendJson(listOf("t" to "ptin", "id" to id, "data" to b64(text)))
     }
 
+    @Synchronized
     fun ptyInputBytes(id: String, bytes: ByteArray) {
+        if (!accepting || !pending.containsKey(id)) return
         sendJson(listOf("t" to "ptin", "id" to id, "data" to Base64.getEncoder().encodeToString(bytes)))
     }
 
+    @Synchronized
     fun resize(id: String, rows: Int, cols: Int) {
+        if (!accepting || !pending.containsKey(id)) return
         sendJson(listOf("t" to "pwin", "id" to id, "rows" to rows.toString(), "cols" to cols.toString()))
     }
 
+    @Synchronized
     fun ptclose(id: String) {
+        if (!accepting || !pending.containsKey(id)) return
         sendJson(listOf("t" to "ptclose", "id" to id))
     }
 
+    @Synchronized
     fun kill(id: String) {
+        if (!accepting || !pending.containsKey(id)) return
         sendJson(listOf("t" to "kill", "id" to id))
     }
 
+    @Synchronized
     fun ping(): CompletableFuture<Unit> {
         val id = nextId("q")
         val future = CompletableFuture<Unit>()
+        if (!accepting) {
+            future.completeExceptionally(java.io.IOException("UML stopped"))
+            return future
+        }
         pings[id] = future
         sendJson(listOf("t" to "ping", "id" to id))
         return future
     }
 
+    @Synchronized
     fun quit(): CompletableFuture<Unit> {
+        if (!accepting) return quitFuture
+        stopping = true
         sendJson(listOf("t" to "quit", "id" to nextId("q")))
         return quitFuture
     }
@@ -157,7 +186,10 @@ internal class UmlBackend(
                 else hello.completeExceptionally(IllegalStateException("Unsupported UML protocol"))
             }
             "pong" -> pings.remove(id)?.complete(Unit)
-            "bye" -> quitFuture.complete(Unit)
+            "bye" -> {
+                quitFuture.complete(Unit)
+                disconnect()
+            }
             "out", "err" -> {
                 val bytes = field("data")?.let {
                     runCatching { Base64.getDecoder().decode(it) }.getOrDefault(ByteArray(0))

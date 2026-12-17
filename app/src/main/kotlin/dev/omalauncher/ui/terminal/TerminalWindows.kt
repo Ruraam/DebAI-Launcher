@@ -8,7 +8,7 @@ import dev.omalauncher.linux.LinuxEngine
 import dev.omalauncher.terminal.BackendTerminalSession
 import dev.omalauncher.terminal.InteractiveSession
 import dev.omalauncher.terminal.TerminalSession
-import dev.omalauncher.terminal.UmlTerminals
+import dev.omalauncher.linux.UmlRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +16,10 @@ import kotlinx.coroutines.async
 
 /** Android may make an activity again while it's in Recents: a window outlives that. */
 @MainThread
-class TerminalWindows(
+class TerminalWindows internal constructor(
     private val engine: LinuxEngine,
     private val scope: CoroutineScope,
+    private val umlRuntime: UmlRuntime,
 ) {
     class Window internal constructor(
         val id: String,
@@ -59,7 +60,9 @@ class TerminalWindows(
         cellHeight: Int,
     ): InteractiveSession {
         val onExit: (Int) -> Unit = { main.post { end(window) } }
-        val backend = UmlTerminals.active
+        window.session?.let { return it }
+        check(!window.ended && open[window.id] === window)
+        val backend = umlRuntime.shell()
         val session = if (backend != null && window.command == null && window.agent == null) {
             BackendTerminalSession(backend, null, cols, rows, cellWidth, cellHeight, onExit = onExit)
         } else {

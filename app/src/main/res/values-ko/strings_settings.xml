@@ -138,4 +138,8 @@
     <string name="uml_probe_check_rootfs_update">이미지 업데이트 확인</string>
     <string name="uml_probe_net_diagnostics">네트워크, APT 업데이트 및 Debup 5 온라인 테스트</string>
     <string name="uml_probe_backend_test">한 번의 부팅으로 상주 백엔드 테스트</string>
+    <string name="uml_growth_size">용량 %1$d GiB</string>
+    <string name="uml_growth_apply">확장할 크기 %1$d GiB</string>
+    <string name="uml_growth_note">백업이 보존됩니다. Debian에서 apt install e2fsprogs를 실행하세요.</string>
+    <string name="uml_growth_busy">디스크 확장 중…</string>
 </resources>

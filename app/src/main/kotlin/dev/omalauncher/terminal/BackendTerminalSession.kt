@@ -29,13 +29,15 @@ internal class BackendTerminalSession(
 
     init {
         val shell = TerminalSession.guestScript(command, ownSession = true)
-        job = backend.pty("cd ~ && $shell", rows, cols) { bytes ->
+        job = backend.openPty("cd ~ && $shell", rows, cols) { id, bytes ->
             if (open.get()) {
                 val left = vt.write(bytes, bytes.size)
-                if (left and Vt.REPLIES != 0) vt.replies()?.let(::send)
+                if (left and Vt.REPLIES != 0) vt.replies()?.let { if (open.get()) backend.ptyInputBytes(id, it) }
                 if (left and Vt.EVENTS != 0) for (e in vt.events()) onEvent(e)
-                hasOutput = true
-                onOutput()
+                if (open.get()) {
+                    hasOutput = true
+                    onOutput()
+                }
             }
         }
         job.future.whenComplete { result, _ ->
@@ -47,7 +49,7 @@ internal class BackendTerminalSession(
     }
 
     override fun send(bytes: ByteArray): Boolean {
-        if (!open.get()) return false
+        if (!open.get() || !backend.accepting) return false
         backend.ptyInputBytes(job.id, bytes)
         return true
     }
@@ -83,8 +85,4 @@ internal class BackendTerminalSession(
         hangUp()
         vt.close()
     }
-}
-
-internal object UmlTerminals {
-    @Volatile var active: UmlBackend? = null
 }

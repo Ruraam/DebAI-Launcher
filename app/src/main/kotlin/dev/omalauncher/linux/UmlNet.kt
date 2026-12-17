@@ -27,6 +27,8 @@ internal fun supervisorDeviceFrom(lines: List<String>): String? {
 internal fun umlProcessLabel(cmdline: String): String? {
     val exe = cmdline.trim().substringBefore(' ')
     return when {
+        "libumlrun" in exe -> "relay"
+        exe == "uml-userspace" -> "stub"
         "libumnet" in exe -> "umnet"
         exe == "passt" || "libumpasst" in exe -> "passt"
         "libumlstub" in exe -> "stub"

@@ -113,4 +113,42 @@ class UmlBackendTest {
         assertTrue(first.future.isCompletedExceptionally)
         assertTrue(other.future.isCompletedExceptionally)
     }
+
+    @Test
+    fun oneBootSurvivesTerminalExitAndRefusesLateRequests() {
+        val runtime = UmlRuntime()
+        val sent = mutableListOf<String>()
+        val backend = UmlBackend(sent::add)
+        runtime.begin()
+        assertTrue(runCatching { runtime.begin() }.isFailure)
+        assertFalse(runtime.publish(backend))
+        backend.onLine(frame("""{"t":"hello","v":1}"""))
+        assertTrue(runtime.publish(backend))
+        assertFalse(runtime.publish(backend))
+        val one = checkNotNull(runtime.shell()).pty("bash", 24, 80)
+        val two = checkNotNull(runtime.shell()).pty("bash", 24, 80)
+        backend.onLine(frame("""{"t":"end","id":"${one.id}","exit":0}"""))
+        assertEquals(0, one.future.get().exit)
+        assertFalse(two.future.isDone)
+        assertTrue(runtime.shell() === backend)
+        val three = backend.pty("bash", 24, 80)
+        runtime.stop()
+        assertEquals(null, runtime.shell())
+        val bye = backend.quit()
+        val count = sent.size
+        assertTrue(bye === backend.quit())
+        assertTrue(backend.exec("true").future.isCompletedExceptionally)
+        assertTrue(backend.pty("bash", 24, 80).future.isCompletedExceptionally)
+        assertTrue(backend.ping().isCompletedExceptionally)
+        backend.ptyInput(three.id, "late")
+        assertEquals(count, sent.size)
+        backend.onLine(frame("""{"t":"bye","id":"q4"}"""))
+        assertTrue(two.future.isCompletedExceptionally && three.future.isCompletedExceptionally)
+        runtime.finish()
+        runtime.begin()
+        runtime.stop()
+        assertFalse(runtime.publish(backend))
+        runtime.finish()
+        assertEquals(UmlRuntime.Phase.Idle, runtime.phase)
+    }
 }

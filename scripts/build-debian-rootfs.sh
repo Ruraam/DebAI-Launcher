@@ -33,7 +33,7 @@ fi
 mkdir -p "$OUT_DIR"
 
 PACKAGES=(
-  ca-certificates curl jq iproute2 dbus-daemon xkb-data libxkbcommon-tools
+  ca-certificates curl jq e2fsprogs iproute2 dbus-daemon xkb-data libxkbcommon-tools
   sudo hostname openssh-server
   foot fonts-dejavu-core fonts-jetbrains-mono
   btop fastfetch neovim starship eza bat fd-find ripgrep fzf zoxide
@@ -74,8 +74,8 @@ mmdebstrap \
 BUILD_SECONDS=$((SECONDS - START_SECONDS))
 echo "==> mmdebstrap finished in ${BUILD_SECONDS}s"
 
-SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.6_all.deb"
-"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.6 "$SUPERVISOR_DEB" >/dev/null
+SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.7_all.deb"
+"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.7 "$SUPERVISOR_DEB" >/dev/null
 INIT_DEB="$WORK_DIR/debai-uml-init.deb"
 "$ROOT/scripts/build-uml-init-deb.sh" "$INIT_DEB" >/dev/null
 dpkg --root="$ROOTFS_DIR" --install "$SUPERVISOR_DEB" "$INIT_DEB" >/dev/null

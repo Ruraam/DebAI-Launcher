@@ -98,7 +98,19 @@ internal class UmlDisk(
 
     fun <T> exclusive(action: () -> T): T =
         RandomAccessFile(File(dir, "debian13.lock"), "rw").use { lock ->
-            checkNotNull(lock.channel.tryLock()) { "UML disk busy" }.use { action() }
+            checkNotNull(lock.channel.tryLock()) { "UML disk busy" }.use {
+                if (target.exists()) {
+                    val disk = target.absolutePath
+                    val busy = File("/proc").listFiles().orEmpty().any { process ->
+                        process.name.toIntOrNull() != null && runCatching {
+                            val args = File(process, "cmdline").readText().split('\u0000')
+                            args.any { it == "ubd0=$disk" || it == "ubd0r=$disk" }
+                        }.getOrDefault(false)
+                    }
+                    check(!busy) { "UML still owns $disk" }
+                }
+                action()
+            }
         }
 
     private fun requireVacant() {

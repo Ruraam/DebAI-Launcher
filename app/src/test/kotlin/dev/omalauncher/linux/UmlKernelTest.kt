@@ -98,6 +98,8 @@ class UmlKernelTest {
         assertEquals(4242L, parsePssKb("RssFile: 1 kB\nPss:     4242 kB\n"))
         assertEquals(null, parsePssKb("Rss: 1 kB\n"))
         assertEquals(99L, parseKbField("VmRSS:\t 99 kB\n", "VmRSS:"))
+        assertEquals("stub", umlProcessLabel("uml-userspace"))
+        assertEquals("relay", umlProcessLabel("/data/app/lib/libumlrun.so --passt"))
         assertEquals("kernel", umlProcessLabel("/data/app/lib/libuml.so mem=256M"))
         assertEquals("umnet", umlProcessLabel("/data/app/lib/libumnet.so --passt /data/app/lib/libumpasst.so -- /data/app/lib/libuml.so"))
         assertEquals("passt", umlProcessLabel("/data/app/lib/libumpasst.so -f -F 3"))
