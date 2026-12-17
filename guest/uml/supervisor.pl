@@ -76,9 +76,7 @@ sub spawn {
         open(STDOUT, ">&", $out_w);
         open(STDERR, ">&", $err_w);
         for my $fd (3 .. 255) { POSIX::close($fd); }
-        exec(@{$argv});
-        print STDERR "exec failed: $!\n";
-        POSIX::_exit(127);
+        exec(@{$argv}) or do { print STDERR "exec failed: $!\n"; POSIX::_exit(127); };
     }
     close($in_r);
     close($out_w);

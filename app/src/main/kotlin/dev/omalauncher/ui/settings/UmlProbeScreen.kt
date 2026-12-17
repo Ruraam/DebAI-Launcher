@@ -40,12 +40,14 @@ import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
 import dev.omalauncher.linux.probeSupervisorDisk
 import dev.omalauncher.linux.selectGuestDns
+import dev.omalauncher.linux.supervisorDeviceFrom
 import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.umlGuestInitScript
 import dev.omalauncher.linux.umlKernelCommand
 import dev.omalauncher.linux.umlManifest
 import dev.omalauncher.linux.umlNetConfigScript
 import dev.omalauncher.linux.umlOnlineScript
+import dev.omalauncher.linux.umlSupervisorDiscoveryLine
 import dev.omalauncher.linux.umlProcessLabel
 import dev.omalauncher.linux.validateUmlDisk
 import dev.omalauncher.ui.BracketAction
@@ -365,6 +367,17 @@ private fun hostPssKb(): String {
     return (parts + if (unreadable.isEmpty()) "total=$total" else "total-readable=$total").joinToString(" ")
 }
 
+private fun hostTcpProbe(marker: String, ip: String, log: (String) -> Unit) {
+    try {
+        java.net.Socket().use { socket ->
+            socket.connect(java.net.InetSocketAddress(ip, 443), 4000)
+        }
+        log("${marker}_OK")
+    } catch (e: Exception) {
+        log("${marker}_FAILED ${e.javaClass.simpleName}")
+    }
+}
+
 private fun hostPssDebug(): String {
     val tokens = mutableListOf<String>()
     for (dir in File("/proc").listFiles().orEmpty()) {
@@ -445,6 +458,10 @@ private fun runUmlBoot(
         check(temp.renameTo(rootfs))
     }
     if (debian) validateUmlDisk(rootfs)
+    if (mode == ProbeMode.NET || mode == ProbeMode.BACKEND) {
+        hostTcpProbe("HOST_IPV6_TCP", "2606:4700:4700::1111", log)
+        hostTcpProbe("HOST_IPV4_TCP", "1.1.1.1", log)
+    }
     log("rootfs=${rootfs.name}")
     if (media != null) log("Debup 5.0.0: verified read-only /dev/ubdb")
     var supervisorDebSize = 0L
@@ -732,7 +749,18 @@ private fun runBackendStages(
     }
     log("UML_BACKEND_STAGE_TTY_OK")
     stage("PING", "echo UML_STAGE_PING_OK", "UML_STAGE_PING_OK")
-    stage("MEDIA", "ls -l /dev/ubdc; echo UML_STAGE_MEDIA_OK", "UML_STAGE_MEDIA_OK")
+    stage(
+        "QUERY",
+        "dpkg-query -W -f='\${Package} \${Version}\\n' debai-uml-supervisor 2>/dev/null; echo UML_STAGE_QUERY_DONE",
+        "UML_STAGE_QUERY_DONE",
+    )
+    val installedVersion = seen.lastNotNullOfOrNull {
+        Regex("""^debai-uml-supervisor\s+(\S+)""").find(it.trim())?.groupValues?.get(1)
+    }
+    if (installedVersion == "0.1.0") {
+        log("UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK version=0.1.0")
+    } else {
+        stage("MEDIA", "ls -l /dev/ubdc; echo UML_STAGE_MEDIA_OK", "UML_STAGE_MEDIA_OK")
     stage(
         "COPY",
         "timeout 10 head -c $debSize /dev/ubdc > /tmp/supervisor.deb && echo UML_STAGE_COPY_OK || echo UML_STAGE_COPY_FAILED",
@@ -753,12 +781,36 @@ private fun runBackendStages(
         "timeout 60 dpkg -i /tmp/supervisor.deb && echo UML_STAGE_SUPERVISOR_INSTALLED || echo UML_STAGE_SUPERVISOR_FAILED",
         "UML_STAGE_SUPERVISOR_INSTALLED", "UML_STAGE_SUPERVISOR_FAILED", 75,
     )
+    }
     stage(
         "VERIFY",
         "dpkg-query -W debai-uml-supervisor && test -x /usr/lib/debai/uml-supervisor.pl && echo UML_STAGE_VERIFY_OK || echo UML_STAGE_VERIFY_FAILED",
         "UML_STAGE_VERIFY_OK", "UML_STAGE_VERIFY_FAILED",
     )
-    sendLine("exec /usr/lib/debai/uml-supervisor.pl /dev/ttyS64")
+    stage(
+        "DEVICES",
+        "ls /sys/class/tty; echo ---DEV---; ls -l /dev/ttyS* 2>/dev/null; echo ---DRIVERS---; grep -i serial /proc/tty/drivers; echo ---CONSOLE---; readlink /sys/class/tty/console; echo UML_STAGE_DEVICES_LISTED",
+        "UML_STAGE_DEVICES_LISTED",
+    )
+    sendLine(umlSupervisorDiscoveryLine())
+    var device: String? = null
+    val deviceDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15)
+    while (System.nanoTime() < deviceDeadline && device == null) {
+        device = supervisorDeviceFrom(seen)
+        if (device == null) Thread.sleep(100)
+    }
+    if (device == null) {
+        log("UML_BACKEND_STAGE_DEVICE_FAILED")
+        log("UML_BACKEND_DEBUG ${backendDebugState(proc, seen)}")
+        throw IllegalStateException("no supervisor serial device found")
+    }
+    log("UML_BACKEND_STAGE_DEVICE_OK $device")
+    sendLine("$device & echo \$! > /tmp/sup.pid; echo UML_STAGE_SUPERVISOR_STARTED")
+    if (!awaitSeen(seen, "UML_STAGE_SUPERVISOR_STARTED", 10)) {
+        log("UML_BACKEND_STAGE_START_FAILED")
+        throw IllegalStateException("supervisor start not acknowledged")
+    }
+    log("UML_BACKEND_STAGE_START_OK")
     backend.hello.get(30, TimeUnit.SECONDS)
     log("UML_BACKEND_HELLO_OK")
 }

@@ -64,6 +64,25 @@ class UmlKernelTest {
     }
 
     @Test
+    fun supervisorDeviceComesFromTheDiscoveryEchoOnly() {
+        assertEquals("/dev/ttyS64", supervisorDeviceFrom(listOf("UML_SUPERVISOR_DEVICE=/dev/ttyS64")))
+        assertEquals(null, supervisorDeviceFrom(listOf("UML_SUPERVISOR_DEVICE=")))
+        assertEquals(
+            null,
+            supervisorDeviceFrom(listOf("echo UML_SUPERVISOR_DEVICE=\${dev:+/dev/\$dev}")),
+        )
+        assertEquals(
+            "/dev/ttyS65",
+            supervisorDeviceFrom(
+                listOf(
+                    "UML_SUPERVISOR_DEVICE=/dev/ttyS64",
+                    "# UML_SUPERVISOR_DEVICE=/dev/ttyS65",
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun guestDnsRejectsAnythingThatIsNotAnIpAddress() {
         val config = selectGuestDns(listOf("1.2.3.4; rm -rf /", "2001:db8::1%wlan0", "10.0.0.1", "not-an-ip"))
         assertEquals("10.0.0.1", config.dns4)

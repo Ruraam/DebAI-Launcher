@@ -39,8 +39,10 @@ internal fun umlGuestInitScript(okMarker: String = "UML_GUEST_INIT_OK"): String 
     return """
         export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         if mount -t proc proc /proc; then
+          mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
           mount -t sysfs sysfs /sys 2>/dev/null || true
           mkdir -p /dev/pts /run/user/0
+          ln -sf pts/ptmx /dev/ptmx 2>/dev/null || true
           mount -t devpts devpts /dev/pts 2>/dev/null || true
           mount -t tmpfs tmpfs /run/user/0 2>/dev/null || true
           cat /proc/mounts
@@ -50,6 +52,12 @@ internal fun umlGuestInitScript(okMarker: String = "UML_GUEST_INIT_OK"): String 
         fi
     """.trimIndent() + "\n"
 }
+
+internal fun umlSupervisorDiscoveryLine(): String =
+    "dev=; cons=\$(readlink /sys/class/tty/console); for d in /sys/class/tty/ttyS*; do [ -e \"\$d\" ] || continue; " +
+        "n=\$(basename \$d); [ \"\$n\" = \"\$cons\" ] && continue; " +
+        "if [ ! -e \"/dev/\$n\" ]; then mm=\$(cat \$d/dev); mknod /dev/\$n c \${mm%*:*} \${mm#*:} 2>/dev/null; fi; " +
+        "[ -e \"/dev/\$n\" ] && dev=\$n && break; done; echo UML_SUPERVISOR_DEVICE=\${dev:+/dev/\$dev}"
 
 internal fun probeSupervisorDisk(dir: File, deb: ByteArray): File {
     val block = File(dir, "supervisor.ubd")

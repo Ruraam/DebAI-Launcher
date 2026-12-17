@@ -16,6 +16,14 @@ internal fun parseKbField(status: String, field: String): Long? =
     status.lineSequence().firstOrNull { it.startsWith(field) }
         ?.trim()?.split(Regex("""\s+"""))?.getOrNull(1)?.toLongOrNull()
 
+internal fun supervisorDeviceFrom(lines: List<String>): String? {
+    var found: String? = null
+    for (line in lines) {
+        Regex("""UML_SUPERVISOR_DEVICE=(/dev/ttyS\d+)""").find(line)?.groupValues?.get(1)?.let { found = it }
+    }
+    return found
+}
+
 internal fun umlProcessLabel(cmdline: String): String? {
     val exe = cmdline.trim().substringBefore(' ')
     return when {
