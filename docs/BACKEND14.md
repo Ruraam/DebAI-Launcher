@@ -1,5 +1,40 @@
 # Backend14 — exploitation de Debian UML
 
+## Clôture et validation matérielle par l’utilisateur
+
+**Backend14 (`3df86bf2`) devient la référence expérimentale sur Galaxy S24+
+dans le périmètre testé.** PRoot reste le moteur stable par défaut.
+
+Le rootfs Debian initial ne contenait pas `e2fsprogs`. L’utilisateur a
+installé manuellement la version `1.47.2-3+b12` avec `apt install e2fsprogs`,
+puis agrandi le disque ext4 de 1 à 2 Gio. Le paquet et les modifications
+de permissions ont persisté. Après redémarrage, Ghostty fonctionne,
+`dpkg --audit` ne signale aucune anomalie et `dbp doctor` réussit ses
+huit contrôles.
+
+**Fichier témoin absent.** Sa création préalable reste à confirmer.
+Ce constat ne permet de conclure ni à sa persistance ni à sa perte.
+
+Pendant l’installation, le déclencheur `mandb` a signalé des erreurs de
+permissions. Le cache `/var/cache/man` appartenait à `root:root`. Après
+la correction manuelle `chown -R man:man /var/cache/man`, `mandb` a indexé
+1 622 pages de manuel. L’origine des propriétaires incorrects reste à établir.
+
+L’utilisateur a relevé la séquence d’arrêt suivante.
+
+```text
+UML_BACKEND_STOP_OK
+UML_SUPERVISOR_REAPED
+UML_TASKS_DRAINED
+UML_READ_ONLY
+Ext4State(valid=true, needsRecovery=false)
+UML_BACKEND_POWERDOWN_OK
+EXIT=0
+```
+
+Les sections suivantes conservent les essais antérieurs sur copies.
+Les [priorités de Backend15](RUNTIME-ROADMAP.md) restent à réaliser.
+
 ## Référence et portée
 
 L’utilisateur a validé Backend13 (e267f804) sur le Galaxy S24+ dans Ghostty.
@@ -25,9 +60,8 @@ Android et le démarrage automatique à la demande restent à faire.
 
 Tests ADB sur des copies privées du disque arrêté, avec les binaires Android
 de Backend13, le protocole série et le superviseur 0.1.7. Le banc envoie les
-trames du superviseur et lit les réponses. La nouvelle interface Android et
-le clavier physique ou logiciel de Ghostty nécessitent encore un essai
-après installation de l’APK.
+trames du superviseur et lit les réponses. La validation ultérieure de Ghostty après
+redémarrage est consignée en tête de ce document.
 
 - Trois cycles hors ligne sans route invitée, deux PTY simultanés, fermeture
   du premier puis ouverture d’un troisième dans le même boot. Chaque cycle
@@ -122,8 +156,8 @@ ART via run-as sur le S24+. Un drapeau O_DIRECTORY indisponible a interrompu
 le premier essai avant publication en laissant la source intacte. Après
 correction, le parcours 1 → 2 Gio a validé le verrou, les deux fsync de
 répertoire, le SHA-256, le remplacement atomique et les permissions 0600
-de la sauvegarde et de la cible. La séquence depuis les boutons de l’APK
-reste à valider.
+de la sauvegarde et de la cible. L’utilisateur a depuis confirmé
+l’agrandissement de 1 à 2 Gio sur son installation.
 
 ## Distribution et prochaines étapes
 

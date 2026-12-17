@@ -1,5 +1,8 @@
 # Roadmap — brief
 
+[Backend14 (`3df86bf2`)](BACKEND14.md) is the experimental reference for
+the tested Galaxy S24+ scenarios. See the [ordered Backend15 priorities](RUNTIME-ROADMAP.md).
+
 History and phase reports live in `docs/phase0/` and `PHASE1-REPORT.md`.
 This page is the current forward view (Dec 2026, after 1.21.0).
 

@@ -6,15 +6,17 @@ utilisateur ; seul le moteur Linux change.** Aucune application Linux
 parallèle, aucune seconde UI, aucun nouveau compositeur, aucun agent IA
 réécrit. La sonde UML reste un outil de diagnostic, pas un produit.
 
+**Backend14 (`3df86bf2`) est la référence expérimentale validée sur S24+ dans le périmètre testé.**
+
 Les [essais Backend13 et Backend14](BACKEND14.md) précisent les mesures,
 les limites de validation et la récupération du stockage. PRoot reste
 le choix stable par défaut.
 
-| Domaine | Référence Backend13 | Backend14 | Parité restante |
+| Domaine | Historique Backend13 | Backend14 | Parité restante |
 |---|---|---|---|
 | Runtime | Deux PTY dans Ghostty sur le S24+ | UmlRuntime partagé, arrêt contrôlé, trois cycles sur copie | Démarrage automatique et reprise après perte du launcher |
-| Stockage | Disque 1 Gio | Contrôles ext4, agrandissement avec sauvegarde, 2 et 4 Gio testés sur copies | Validation des boutons Android et restauration guidée |
-| Terminal | Bash et substitution de processus | Ctrl+C, Ctrl+U, top, taille, fermeture et réouverture au niveau PTY | Clavier et rendu Ghostty dans le nouvel APK |
+| Stockage | Disque 1 Gio | 1 → 2 Gio validé par l’utilisateur, 4 Gio sur copie | Métadonnées, prérequis e2fsprogs automatique et restauration guidée |
+| Terminal | Bash et substitution de processus | Ctrl+C, Ctrl+U, top, taille, fermeture et réouverture au niveau PTY | Ghostty validé après redémarrage, couverture des raccourcis à compléter |
 | Réseau | APT, IPv4, HTTPS et Debup 8/8 | Essais hors ligne et en ligne sur copie agrandie | IPv6 et tests sans VPN |
 | Agents, mise et fichiers | PRoot | Audit des chemins, aucun transfert | Exécution commune, profils, sauvegardes et accès invité |
 

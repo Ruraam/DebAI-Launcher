@@ -1,5 +1,27 @@
 # Runtime roadmap — embedded kernel without PRoot
 
+## Backend15 priorities, in order
+
+[Backend14 at `3df86bf2`](BACKEND14.md) is the experimental baseline for
+the scenarios validated on the Galaxy S24+. PRoot remains the stable default.
+The following work is planned.
+
+1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,
+   ACLs, extended attributes and capabilities across image creation, import,
+   growth and reboot. Trace the `/var/cache/man` ownership issue. Record the
+   witness file and its checksum before checking persistence.
+2. Keep the official `e2fsprogs` package in the Debian recipe. Backend14
+   already lists it in `scripts/build-debian-rootfs.sh`. Verify its presence
+   in fresh images and automate prerequisite installation through APT on
+   existing guests before offline growth. Leave the disk intact if unavailable.
+3. Start one shared UML runtime on demand and coordinate concurrent requests.
+4. Integrate progressively with Omalauncher’s existing Linux manager,
+   installation, session, command, storage and lifecycle interfaces.
+5. Maintain independent guest packages through signed APT distribution and
+   Debup, with compatibility checks, downgrade protection and rollback.
+6. Prepare backend compatibility with mise and the existing AI agents.
+   Preserve their implementations, configurations and authentication.
+
 **Implementation update, 2026-12-16.** [UML integration audit](UML-INTEGRATION.md)
 records the shipped storage readers, current engine call sites and migration
 gates. The initial plans below describe earlier proposals. PRoot serves
