@@ -114,7 +114,7 @@
     <string name="uml_terminal_on_demand">オンデマンド · %1$s</string>
     <string name="uml_ready">準備完了</string>
     <string name="uml_stopping">停止中</string>
-    <string name="uml_proot_only">PRoot のみ · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">PRoot のみ · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">停止</string>
     <string name="uml_probe_share">ログを共有</string>
     <string name="uml_probe_rootfs_busybox">BusyBox 最小</string>

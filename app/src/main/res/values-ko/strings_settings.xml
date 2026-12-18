@@ -130,7 +130,7 @@
     <string name="uml_terminal_on_demand">요청 시 · %1$s</string>
     <string name="uml_ready">준비됨</string>
     <string name="uml_stopping">중지 중</string>
-    <string name="uml_proot_only">PRoot 전용 · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">PRoot 전용 · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">중지</string>
     <string name="uml_probe_share">로그 공유</string>
     <string name="uml_probe_rootfs_busybox">BusyBox 최소</string>

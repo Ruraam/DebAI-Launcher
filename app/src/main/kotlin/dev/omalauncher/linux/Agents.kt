@@ -227,10 +227,13 @@ fun agentInvocation(
     }
 }
 
-class AgentStore(
+class AgentStore internal constructor(
     private val proot: Proot,
     private val text: (Int, String) -> String,
     private val onChanged: () -> Unit,
+    private val guest: LinuxCommands? = null,
+    val lock: Mutex = Mutex(),
+    private val guestPreferences: android.content.SharedPreferences? = null,
 ) {
     private val mise get() = File(proot.home, ".local/bin/mise")
     private val shims get() = File(proot.home, ".local/share/mise/shims")
@@ -242,13 +245,14 @@ class AgentStore(
      * with its own installer is there once that finished.
      */
     fun isInstalled(agent: Agent) =
-        if (agent.own != null) File(proot.home, agent.own.done).exists() else Files.exists(File(shims, agent.bin).toPath(), LinkOption.NOFOLLOW_LINKS)
+        if (guest != null) agent in installed else if (agent.own != null) File(proot.home, agent.own.done).exists() else Files.exists(File(shims, agent.bin).toPath(), LinkOption.NOFOLLOW_LINKS)
 
     private val preferredFile get() = File(proot.launcherConfig, "agent")
-    private var preferred by mutableStateOf<String?>(null)
+    private var preferred by mutableStateOf(guestPreferences?.getString("agent", null))
 
     @WorkerThread
     fun load() {
+        check(guest == null)
         preferred = runCatching { preferredFile.readText().trim() }.getOrNull()
         refresh()
     }
@@ -264,6 +268,10 @@ class AgentStore(
 
     fun choose(agent: Agent) {
         preferred = agent.bin
+        if (guest != null) {
+            checkNotNull(guestPreferences).edit().putString("agent", agent.bin).apply()
+            return
+        }
         runCatching {
             preferredFile.parentFile?.mkdirs()
             preferredFile.writeText(agent.bin + "\n")
@@ -271,7 +279,9 @@ class AgentStore(
     }
 
     suspend fun install(agent: Agent): Boolean =
-        try {
+        if (guest != null) {
+            run(agent, R.string.linux_job_installing) { umlAgentScript(agent) }
+        } else try {
             run(agent, R.string.linux_job_installing) { installScript(agent) }
         } finally {
             if (isInstalled(agent)) onInstalled(agent)
@@ -295,7 +305,37 @@ class AgentStore(
      * mise locks its config and its installs while it works, and a second `mise use` at the same time fails on
      * the lock: installs, removals and system updates take this first, one at a time, the others waiting.
      */
-    val lock = Mutex()
+    private val operations = Mutex()
+    var detected by mutableStateOf(guest == null)
+        private set
+    var detectionFailed by mutableStateOf(false)
+        private set
+
+    internal suspend fun detect() {
+        val commands = guest ?: return
+        operations.withLock { refreshGuest(commands) }
+    }
+
+    private suspend fun refreshGuest(commands: LinuxCommands) {
+        detectionFailed = false
+        try {
+            val result = withContext(Dispatchers.IO) { commands.run(umlAgentInventory(), 120) }
+            val names = result.out.lineSequence().toSet()
+            check(result.code == 0 && "inventory-complete" in names)
+            installed = AGENTS.filter { it.bin in names }
+            detected = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            detected = false
+            detectionFailed = true
+        }
+    }
+
+    internal suspend fun update(agent: Agent): Boolean {
+        check(guest != null)
+        return run(agent, R.string.linux_job_updating) { umlAgentScript(agent, update = true) }
+    }
 
     var release: (Agent) -> Boolean = { false }
 
@@ -305,6 +345,13 @@ class AgentStore(
      * the launcher runs itself (Voice) is stopped first.
      */
     suspend fun remove(agent: Agent): Boolean {
+        if (guest != null) {
+            val ok = run(agent, R.string.linux_job_removing) {
+                "$UML_TOOL_ENV\n" + (agent.own?.remove ?: "mise unuse -g ${shellQuote(agent.pkg)} && mise reshim")
+            }
+            if (ok && isInstalled(agent)) states[agent.bin] = JobState.Failed(listOf(text(R.string.agents_still_running, agent.name)))
+            return ok && !isInstalled(agent)
+        }
         if (release(agent)) delay(1500)
         val ok =
             try {
@@ -352,6 +399,19 @@ class AgentStore(
         val publish: (JobState) -> Unit = { states[agent.bin] = it }
         val waiting = JobState.Working(R.string.linux_job_waiting, emptyList())
         publish(waiting)
+        if (guest != null) {
+            try {
+                return operations.withLock {
+                    trackLinuxJob(action, lock, publish) { report ->
+                        withContext(kotlinx.coroutines.NonCancellable) {
+                            guest.runJob(script(), report).also { refreshGuest(guest) }
+                        }
+                    }.first
+                }
+            } finally {
+                if (states[agent.bin] is JobState.Working) states.remove(agent.bin)
+            }
+        }
         val (ok, _) =
             try {
                 lock.withLock { proot.trackedJob(action, withContext(Dispatchers.IO) { script() }, publish = publish) }

@@ -123,7 +123,7 @@
     <string name="uml_terminal_on_demand">Bei Bedarf · %1$s</string>
     <string name="uml_ready">Bereit</string>
     <string name="uml_stopping">Wird beendet</string>
-    <string name="uml_proot_only">Nur PRoot · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">Nur PRoot · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Stopp</string>
     <string name="uml_probe_share">Protokoll teilen</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

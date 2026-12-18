@@ -117,7 +117,7 @@
     <string name="uml_terminal_on_demand">На вимогу · %1$s</string>
     <string name="uml_ready">Готово</string>
     <string name="uml_stopping">Зупинення</string>
-    <string name="uml_proot_only">Лише PRoot · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">Лише PRoot · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Зупинити</string>
     <string name="uml_probe_share">Поділитися журналом</string>
     <string name="uml_probe_rootfs_busybox">BusyBox мінімальний</string>

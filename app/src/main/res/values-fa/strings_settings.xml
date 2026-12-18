@@ -130,7 +130,7 @@
     <string name="uml_terminal_on_demand">در صورت نیاز · %1$s</string>
     <string name="uml_ready">آماده</string>
     <string name="uml_stopping">در حال توقف</string>
-    <string name="uml_proot_only">فقط PRoot · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">فقط PRoot · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">توقف</string>
     <string name="uml_probe_share">اشتراک گذاشتن گزارش</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

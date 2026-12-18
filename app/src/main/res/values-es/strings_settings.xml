@@ -116,7 +116,7 @@
     <string name="uml_terminal_on_demand">Bajo demanda · %1$s</string>
     <string name="uml_ready">Listo</string>
     <string name="uml_stopping">Deteniendo</string>
-    <string name="uml_proot_only">Solo PRoot · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">Solo PRoot · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Detener</string>
     <string name="uml_probe_share">Compartir registro</string>
     <string name="uml_probe_rootfs_busybox">BusyBox mínimo</string>

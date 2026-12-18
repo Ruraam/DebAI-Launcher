@@ -27,6 +27,7 @@ class TerminalWindows internal constructor(
         val name: String,
         val agent: Agent?,
         val ownSize: Double?,
+        val uml: Boolean,
     ) {
         var session: InteractiveSession? = null
             internal set
@@ -48,7 +49,7 @@ class TerminalWindows internal constructor(
         name: String,
         agent: Agent?,
         ownSize: Double?,
-    ): Window = Window("$process-${next++}", command, name, agent, ownSize).also { open[it.id] = it }
+    ): Window = Window("$process-${next++}", command, name, agent, ownSize, umlRuntime.onDemand && (command == null || agent != null)).also { open[it.id] = it }
 
     operator fun get(id: String?): Window? = open[id]
 
@@ -62,11 +63,11 @@ class TerminalWindows internal constructor(
         val onExit: (Int) -> Unit = { main.post { end(window) } }
         window.session?.let { return it }
         check(!window.ended && open[window.id] === window)
-        val backend = if (window.command == null && window.agent == null) umlRuntime.terminal() else null
+        val backend = if (window.uml) checkNotNull(umlRuntime.terminal()) { "UML unavailable" } else null
         check(!window.ended && open[window.id] === window)
         window.session?.let { return it }
         val session = if (backend != null) {
-            BackendTerminalSession(backend, null, cols, rows, cellWidth, cellHeight, onExit = onExit)
+            BackendTerminalSession(backend, window.command, cols, rows, cellWidth, cellHeight, onExit = onExit)
         } else {
             TerminalSession.guest(engine, window.command, cols, rows, cellWidth, cellHeight, onExit = onExit)
         }

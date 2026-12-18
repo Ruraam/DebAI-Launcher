@@ -133,7 +133,7 @@ private fun SettingsPage(
         }
         SettingsPage.Themes -> ThemeCatalogScreen(runtime.themes, onDismiss = close)
         SettingsPage.Agents ->
-            if (!linuxInstalled) {
+            if (!linuxInstalled && !runtime.umlSelected) {
                 LinuxScreen(runtime, onDismiss = close, onStorage = { stack.push(SettingsPage.UmlProbe) })
             } else {
                 AgentsScreen(

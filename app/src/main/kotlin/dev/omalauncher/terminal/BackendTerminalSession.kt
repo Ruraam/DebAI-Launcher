@@ -29,7 +29,7 @@ internal class BackendTerminalSession(
 
     init {
         val shell = TerminalSession.guestScript(command, ownSession = true)
-        job = backend.openPty("cd ~ && $shell", rows, cols) { id, bytes ->
+        job = backend.openPty("${dev.omalauncher.linux.UML_TOOL_ENV}; cd ~ && $shell", rows, cols) { id, bytes ->
             if (open.get()) {
                 val left = vt.write(bytes, bytes.size)
                 if (left and Vt.REPLIES != 0) vt.replies()?.let { if (open.get()) backend.ptyInputBytes(id, it) }

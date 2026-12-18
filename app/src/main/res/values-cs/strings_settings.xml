@@ -113,7 +113,7 @@
     <string name="uml_terminal_on_demand">Na vyžádání · %1$s</string>
     <string name="uml_ready">Připraveno</string>
     <string name="uml_stopping">Zastavování</string>
-    <string name="uml_proot_only">Pouze PRoot · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">Pouze PRoot · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Zastavit</string>
     <string name="uml_probe_share">Sdílet protokol</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimální</string>

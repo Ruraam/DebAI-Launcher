@@ -110,7 +110,7 @@
     <string name="uml_terminal_on_demand">เมื่อต้องการ · %1$s</string>
     <string name="uml_ready">พร้อม</string>
     <string name="uml_stopping">กำลังหยุด</string>
-    <string name="uml_proot_only">เฉพาะ PRoot · mise, AI, widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">เฉพาะ PRoot · widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">หยุด</string>
     <string name="uml_probe_share">แชร์บันทึก</string>
     <string name="uml_probe_rootfs_busybox">BusyBox ขั้นต่ำ</string>

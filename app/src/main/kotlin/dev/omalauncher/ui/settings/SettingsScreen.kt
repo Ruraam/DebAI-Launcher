@@ -144,10 +144,10 @@ fun SettingsScreen(
                 } else {
                     null
                 },
-                if (installed) {
+                if (installed || runtime.umlSelected) {
                     SettingsRow(
                         R.string.settings_agents,
-                        if (runtime.umlSelected) stringResource(R.string.uml_proot_only) else runtime.agents.default?.let { stringResource(R.string.settings_agents_default, it.name) } ?: stringResource(R.string.settings_agents_install),
+                        runtime.agents.default?.let { stringResource(R.string.settings_agents_default, it.name) } ?: stringResource(R.string.settings_agents_install),
                         onAgents,
                     )
                 } else {
