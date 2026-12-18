@@ -2,6 +2,8 @@ package dev.omalauncher.linux
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.Base64
 
 internal interface GuestFiles {
@@ -71,6 +73,14 @@ internal interface GuestFiles {
         path: String,
         dest: File,
     )
+
+    suspend fun existing(paths: List<String>): Set<String>
+}
+
+internal suspend fun GuestFiles.firstExisting(candidates: List<String>): String? {
+    if (candidates.isEmpty()) return null
+    val found = existing(candidates)
+    return candidates.firstOrNull { it in found }
 }
 
 internal class HostGuestFiles(private val guest: GuestFs) : GuestFiles {
@@ -154,6 +164,12 @@ internal class HostGuestFiles(private val guest: GuestFs) : GuestFiles {
     ) {
         guest.host(path).copyTo(dest, overwrite = true)
     }
+
+    override suspend fun existing(paths: List<String>): Set<String> =
+        paths.filterTo(LinkedHashSet()) {
+            val file = guest.host(it, followLast = false)
+            Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
+        }
 }
 
 internal class ShellGuestFiles(
@@ -340,6 +356,14 @@ internal class ShellGuestFiles(
         path: String,
         dest: File,
     ) = fetch(resolve(path), dest)
+
+    override suspend fun existing(paths: List<String>): Set<String> {
+        if (paths.isEmpty()) return emptySet()
+        val script = paths.joinToString("\n") { p -> "if [ -e ${q(p)} ] || [ -L ${q(p)} ]; then echo ${q(p)}; fi" }
+        val result = run(script)
+        if (result.code != 0) throw IOException(result.err.trim().ifEmpty { "cannot check paths" })
+        return result.out.lineSequence().filter { it.isNotBlank() }.toSet()
+    }
 
     override suspend fun readBytes(
         path: String,
