@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Guest memory sizes offered by the Linux settings, in MiB. */
 internal val UML_MEMORY_CHOICES = listOf(256, 512, 1024, 2048, 4096)
 internal const val UML_MEMORY_DEFAULT = 256
 
@@ -21,8 +20,7 @@ internal class UmlRuntime(
         get() = current.value
         private set(value) { current.value = value }
     @Volatile var onDemand = false
-    /** Guest memory for the next boot; a running guest keeps the size it booted with. */
-    @Volatile var memoryMib = UML_MEMORY_DEFAULT
+    @Volatile var bootMemoryMib = UML_MEMORY_DEFAULT
     private var backend: UmlBackend? = null
     private var pending: CompletableDeferred<UmlBackend>? = null
 
