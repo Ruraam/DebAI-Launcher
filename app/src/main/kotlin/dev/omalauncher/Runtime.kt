@@ -44,6 +44,9 @@ import dev.omalauncher.linux.UmlRuntime
 import dev.omalauncher.linux.UmlCommands
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.ProotCommands
+import dev.omalauncher.linux.GuestFiles
+import dev.omalauncher.linux.HostGuestFiles
+import dev.omalauncher.linux.ShellGuestFiles
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.SessionBus
 import dev.omalauncher.linux.SystemUpdates
@@ -267,6 +270,8 @@ class Runtime(
 
     val updates get() = if (umlSelected) umlUpdates else prootUpdates
     internal val commands: dev.omalauncher.linux.LinuxCommands get() = if (umlSelected) umlCommands else prootCommands
+    internal val guestFiles: GuestFiles
+        get() = if (umlSelected) ShellGuestFiles(umlCommands, java.io.File(context.cacheDir, "share").apply { mkdirs() }) else HostGuestFiles(proot.guestFs)
     internal val packages get() = if (umlSelected) guestApt else apt
 
     @MainThread

@@ -73,7 +73,7 @@ fun FilesScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val fs = remember(runtime) { FilesFs(runtime.proot.guestFs, runtime.phoneFolders) }
+    val fs = remember(runtime.umlSelected) { FilesFs(runtime.guestFiles, runtime.phoneFolders) }
     val addFolder = rememberAddPhoneFolder(runtime.phoneFolders)
     val scope = rememberCoroutineScope()
 
@@ -92,6 +92,10 @@ fun FilesScreen(
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     val atPhoneFolders = path == FilesFs.PHONE + "/"
+    val placeTargets = remember { listOf("/root", "/root/.config", "/root/Downloads", dev.omalauncher.storage.PhoneStorage.GUEST, "/") }
+    val placesExist by produceState(emptySet<String>(), path, fs) {
+        value = withContext(Dispatchers.IO) { placeTargets.filter { runCatching { fs.isDir(it) }.getOrDefault(false) }.toSet() }
+    }
 
     val entries by produceState<List<GuestEntry>?>(null, path, showHidden, reload, runtime.phoneFolders.changes) {
         value = withContext(Dispatchers.IO) { runCatching { fs.list(path, showHidden) }.getOrDefault(emptyList()) }
@@ -129,9 +133,9 @@ fun FilesScreen(
         selected.clear()
     }
 
-    fun operate(block: () -> Unit) {
+    fun operate(block: suspend () -> Unit) {
         scope.launch {
-            val error = withContext(Dispatchers.IO) { runCatching(block).exceptionOrNull() }
+            val error = withContext(Dispatchers.IO) { runCatching { block() }.exceptionOrNull() }
             if (error != null) toast(error.message ?: resources.getString(R.string.files_failed))
             selected.clear()
             reload++
@@ -167,30 +171,35 @@ fun FilesScreen(
     fun edit(entry: GuestEntry) = runtime.edit(entry.path)
 
     /** Null for a link out of Linux, like one into /proc, which Linux sees and Files doesn't. */
-    fun hostFile(entry: GuestEntry): File? =
+    suspend fun hostFile(entry: GuestEntry): File? =
         try {
-            fs.host(entry.path).also { if (!it.exists()) throw IOException(resources.getString(R.string.files_leads_to_nothing)) }
+            fs.localFile(entry.path).also { if (!it.exists()) throw IOException(resources.getString(R.string.files_leads_to_nothing)) }
         } catch (e: IOException) {
             toast(resources.getString(R.string.files_cant_open, entry.name, e.message))
             null
         }
 
     fun handOver(entry: GuestEntry, share: Boolean) {
-        if (!fs.isPhone(entry.path)) return hostFile(entry)?.let { openWithAndroid(it, share) } ?: Unit
         scope.launch {
+            if (!fs.isPhone(entry.path)) {
+                hostFile(entry)?.let { openWithAndroid(it, share) }
+                return@launch
+            }
             val uri = withContext(Dispatchers.IO) { runCatching { fs.uri(entry.path) }.getOrNull() }
             if (uri == null) toast(resources.getString(R.string.files_cant_hand_over, entry.name)) else openUri(uri, entry.name, share)
         }
     }
 
     fun open(entry: GuestEntry) {
-        if (entry.isDir) return navigate(fs.resolve(entry.path))
-        if (fs.isPhone(entry.path)) return handOver(entry, share = false)
-        val file = hostFile(entry) ?: return
-        when {
-            isImage(entry.name) -> viewing = file
-            isText(entry.name, file) -> edit(entry)
-            else -> openWithAndroid(file)
+        scope.launch {
+            if (entry.isDir) return@launch navigate(fs.resolve(entry.path))
+            if (fs.isPhone(entry.path)) return@launch handOver(entry, share = false)
+            val file = hostFile(entry) ?: return@launch
+            when {
+                isImage(entry.name) -> viewing = file
+                isText(entry.name, file) -> edit(entry)
+                else -> openWithAndroid(file)
+            }
         }
     }
 
@@ -259,7 +268,7 @@ fun FilesScreen(
             contentWidth = ReadingWidth,
         ) {
             Breadcrumbs(path, onNavigate = ::navigate)
-            Places(path, phoneFolders.map { it.name }, exists = fs::isDir, onNavigate = ::navigate)
+            Places(path, phoneFolders.map { it.name }, exists = { it in placesExist }, onNavigate = ::navigate)
             Spacer(Modifier.height(4.dp))
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -305,7 +314,7 @@ fun FilesScreen(
             if (selected.isNotEmpty()) {
                 val single = entries?.firstOrNull { it.path == selected.singleOrNull() }
                 val singleIsText by produceState(false, single?.path) {
-                    value = single?.takeIf { !it.isDir && !fs.isPhone(it.path) }?.let { s -> withContext(Dispatchers.IO) { runCatching { isText(s.name, fs.host(s.path)) }.getOrDefault(false) } } == true
+                    value = single?.takeIf { !it.isDir && !fs.isPhone(it.path) }?.let { s -> withContext(Dispatchers.IO) { runCatching { isText(s.name, fs.localFile(s.path)) }.getOrDefault(false) } } == true
                 }
                 SelectionBar(
                     Modifier.passesKeys(paste, land, rows),
@@ -379,7 +388,7 @@ fun FilesScreen(
                 }
             ConfirmDialog(title, stringResource(R.string.files_delete_message), stringResource(R.string.files_delete), onDismiss = { dialog = null }) {
                 dialog = null
-                operate { d.paths.forEach(fs::delete) }
+                operate { for (p in d.paths) fs.delete(p) }
             }
         }
     }
