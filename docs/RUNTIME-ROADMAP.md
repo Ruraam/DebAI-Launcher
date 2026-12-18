@@ -2,7 +2,7 @@
 
 ## Backend16 priorities
 
-[Backend15 at e4cbe65f](BACKEND15.md) is the experimental baseline for the scenarios validated on the Galaxy S24+. PRoot remains the default. Backend16 addresses item 3 and the terminal lifecycle portion of item 4. Items 5 and 6 remain deferred.
+[Backend15 at e4cbe65f](BACKEND15.md) is the experimental baseline for the scenarios validated on the Galaxy S24+. PRoot remains the default. [Backend16](BACKEND16.md) addresses item 3 and the terminal lifecycle portion of item 4. Items 5 and 6 remain deferred.
 
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,

@@ -361,7 +361,7 @@ fun UmlProbeScreen(
                 if (debian) {
                     BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(ProbeMode.DIAGNOSTICS) }
                     BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
-                    BracketAction("Auto · " + if (automatic) "UML" else "PRoot", if (automatic) Palette.accent else Palette.muted, keys) {
+                    BracketAction(stringResource(R.string.uml_terminal_on_demand, if (automatic) "UML" else "PRoot"), if (automatic) Palette.accent else Palette.muted, keys) {
                         automatic = !automatic
                         runtime.umlRuntime.onDemand = automatic
                         context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("onDemand", automatic).apply()

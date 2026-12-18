@@ -111,6 +111,7 @@
     <string name="uml_probe_title">UML 探針（實驗性）</string>
     <string name="uml_probe_boot">啟動最小 UML 客體</string>
     <string name="uml_probe_missing">此建置缺少 UML 核心或存根二進位檔</string>
+    <string name="uml_terminal_on_demand">按需啟動 · %1$s</string>
     <string name="uml_probe_stop">停止</string>
     <string name="uml_probe_share">分享日誌</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

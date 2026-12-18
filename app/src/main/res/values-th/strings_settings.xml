@@ -107,6 +107,7 @@
     <string name="uml_probe_title">โพรบ UML (ทดลอง)</string>
     <string name="uml_probe_boot">บูตเกสต์ UML ขั้นต่ำ</string>
     <string name="uml_probe_missing">ไม่มีไบนารีเคอร์เนลหรือสตับ UML ในบิลด์นี้</string>
+    <string name="uml_terminal_on_demand">เมื่อต้องการ · %1$s</string>
     <string name="uml_probe_stop">หยุด</string>
     <string name="uml_probe_share">แชร์บันทึก</string>
     <string name="uml_probe_rootfs_busybox">BusyBox ขั้นต่ำ</string>

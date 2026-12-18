@@ -108,6 +108,7 @@
     <string name="uml_probe_title">UML-szonda (kísérleti)</string>
     <string name="uml_probe_boot">Minimális UML vendég indítása</string>
     <string name="uml_probe_missing">Hiányzik az UML kernel vagy stub bináris ebben a buildben</string>
+    <string name="uml_terminal_on_demand">Igény szerint · %1$s</string>
     <string name="uml_probe_stop">Leállítás</string>
     <string name="uml_probe_share">Napló megosztása</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimális</string>

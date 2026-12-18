@@ -113,6 +113,7 @@
     <string name="uml_probe_title">Sonde UML (expérimental)</string>
     <string name="uml_probe_boot">Démarrer le guest UML minimal</string>
     <string name="uml_probe_missing">Le binaire noyau ou stub UML est absent de ce build</string>
+    <string name="uml_terminal_on_demand">À la demande · %1$s</string>
     <string name="uml_probe_stop">Arrêter</string>
     <string name="uml_probe_share">Partager le journal</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

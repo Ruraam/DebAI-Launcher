@@ -127,6 +127,7 @@
     <string name="uml_probe_title">UML 프로브 (실험적)</string>
     <string name="uml_probe_boot">최소 UML 게스트 부팅</string>
     <string name="uml_probe_missing">이 빌드에는 UML 커널 또는 스텁 바이너리가 없습니다</string>
+    <string name="uml_terminal_on_demand">요청 시 · %1$s</string>
     <string name="uml_probe_stop">중지</string>
     <string name="uml_probe_share">로그 공유</string>
     <string name="uml_probe_rootfs_busybox">BusyBox 최소</string>

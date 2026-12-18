@@ -114,6 +114,7 @@
     <string name="uml_probe_title">Зонд UML (експериментальний)</string>
     <string name="uml_probe_boot">Запустити мінімального гостя UML</string>
     <string name="uml_probe_missing">У цій збірці відсутній двійковий файл ядра або стаба UML</string>
+    <string name="uml_terminal_on_demand">На вимогу · %1$s</string>
     <string name="uml_probe_stop">Зупинити</string>
     <string name="uml_probe_share">Поділитися журналом</string>
     <string name="uml_probe_rootfs_busybox">BusyBox мінімальний</string>
