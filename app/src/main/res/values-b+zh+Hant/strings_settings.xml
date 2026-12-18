@@ -113,6 +113,9 @@
     <string name="uml_probe_missing">此建置缺少 UML 核心或存根二進位檔</string>
     <string name="uml_terminal_on_demand">按需啟動 · %1$s</string>
     <string name="uml_memory">UML 記憶體</string>
+    <string name="uml_memory_configured">已設定</string>
+    <string name="uml_memory_active">使用中</string>
+    <string name="uml_memory_low">Android 可用記憶體不足</string>
     <string name="uml_memory_running">停止 Linux 後套用</string>
     <string name="uml_ready">已就緒</string>
     <string name="uml_stopping">正在停止</string>

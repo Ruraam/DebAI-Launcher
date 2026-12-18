@@ -6,7 +6,23 @@ utilisateur ; seul le moteur Linux change.** Aucune application Linux
 parallèle, aucune seconde UI, aucun nouveau compositeur, aucun agent IA
 réécrit. La sonde UML reste un outil de diagnostic, pas un produit.
 
-## Backend17 — périmètre actuel
+## Backend18 en cours
+
+Mesures et protocole dans [Backend18](BACKEND18.md). Les essais utilisent
+une image synthétique privée et le banc Android du S24+.
+
+| Fonction | Résultat UML | Vérification restante |
+|---|---|---|
+| RAM | cinq démarrages, arrêts propres, mesures invité et PSS | sélection, alerte et persistance dans l’APK |
+| mise et shims | versions persistantes de Node, npm, Git et Kilo | installation via le menu |
+| Kilo | exécutable et rendu partiel en PTY | Ghostty, interaction, compte et requête |
+| Codex et OpenCode | recettes disponibles | installation, TUI, authentification et requête |
+| Navigateur | lo, TCP, socket Unix et réception HTTPS au banc | navigateur Android et fournisseur réel |
+| Debup | inventaire local groupé et contrôle des métadonnées mesurés | rendu Compose, invalidation après transactions et bloc système |
+| Stockage | empreintes stables pendant les cycles RAM | mise à niveau APK sur environnement isolé |
+| PRoot | choix par défaut conservé | non-régression complète après mise à jour |
+
+## Backend17 — historique
 
 Référence installée [Backend16, 37d70e9b](BACKEND16.md). Les constats
 matériels sont limités aux actions observées. « Partiel » désigne un

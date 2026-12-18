@@ -1,13 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-0.1.8}
+version=${1:-0.1.9}
 out=${2:-debai-uml-supervisor_${version}_all.deb}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/usr/lib/debai" "$stage/usr/share/doc/debai-uml-supervisor" "$stage/DEBIAN"
 install -m 755 guest/uml/supervisor.pl "$stage/usr/lib/debai/uml-supervisor.pl"
 install -Dm755 guest/uml/xdg-open "$stage/usr/lib/debai/bin/xdg-open"
+install -m755 guest/uml/callback.pl "$stage/usr/lib/debai/uml-callback"
 ln -s xdg-open "$stage/usr/lib/debai/bin/x-www-browser"
 install -m 755 guest/uml/shutdown.pl "$stage/usr/lib/debai/uml-shutdown.pl"
 install -m 644 guest/uml/copyright "$stage/usr/share/doc/debai-uml-supervisor/copyright"

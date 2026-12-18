@@ -616,7 +616,8 @@ private fun runUmlBoot(
     val seenLines = java.util.Collections.synchronizedList(mutableListOf<String>())
     if (backend != null && supervisorSock != null) {
         val backendClient = backend
-        if (mode == ProbeMode.TERMINAL) backendClient.onBrowser = { url -> context.openUrl(url) }
+        val browser = dev.omalauncher.linux.UmlBrowser(backendClient) { context.openUrl(it) }
+        if (mode == ProbeMode.TERMINAL) backendClient.onBrowser = browser::open
         val sockPath = supervisorSock.absolutePath
         thread {
             var connectedSocket: LocalSocket? = null
@@ -633,6 +634,7 @@ private fun runUmlBoot(
             }
             if (connectedSocket == null) {
                 backendClient.disconnect()
+                browser.close()
                 log("UML_BACKEND_TRANSPORT_FAILED")
                 return@thread
             }
@@ -667,6 +669,7 @@ private fun runUmlBoot(
                 log("BACKEND_TRANSPORT ${e.javaClass.simpleName}")
             } finally {
                 backendClient.disconnect()
+                browser.close()
                 runCatching { socket.close() }
                 ack.release()
                 writer.join(2000)
@@ -829,7 +832,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.8"
+private const val SUPERVISOR_VERSION = "0.1.9"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +

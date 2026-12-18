@@ -122,6 +122,9 @@
     <string name="uml_probe_missing">UML-Kernel- oder Stub-Binärdatei fehlt in diesem Build</string>
     <string name="uml_terminal_on_demand">Bei Bedarf · %1$s</string>
     <string name="uml_memory">UML-Speicher</string>
+    <string name="uml_memory_configured">Eingestellt</string>
+    <string name="uml_memory_active">Aktiv</string>
+    <string name="uml_memory_low">Zu wenig freier Android-Speicher</string>
     <string name="uml_memory_running">Gilt nach dem Stoppen von Linux</string>
     <string name="uml_ready">Bereit</string>
     <string name="uml_stopping">Wird beendet</string>

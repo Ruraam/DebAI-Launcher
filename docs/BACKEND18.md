@@ -60,3 +60,98 @@ pas la même boucle locale. Aucun port public, aucune redirection implicite.
 Les scripts d'édition OWL, fichiers Android, voix et intégrations graphiques
 nécessitent des ponts distincts. Aucune validation d'authentification ou de
 requête IA ne découle d'une commande --version.
+
+## Reprise du 18 décembre sur Galaxy S24+
+
+La référence matérielle reste Backend17-fix `e4af969e`. La PR 8 reste en
+brouillon. PRoot conserve ses installations et reste le choix par défaut.
+Le banc utilise exclusivement le répertoire privé `cache/b18test`. Le
+chemin historique `files/uml-probe/debian13.ext4` est absent. En production
+le Runtime résout donc `files/uml-probe/debian13/debian13.ext4`. Ne pas
+remplacer ce fichier pour tester une APK. Les identifiants du téléphone
+et les empreintes des disques restent dans le rapport local.
+
+### Mémoire
+
+La préférence `uml/memoryMib` vaut 256 par défaut. Le démarrage capture
+une valeur indépendante de la sélection observable. Un clic peut préparer
+le prochain démarrage sans lancer, arrêter ni modifier un disque. L’alerte
+compare le plafond demandé à la mémoire Android disponible au-dessus du
+seuil de pression mémoire. La valeur active est la consigne du lancement
+en cours. La mémoire utilisable par Linux et la PSS se mesurent séparément.
+
+Mesures sur le banc existant, avant mise à jour des paquets invités.
+Les colonnes sont en Kio, sauf la première. La PSS lisible inclut le
+noyau, le stub et le relais. La PSS de passt était inaccessible.
+
+| Consigne Mio | MemTotal | PSS noyau | PSS lisible |
+|---:|---:|---:|---:|
+| 256 | 252832 | 253027 | 257930 |
+| 512 | 513696 | 354233 | 360074 |
+| 1024 | 1035424 | 893628 | 899490 |
+| 2048 | 2078880 | 364428 | 370230 |
+| 4096 | 4165792 | 373432 | 379222 |
+
+Le banc à 1 Gio avait déjà exercé Kilo. Les charges diffèrent. UML retire
+`mem=` de la ligne exposée dans l’invité. À 1 Gio, le processus Android
+indiquait `mem=1024M`. Les cinq lectures de `free -h` et de MemTotal sont
+cohérentes avec les consignes. Chaque arrêt a rapporté un superbloc valide
+sans récupération requise. Les empreintes du témoin, du statut dpkg et des
+sources Debup sont restées identiques pendant ce cycle. Les mises à jour
+ultérieures des paquets invités changent normalement le statut dpkg.
+
+### Centre Debup
+
+Sur la copie à 2 Gio, mesures ponctuelles via UmlCommands en millisecondes,
+avec transport série et collecte des flux. La commande vide a pris 393 ms.
+Aucun octet sur stderr pour les lectures ci-dessous.
+
+| Lecture | ms | octets stdout |
+|---|---:|---:|
+| dpkg-query -W, contrôle indépendant | 422 | 9386 |
+| apt-mark showmanual | 2625 | 1012 |
+| dbp --json list | 10165 | 261 |
+| état dpkg filtré | 476 | 42616 |
+| inventaire groupé | 1238 puis 968 | 43702 |
+| empreinte des métadonnées | 600, 690, 302 | 286 |
+
+Le chemin précédent totalisait 13266 ms pour trois appels. Debup vérifie
+les versions distantes par dépôt dans sa commande JSON. La liste installée
+lit directement les associations locales de /etc/debup/sources.list et
+revient au CLI pour un format inconnu. La nouvelle lecture froide demande
+deux appels, 1838 ms au premier passage. À chaud, la liste mémorisée dans
+l’instance Apt est disponible dès l’entrée dans la vue. Une lecture vérifie
+le boot, les fichiers dpkg, APT et Debup. La révision invalide le résultat
+après une opération du centre. Le contrôle des modifications du terminal
+a lieu lors de la prochaine lecture. Aucun sondage permanent.
+
+Sous PRoot, mesures directes hors Runtime sur un autre inventaire,
+23 ms pour dpkg-query, 237 ms pour apt-mark et 15 ms pour awk. Ces
+mesures ne permettent pas de calculer un facteur de ralentissement entre
+moteurs. Le temps de parsing Kotlin, les recompositions et le délai jusqu’à
+la première image Compose restent à instrumenter.
+
+### Agents et retour du navigateur
+
+Le paquet init 0.1.1 est demandé également sur une image existante. Il
+active lo avec ip ou ioctl et complète les hôtes sans remplacer un fichier
+personnalisé ni suivre un lien symbolique. Le superviseur 0.1.9 expose
+xdg-open et x-www-browser via son PATH et définit BROWSER. Une socket Unix
+privée transporte les demandes vers le canal du superviseur. Android
+réutilise openUrl. Les sorties du terminal sont exclues du journal de sonde.
+
+Le relais prend en charge les redirections HTTP IPv4 locales explicites
+avec état unique, port non privilégié et code renvoyé en GET. Il écoute
+uniquement sur 127.0.0.1, pendant trois minutes au maximum. Le chemin,
+Host et state doivent correspondre. Le code passe sur stdin du processus
+invité. Aucun transfert des cookies ou de la réponse du fournisseur.
+Une redirection IPv6, un formulaire POST, une URL imbriquée ou un flux
+sans état compatible nécessitent une validation distincte. Un code appareil
+reste préférable quand il est proposé.
+
+Les versions observées après redémarrage sont mise 2026.12.10, Node
+26.15.0, npm 11.21.3, Git 2.47.3 et Kilo 7.9.0. Dans script, timeout
+sans --foreground suspendait Kilo en état T. Au premier plan à 2 Gio,
+21112 octets et les libellés de connexion, fournisseur et modèle ont été
+observés. Ce test n’établit ni la cause unique des anciens échecs du
+listener, ni la réussite de l’authentification. Aucun compte transféré.

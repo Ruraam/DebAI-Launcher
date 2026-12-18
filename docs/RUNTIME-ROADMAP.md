@@ -35,6 +35,24 @@ The UML kernel this runtime boots is built without `CONFIG_USER_NS`,
 `CONFIG_SQUASHFS`. Backend18 only records the observation: enabling any of
 them is a kernel change for a later milestone, decided separately.
 
+The owner reports EINVAL for user and PID unshare on the S24+. Mount,
+network, IPC, UTS and cgroup namespace probes succeeded individually.
+A real Bubblewrap launch with `--unshare-all` failed despite a positive
+ULPM doctor result. Track the false positive in ULPM and require an
+actual sandbox launch for acceptance.
+
+Backend19 planning only
+
+- Audit the effective ARM64 UML config and upstream support for user and
+  PID namespaces, FUSE, OverlayFS and SquashFS. Check gzip, XZ, LZ4, LZO
+  and Zstandard against real images. Verify mounts, copy-up and cleanup.
+- Compare SMP support with the observed one logical guest CPU and ten
+  visible under PRoot on Exynos 2400. Measure CPU time, wall time,
+  guest memory, Android PSS and thermal limits under identical workloads.
+- Retest Bubblewrap and ULPM with isolation checks. Record requirements
+  for future graphical sessions, including display sockets, input,
+  shared memory and compositor latency.
+
 ## Earlier milestones and outstanding work
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,

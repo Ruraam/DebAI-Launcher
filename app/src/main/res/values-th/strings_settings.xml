@@ -109,6 +109,9 @@
     <string name="uml_probe_missing">ไม่มีไบนารีเคอร์เนลหรือสตับ UML ในบิลด์นี้</string>
     <string name="uml_terminal_on_demand">เมื่อต้องการ · %1$s</string>
     <string name="uml_memory">หน่วยความจำ UML</string>
+    <string name="uml_memory_configured">ตั้งค่าไว้</string>
+    <string name="uml_memory_active">ใช้งานอยู่</string>
+    <string name="uml_memory_low">หน่วยความจำที่พร้อมใช้งานของ Android ไม่เพียงพอ</string>
     <string name="uml_memory_running">มีผลหลังหยุด Linux</string>
     <string name="uml_ready">พร้อม</string>
     <string name="uml_stopping">กำลังหยุด</string>

@@ -113,6 +113,9 @@
     <string name="uml_probe_missing">Biner kernel atau stub UML hilang di build ini</string>
     <string name="uml_terminal_on_demand">Sesuai permintaan · %1$s</string>
     <string name="uml_memory">Memori UML</string>
+    <string name="uml_memory_configured">Dikonfigurasi</string>
+    <string name="uml_memory_active">Aktif</string>
+    <string name="uml_memory_low">Memori Android yang tersedia tidak cukup</string>
     <string name="uml_memory_running">Berlaku setelah Linux dihentikan</string>
     <string name="uml_ready">Siap</string>
     <string name="uml_stopping">Menghentikan</string>

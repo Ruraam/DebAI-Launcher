@@ -112,6 +112,9 @@
     <string name="uml_probe_missing">V této sestavě chybí binární soubor jádra nebo stubu UML</string>
     <string name="uml_terminal_on_demand">Na vyžádání · %1$s</string>
     <string name="uml_memory">Paměť UML</string>
+    <string name="uml_memory_configured">Nastaveno</string>
+    <string name="uml_memory_active">Aktivní</string>
+    <string name="uml_memory_low">Nedostatek volné paměti Androidu</string>
     <string name="uml_memory_running">Použije se po zastavení Linuxu</string>
     <string name="uml_ready">Připraveno</string>
     <string name="uml_stopping">Zastavování</string>

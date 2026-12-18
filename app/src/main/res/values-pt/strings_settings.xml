@@ -115,6 +115,9 @@
     <string name="uml_probe_missing">O binário do kernel ou stub UML está ausente nesta compilação</string>
     <string name="uml_terminal_on_demand">Sob demanda · %1$s</string>
     <string name="uml_memory">Memória UML</string>
+    <string name="uml_memory_configured">Configurada</string>
+    <string name="uml_memory_active">Ativa</string>
+    <string name="uml_memory_low">Memória disponível insuficiente no Android</string>
     <string name="uml_memory_running">Aplicado após parar o Linux</string>
     <string name="uml_ready">Pronto</string>
     <string name="uml_stopping">Parando</string>

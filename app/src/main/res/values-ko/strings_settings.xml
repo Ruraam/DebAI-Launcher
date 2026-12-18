@@ -129,6 +129,9 @@
     <string name="uml_probe_missing">이 빌드에는 UML 커널 또는 스텁 바이너리가 없습니다</string>
     <string name="uml_terminal_on_demand">요청 시 · %1$s</string>
     <string name="uml_memory">UML 메모리</string>
+    <string name="uml_memory_configured">설정값</string>
+    <string name="uml_memory_active">적용 중</string>
+    <string name="uml_memory_low">Android 가용 메모리 부족</string>
     <string name="uml_memory_running">Linux 중지 후 적용됩니다</string>
     <string name="uml_ready">준비됨</string>
     <string name="uml_stopping">중지 중</string>

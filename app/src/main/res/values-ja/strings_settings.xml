@@ -113,6 +113,9 @@
     <string name="uml_probe_missing">このビルドには UML カーネルまたはスタブのバイナリがありません</string>
     <string name="uml_terminal_on_demand">オンデマンド · %1$s</string>
     <string name="uml_memory">UML メモリ</string>
+    <string name="uml_memory_configured">設定値</string>
+    <string name="uml_memory_active">適用中</string>
+    <string name="uml_memory_low">Android の空きメモリが不足しています</string>
     <string name="uml_memory_running">Linux 停止後に適用</string>
     <string name="uml_ready">準備完了</string>
     <string name="uml_stopping">停止中</string>

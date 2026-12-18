@@ -130,6 +130,9 @@
     <string name="uml_probe_missing">UML kernel or stub binary is missing in this build</string>
     <string name="uml_terminal_on_demand">On demand · %1$s</string>
     <string name="uml_memory">UML memory</string>
+    <string name="uml_memory_configured">Configured</string>
+    <string name="uml_memory_active">Active</string>
+    <string name="uml_memory_low">Low Android memory</string>
     <string name="uml_memory_running">Applies after stopping Linux</string>
     <string name="uml_ready">Ready</string>
     <string name="uml_stopping">Stopping</string>

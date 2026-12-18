@@ -116,6 +116,9 @@
     <string name="uml_probe_missing">В этой сборке отсутствует бинарный файл ядра или стаба UML</string>
     <string name="uml_terminal_on_demand">По запросу · %1$s</string>
     <string name="uml_memory">Память UML</string>
+    <string name="uml_memory_configured">Задано</string>
+    <string name="uml_memory_active">Активно</string>
+    <string name="uml_memory_low">Недостаточно свободной памяти Android</string>
     <string name="uml_memory_running">Применяется после остановки Linux</string>
     <string name="uml_ready">Готово</string>
     <string name="uml_stopping">Остановка</string>

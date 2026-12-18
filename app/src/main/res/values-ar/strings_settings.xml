@@ -133,6 +133,9 @@
     <string name="uml_probe_missing">ثنائي نواة UML أو stub مفقود في هذا البناء</string>
     <string name="uml_terminal_on_demand">عند الطلب · %1$s</string>
     <string name="uml_memory">ذاكرة UML</string>
+    <string name="uml_memory_configured">المحددة</string>
+    <string name="uml_memory_active">النشطة</string>
+    <string name="uml_memory_low">ذاكرة Android المتاحة غير كافية</string>
     <string name="uml_memory_running">يُطبَّق بعد إيقاف Linux</string>
     <string name="uml_ready">جاهز</string>
     <string name="uml_stopping">جارٍ الإيقاف</string>

@@ -132,6 +132,9 @@
     <string name="uml_probe_missing">W tej kompilacji brakuje binariów jądra lub stuba UML</string>
     <string name="uml_terminal_on_demand">Na żądanie · %1$s</string>
     <string name="uml_memory">Pamięć UML</string>
+    <string name="uml_memory_configured">Ustawiona</string>
+    <string name="uml_memory_active">Aktywna</string>
+    <string name="uml_memory_low">Za mało wolnej pamięci w Androidzie</string>
     <string name="uml_memory_running">Stosowane po zatrzymaniu Linuksa</string>
     <string name="uml_ready">Gotowy</string>
     <string name="uml_stopping">Zatrzymywanie</string>

@@ -116,7 +116,7 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                 context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(info)
                 (info.availMem - info.threshold).coerceAtLeast(0) / 1048576
             }
-            BasicText(stringResource(R.string.uml_memory) + " · $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            BasicText(stringResource(R.string.uml_memory) + " · " + stringResource(R.string.uml_memory_configured) + " $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (mib in dev.omalauncher.linux.UML_MEMORY_CHOICES) {
                     val label = if (mib >= 1024) "${mib / 1024}G" else "${mib}M"
@@ -125,9 +125,9 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                     }
                 }
             }
-            if (memory > available) BasicText("⚠ Android  $available MiB < $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.red))
+            if (memory > available) BasicText("⚠ " + stringResource(R.string.uml_memory_low) + " · $available MiB < $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.red))
             if (phase == UmlRuntime.Phase.Ready || phase == UmlRuntime.Phase.Stopping) {
-                BasicText("UML  ● $active MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+                BasicText(stringResource(R.string.uml_memory_active) + " · $active MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             }
             if (running && active != memory) BasicText(stringResource(R.string.uml_memory_running) + " → $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

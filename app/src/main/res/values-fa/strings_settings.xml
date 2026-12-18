@@ -129,6 +129,9 @@
     <string name="uml_probe_missing">باینری هسته یا استاب UML در این بیلد وجود ندارد</string>
     <string name="uml_terminal_on_demand">در صورت نیاز · %1$s</string>
     <string name="uml_memory">حافظه UML</string>
+    <string name="uml_memory_configured">تنظیم‌شده</string>
+    <string name="uml_memory_active">فعال</string>
+    <string name="uml_memory_low">حافظهٔ آزاد Android کافی نیست</string>
     <string name="uml_memory_running">پس از توقف Linux اعمال می‌شود</string>
     <string name="uml_ready">آماده</string>
     <string name="uml_stopping">در حال توقف</string>

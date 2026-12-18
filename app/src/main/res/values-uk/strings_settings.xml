@@ -116,6 +116,9 @@
     <string name="uml_probe_missing">У цій збірці відсутній двійковий файл ядра або стаба UML</string>
     <string name="uml_terminal_on_demand">На вимогу · %1$s</string>
     <string name="uml_memory">Пам\'ять UML</string>
+    <string name="uml_memory_configured">Налаштовано</string>
+    <string name="uml_memory_active">Активно</string>
+    <string name="uml_memory_low">Недостатньо вільної пам’яті Android</string>
     <string name="uml_memory_running">Застосовується після зупинки Linux</string>
     <string name="uml_ready">Готово</string>
     <string name="uml_stopping">Зупинення</string>
