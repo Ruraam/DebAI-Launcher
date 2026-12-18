@@ -8,6 +8,7 @@ import dev.omalauncher.R
 import dev.omalauncher.upgrade.Versioned
 import dev.omalauncher.upgrade.mapObjects
 import dev.omalauncher.upgrade.strings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -47,7 +48,8 @@ class SystemUpdates(
     private val apt: Apt,
     private val agents: AgentStore,
 ) {
-    private val file = File(engine.filesDir, "updates.json")
+    private val uml = apt.backend == LinuxEngineId.UML
+    private val file = File(engine.filesDir, cacheName(apt.backend))
 
     var pending by mutableStateOf<PendingUpdates?>(null)
         private set
@@ -95,14 +97,19 @@ class SystemUpdates(
 
     suspend fun check(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (checking || job is JobState.Working) return
+        if (checking || job is JobState.Working || (uml && !force)) return
         if (!force && (now - (pending?.checkedAt ?: 0L) < CHECK_INTERVAL_MS || now - lastAttempt < RETRY_MS)) return
         lastAttempt = now
         checking = true
         try {
             val result = withContext(Dispatchers.IO) { runCheck() }
             pending = result
-            if (result.complete) withContext(Dispatchers.IO) { save(result) }
+            if (result.complete || uml) withContext(Dispatchers.IO) { save(result) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Update check failed for ${apt.backend}", e)
+            pending = (pending ?: PendingUpdates(emptyList(), emptyList(), emptyList(), 0L)).copy(aptError = true, debupError = true)
         } finally {
             checking = false
         }
@@ -111,7 +118,7 @@ class SystemUpdates(
     private suspend fun runCheck(): PendingUpdates {
         val unified = apt.linuxUpdates()
         val miseOut = StringBuilder()
-        val miseCode = runCatching { engine.run(MISE_SCRIPT) { miseOut.appendLine(it) } }.getOrElse { -1 }
+        val miseCode = if (uml) 0 else runCatching { engine.run(MISE_SCRIPT) { miseOut.appendLine(it) } }.getOrElse { -1 }
         val miseOk = miseCode == 0
         if (!unified.complete) {
             Log.w(TAG, "check incomplete: apt=${unified.aptError} debup=${unified.debupError} mise=$miseOk")
@@ -165,7 +172,18 @@ class SystemUpdates(
     }
 
     suspend fun updateAll(): Boolean {
-        if (job is JobState.Working) return false
+        if (checking || job is JobState.Working || (uml && pending?.complete != true)) return false
+        if (uml) {
+            updateBlocked = false
+            job = JobState.Working(R.string.linux_job_waiting, emptyList())
+            val ok = try {
+                apt.upgradeUml { job = it }.also { updateBlocked = apt.upgradeBlocked }
+            } finally {
+                if (job is JobState.Working) job = JobState.Idle
+            }
+            check(force = true)
+            return ok
+        }
         updateBlocked = false
         if (apt.distUpgradeThreatensProtected()) {
             Log.w(TAG, "refusing system update: it would remove a protected package")
@@ -182,6 +200,8 @@ class SystemUpdates(
 
     internal companion object {
         private const val VERSION = 1
+
+        fun cacheName(id: LinuxEngineId) = if (id == LinuxEngineId.UML) "updates-uml.json" else "updates.json"
 
         val MISE_SCRIPT = "if command -v mise >/dev/null; then mise outdated --json 2>/dev/null; fi; true"
 

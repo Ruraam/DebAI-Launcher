@@ -75,7 +75,37 @@ class Apt internal constructor(
     var upgradeBlocked by mutableStateOf(false)
         private set
 
-    private suspend fun dpkgStatus() = shell.dpkgStatus()
+    private val reads = Mutex()
+
+    private suspend fun <T> read(block: suspend () -> T): T =
+        if (backend == LinuxEngineId.UML) reads.withLock { withContext(Dispatchers.IO) { block() } } else block()
+
+    private suspend fun dpkgStatus(): String = read {
+        if (backend == LinuxEngineId.UML) {
+            val result = shell.run("awk '/^(Package|Version|Description|Status|Essential|Protected): / || /^$/' /var/lib/dpkg/status")
+            check(result.code == 0 && result.out.isNotBlank()) { "dpkg status: ${result.code}" }
+            result.out
+        } else shell.dpkgStatus()
+    }
+
+    internal fun clearError() {
+        error = null
+    }
+
+    internal suspend fun upgradeUml(publish: (JobState) -> Unit): Boolean {
+        check(backend == LinuxEngineId.UML)
+        upgradeBlocked = false
+        return trackLinuxJob(R.string.linux_job_updating, lock, publish) { report ->
+            if (distUpgradeThreatensProtected()) {
+                upgradeBlocked = true
+                false to OutputTail().apply { add("UML: protected packages") }
+            } else {
+                withContext(NonCancellable) {
+                    shell.runJob("DEBIAN_FRONTEND=noninteractive dbp -u -y", report).also { revision.intValue++ }
+                }
+            }
+        }.first
+    }
 
     private suspend fun trackedJob(action: Int, script: String, publish: (JobState) -> Unit) =
         trackLinuxJob(action, lock, publish) { report ->
@@ -193,8 +223,14 @@ class Apt internal constructor(
         val versions = installedVersions()
         val tracked = debupTracked()
         val parsed =
-            DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 60))
-                ?: parseCatalogText(output("dbp catalog", timeoutSeconds = 60))
+            if (backend == LinuxEngineId.UML) {
+                val items = DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 300))
+                if (items == null) error = error ?: "dbp catalog"
+                items.orEmpty()
+            } else {
+                DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 60))
+                    ?: parseCatalogText(output("dbp catalog", timeoutSeconds = 60))
+            }
         return parsed.map { c ->
             val inst = versions[c.name]
             c.copy(
@@ -217,6 +253,9 @@ class Apt internal constructor(
     }
 
     suspend fun statsAptTotal(): Int? {
+        if (backend == LinuxEngineId.UML) {
+            return output("set -o pipefail; dpkg-query -W | wc -l").trim().toIntOrNull()
+        }
         DebupJson.parseAptTotal(output("dbp --json stats", timeoutSeconds = 60))?.let { return it }
         return output("dpkg-query -f '\\$\\{binary:Package\\}\\n' -W 2>/dev/null | wc -l").trim().toIntOrNull()
     }
@@ -432,8 +471,21 @@ class Apt internal constructor(
     }
 
 
-    suspend fun linuxUpdates(): LinuxUpdates =
-        if (backend == LinuxEngineId.UML) lock.withLock { queryUpdates() } else queryUpdates()
+    suspend fun linuxUpdates(): LinuxUpdates {
+        if (backend != LinuxEngineId.UML) return queryUpdates()
+        val now = System.currentTimeMillis()
+        return try {
+            lock.withLock {
+                val result = read { shell.run(UML_UPDATE_CHECK, 180, env = mapOf("LC_ALL" to "C")) }
+                DebupJson.parseUpdates(result, now)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "UML update check failed", e)
+            LinuxUpdates(emptyList(), emptyList(), "APT", "Debup", now)
+        }
+    }
 
     private suspend fun queryUpdates(): LinuxUpdates {
         val now = System.currentTimeMillis()
@@ -491,9 +543,12 @@ class Apt internal constructor(
         timeoutSeconds: Int = 60,
     ): String =
         runCatching {
-            val result = shell.run(script, timeoutSeconds = timeoutSeconds)
+            val result = read { shell.run(script, timeoutSeconds = timeoutSeconds) }
             if (backend == LinuxEngineId.UML && result.code != 0) {
-                if (result.timedOut || result.code == 127) error = "UML exit ${result.code}"
+                if (result.timedOut || result.code == 127) {
+                    error = "UML exit ${result.code}"
+                    Log.w(TAG, "UML request failed exit=${result.code} timeout=$timeoutSeconds")
+                }
                 if (script.startsWith("apt-get -s")) return ""
             }
             result.out
@@ -522,6 +577,13 @@ class Apt internal constructor(
     }
 
     companion object {
+        private val UML_UPDATE_CHECK = """
+            cfg=${'$'}(mktemp) || exit 1
+            trap 'rm -f -- "${'$'}cfg"' EXIT
+            printf '%s\n' 'APT::Update::Error-Mode "any";' 'Acquire::Retries "1";' > "${'$'}cfg" || exit 1
+            APT_CONFIG="${'$'}cfg" dbp --json update
+        """.trimIndent()
+
         private const val TAG = "apt"
 
         private const val MAX_RESULTS = 100

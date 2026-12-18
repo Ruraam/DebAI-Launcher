@@ -73,6 +73,30 @@ data class DebupConfig(
 )
 
 internal object DebupJson {
+    fun parseUpdates(result: ShellResult, checkedAt: Long): LinuxUpdates {
+        val failed = LinuxUpdates(emptyList(), emptyList(), "APT", "Debup", checkedAt)
+        val root = rootOf(result.out, "updates") ?: return failed
+        val errors = root["errors"] as? Map<*, *> ?: return failed
+        val aptError = errors["apt"] as? String
+        val debupError = errors["github"] as? String
+        if (aptError == null && debupError == null && (result.code != 0 || root["complete"] != true)) return failed
+        fun entries(key: String): List<LinuxUpdate>? {
+            val rows = root[key] as? List<*> ?: return null
+            return rows.map {
+                val row = it as? Map<*, *> ?: return null
+                LinuxUpdate(
+                    row["name"] as? String ?: return null,
+                    row["installed_version"] as? String ?: return null,
+                    row["available_version"] as? String ?: return null,
+                    row["repo"] as? String,
+                )
+            }
+        }
+        val apt = entries("apt") ?: return failed
+        val debup = entries("github") ?: return failed
+        return LinuxUpdates(apt, debup, aptError, debupError, checkedAt)
+    }
+
     fun parsePlanId(out: String): String? {
         val last = out.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.lastOrNull() ?: return null
         val root = runCatching { Parser(last).parse() }.getOrNull() as? Map<*, *> ?: return null

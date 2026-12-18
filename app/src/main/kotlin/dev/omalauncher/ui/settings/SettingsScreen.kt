@@ -176,7 +176,7 @@ fun SettingsScreen(
                 SettingsRow(R.string.settings_licenses, stringResource(R.string.settings_licenses_subtitle), onLicenses),
             )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalPanelScrollEnd.current)) {
-            UpdatesBox(runtime, installed && !runtime.umlSelected)
+            UpdatesBox(runtime, installed || runtime.umlSelected)
             if (installed && !runtime.umlSelected) SetupUpdates(runtime)
             SettingsRows(rows)
             CommunityChips(runtime, onHallOfFame)
@@ -264,13 +264,13 @@ private fun UpdatesBox(
     val launcher = runtime.launcherUpdates
     // Out here: Play's screen answers after the launcher section may have gone.
     val playScreen = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { launcher.onResult(it.resultCode) }
-    if (linux) LaunchedEffect(Unit) { updates.check() }
+    if (linux && !runtime.umlSelected) LaunchedEffect(updates) { updates.check() }
     LaunchedEffect(Unit) { launcher.check() }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { markets.forEach { it.load() } }
         markets.forEach { it.refreshIfStale() }
     }
-    val linuxPending = linux && (updates.pending?.count ?: 0) > 0
+    val linuxPending = linux && updates.pending?.let { it.complete && it.count > 0 } == true
     val pending = markets.flatMap { m -> m.updates.map { m to it } }
     val (held, ready) = pending.partition { (m, e) -> m.edited(e) }
     val busy = updates.job is JobState.Working || updates.checking || engine.updating || markets.any { it.loading } || launcher.checking
@@ -295,6 +295,7 @@ private fun UpdatesBox(
                         runtime.updateSystem()
                         engine.updateAll()
                     }
+                runtime.umlSelected -> BracketAction(stringResource(R.string.settings_check), Palette.muted) { runtime.checkUpdates() }
                 linuxPending || ready.isNotEmpty() || launcher.available -> {}
                 // A composition scope would cancel the check: this branch leaves composition as soon as checking starts.
                 else ->
@@ -342,15 +343,15 @@ private fun LinuxUpdatesRows(runtime: Runtime) {
                     out.add(pluralStringResource(R.plurals.settings_updates_debup_count, pending.debup.size, pending.debup.size))
                 }
                 if (pending.toolsError) out.add(stringResource(R.string.linux_updates_unreachable))
-                if (pending.complete && pending.count > 0) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
+                if (pending.checkedAt > 0 && (pending.count > 0 || !pending.complete)) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
                 if (pending.complete && pending.count == 0) out.add(stringResource(R.string.settings_up_to_date, ago(pending.checkedAt)))
                 out.addAll(pending.tools.map { "${it.name} ${it.current} → ${it.latest}" })
-                out.addAll(pending.packages)
-                out.addAll(pending.debup.map { "${it.name} ${it.installed} → ${it.available}" })
+                if (!pending.aptError) out.addAll(pending.packages)
+                if (!pending.debupError) out.addAll(pending.debup.map { "${it.name} ${it.installed} → ${it.available}" })
                 out
             }
         }
-    val ready = (pending?.count ?: 0) > 0 && !working && !updates.checking
+    val ready = pending != null && pending.complete && pending.count > 0 && !working && !updates.checking
     UpdateLines(lines, ready) { runtime.updateSystem() }
     if (updates.updateBlocked) {
         BasicText(

@@ -176,7 +176,7 @@ class Runtime(
     init {
         agents.release = { agent -> voiceSession.isInitialized() && voice.release(agent.bin) }
     }
-    val updates = SystemUpdates(engine, apt, agents)
+    private val prootUpdates = SystemUpdates(engine, apt, agents)
 
     val launcherUpdates = LauncherUpdates(context)
 
@@ -247,6 +247,8 @@ class Runtime(
         }
     }
     private val guestApt = Apt(context, umlCommands)
+    private val umlUpdates = SystemUpdates(engine, guestApt, agents).also { it.load() }
+    val updates get() = if (umlSelected) umlUpdates else prootUpdates
     internal val commands: dev.omalauncher.linux.LinuxCommands get() = if (umlSelected) umlCommands else prootCommands
     internal val packages get() = if (umlSelected) guestApt else apt
 
@@ -255,7 +257,7 @@ class Runtime(
         if (enabled == umlSelected) return true
         if (enabled && (!umlAvailable || !umlDisk.target.isFile)) return false
         if (umlRuntime.phase !in listOf(UmlRuntime.Phase.Idle, UmlRuntime.Phase.Error) ||
-            apt.lock.isLocked || guestApt.lock.isLocked || updates.checking) return false
+            apt.lock.isLocked || guestApt.lock.isLocked || updates.checking || updates.job is dev.omalauncher.linux.JobState.Working) return false
         umlRuntime.onDemand = enabled
         umlSelected = enabled
         context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("onDemand", enabled).apply()
@@ -489,7 +491,7 @@ class Runtime(
                 withContext(Dispatchers.IO) { engine.killAll() }
                 bootstrap.remove()
                 withContext(Dispatchers.IO) {
-                    updates.forget()
+                    prootUpdates.forget()
                     agents.load()
                 }
                 gpu.turnOff()
@@ -551,10 +553,10 @@ class Runtime(
         computerLink.linuxChanged(true)
         deviceSync.linuxChanged(true)
         refreshApps()
-        withContext(Dispatchers.IO) { updates.load() }
+        withContext(Dispatchers.IO) { prootUpdates.load() }
         scope.launch {
             bootstrap.runBacklog()
-            if (!umlSelected) updates.check()
+            if (!umlSelected) prootUpdates.check()
         }
         scope.launch { gpu.recheck() }
     }
@@ -565,15 +567,17 @@ class Runtime(
     }
 
     fun checkUpdates() {
-        if (linux && !umlSelected) scope.launch { updates.check(force = true) }
+        val selected = updates
+        if (linux || umlSelected) scope.launch { if (selected === updates) selected.check(force = true) }
         launcherUpdates.check(force = true)
     }
 
     fun updateSystem() {
-        if (umlSelected) return
+        val selected = updates
         scope.launch {
-            updates.updateAll()
-            refreshApps()
+            if (selected !== updates) return@launch
+            selected.updateAll()
+            if (selected === prootUpdates) refreshApps()
         }
     }
 
@@ -607,7 +611,7 @@ class Runtime(
 
     fun screenStarted() {
         if (screens++ == 0) proot.procShim.setActive(true)
-        if (linux && !umlSelected) scope.launch { updates.check() }
+        if (linux && !umlSelected) scope.launch { prootUpdates.check() }
     }
 
     fun screenStopped() {
