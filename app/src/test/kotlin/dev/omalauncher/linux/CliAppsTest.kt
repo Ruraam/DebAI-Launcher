@@ -15,7 +15,7 @@ class CliAppsTest {
 
     private val applications get() = File(rootfs, "root/.local/share/applications")
 
-    private val guestFs by lazy { GuestFs({ File(rootfs, it.removePrefix("/")) }) }
+    private val guestFiles by lazy { HostGuestFiles(GuestFs({ File(rootfs, it.removePrefix("/")) })) }
 
     private fun write(
         path: String,
@@ -36,7 +36,7 @@ class CliAppsTest {
         extra: String = "",
     ) = write(path, "[Desktop Entry]\nType=Application\nName=${File(path).nameWithoutExtension}\nExec=$exec\n$extra")
 
-    private fun apps() = runBlocking { loadLinuxApps(guestFs, "/root/.local/share/applications") }
+    private fun apps() = runBlocking { loadLinuxApps(guestFiles, "/root/.local/share/applications") }
 
     private fun removals() = AppRemovals(rootfs, applications).of(apps())
 
@@ -120,7 +120,7 @@ class CliAppsTest {
     }
 
     private fun icon(id: String) =
-        runBlocking { iconFile(guestFs, loadLinuxApps(guestFs, "/root/.local/share/applications").single { it.id == id }) }?.removePrefix("/")
+        runBlocking { iconFile(guestFiles, loadLinuxApps(guestFiles, "/root/.local/share/applications").single { it.id == id }) }?.removePrefix("/")
 
     private fun bundled(name: String) = "root/.local/share/icons/hicolor/256x256/apps/omalauncher-$name.png".also { write(it) }
 
