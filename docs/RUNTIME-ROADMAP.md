@@ -1,9 +1,23 @@
 # Runtime roadmap — embedded kernel without PRoot
 
-## Backend16 priorities
+## Final target and Backend17
 
-[Backend15 at e4cbe65f](BACKEND15.md) is the experimental baseline for the scenarios validated on the Galaxy S24+. PRoot remains the default. [Backend16](BACKEND16.md) addresses item 3 and the terminal lifecycle portion of item 4. Items 5 and 6 remain deferred.
+UML will fully replace PRoot. Each user-facing PRoot feature must work
+with an equivalent experience under UML. Keep PRoot as the temporary
+default and explicit recovery choice through parity and verified data
+migration. Remove PRoot permanently, including its binaries and build
+steps, only after those gates pass. Never switch guests implicitly after
+a failed request.
 
+[Backend16 at 37d70e9b](BACKEND16.md) is the device reference for the
+owner’s reported tests. [Backend17](BACKEND17.md) extends the common
+runtime, Linux settings and package center. Validate the installed UI and
+transaction recovery before expanding scope. Future work covers signed
+guest distribution, mise and agent compatibility, services, files and
+Time Machine, clipboard, Wayland, audio, GPU and final migration. Track
+each gate in the [parity matrix](PARITY-MATRIX.md).
+
+## Earlier milestones and outstanding work
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,
    ACLs, extended attributes and capabilities across image creation, import,

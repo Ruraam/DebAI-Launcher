@@ -80,3 +80,14 @@ Le cache et la charge varient. Une réduction durable reste à mesurer.
 Après apt-get update, le journal a relevé 248 178 Kio de PSS lisible
 hors passt, dont 242 286 pour le noyau. Cette mesure partielle sous
 charge ne se compare pas directement au relevé complet à deux PTY.
+
+## APK installée sur le Galaxy S24+ par le propriétaire
+
+La référence expérimentale est 37d70e9b pour les observations suivantes.
+Deux terminaux Ghostty fonctionnaient avec le même boot_id sous Linux
+7.2.0-rc4 UML ARM64. Le disque Debian de 2 Gio et le témoin Backend15_OK
+étaient conservés. dbp doctor a réussi 8/8 dans chaque terminal. Le
+terminal UML fonctionnait en mode avion. Le test ne précise ni le moment
+du passage en mode avion par rapport au démarrage ni l’état des dépôts
+réseau pendant les contrôles Debup. Il ne valide pas les futures actions
+du gestionnaire graphique.

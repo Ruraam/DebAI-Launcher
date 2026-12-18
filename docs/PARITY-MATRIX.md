@@ -6,7 +6,38 @@ utilisateur ; seul le moteur Linux change.** Aucune application Linux
 parallèle, aucune seconde UI, aucun nouveau compositeur, aucun agent IA
 réécrit. La sonde UML reste un outil de diagnostic, pas un produit.
 
-**Backend15 (`e4cbe65f`) est la référence expérimentale validée sur S24+ dans le périmètre testé.**
+## Backend17 — périmètre actuel
+
+Référence installée [Backend16, 37d70e9b](BACKEND16.md). Les constats
+matériels sont limités aux actions observées. « Partiel » désigne un
+chemin incomplet ou dont la validation de bout en bout manque. « Absent »
+signifie que l’intégration Android vers UML reste à fournir, même si
+Debian dispose du logiciel correspondant.
+
+| Domaine | Points de dépendance et état UML |
+|---|---|
+| Ghostty, shell interactif | **Validé sur Backend16**. Deux terminaux, même boot_id et terminal en mode avion. TerminalWindows partage le client UML, BackendTerminalSession remplace le PTY hôte pour le shell. TerminalFont et les commandes spécialisées dépendent encore des fichiers et scripts PRoot. |
+| Debian et conservation | **Validé sur Backend16**. Noyau 7.2.0-rc4 ARM64, 2 Gio et témoin Backend15_OK. La croissance transactionnelle relève des essais antérieurs et reste dans UmlGrowth. |
+| Runtime et installation | **Partiel**. Runtime, LinuxScreen et UmlRuntime exposent sélection, démarrage, arrêt et état. Bootstrap, Provisioner, LinuxService, ProcShim et LinuxDns préparent encore PRoot. Installation UML via UmlDisk. |
+| Commandes | **Partiel**. LinuxCommands et ShellResult pour les requêtes migrées. LinuxEngine.process, GuestShell, ShellPool, guestFile et les consommateurs de ProcessBuilder restent liés aux processus ou fichiers Android. |
+| APT et Debup | **Partiel**. dbp doctor 8/8 dans chaque terminal Backend16. Backend17 raccorde Apt, DebupJson, PackagesScreen et DebupCenterScreen. Contrôler les plans, les installations, les erreurs, les filtres et les mises à jour dans l’APK installée. SystemUpdates global inclut encore les outils PRoot. |
+| Agents et mise | **Absent**. AgentStore, Agents, AgentLink, VoiceSession, WidgetPrompts et les scripts de provisionnement dépendent du HOME, des shims mise, de l’authentification et des programmes PRoot. Aucun transfert. |
+| Raccourcis et widgets | **Partiel**. Un raccourci de shell ordinaire peut rejoindre UML. Commandes spécialisées, scripts OWL, WidgetEngine, WidgetServices, dépendances et flux restent liés à PRoot. Installation automatique de dépendances bloquée en sélection UML. |
+| Applications et thèmes | **Absent**. LinuxAppCatalog, CliApps, LinuxApps, DefaultApps, LauncherFont, GuestThemeConfig, ThemeStore, icônes et lanceurs lisent les fichiers PRoot. La suppression depuis le tiroir est bloquée en mode UML. |
+| Fichiers et stockage partagé | **Absent**. GuestFs, FilesScreen, EditorScreen, PhoneFolders, PhoneBridge, OpenBridge et ShareInActivity traduisent des chemins via le rootfs et les montages PRoot. L’ext4 n’est pas un dossier Android. |
+| Presse-papiers | **Partiel**. Les interactions de NativeTerminalView sont côté Android. Clipboard, Input et le transfert de sélection Wayland nécessitent le pont graphique invité. |
+| Time Machine | **Absent**. WidgetEngine installe assets/timemachine, appelé par 98-timemachine.owl. Dépôt Git sous HOME et configuration .config/omalauncher de PRoot. Aucune sauvegarde de l’ext4 par ce mécanisme. |
+| Compositeur et Wayland | **Absent**. WaylandServer, wlbridge.c, WindowRenderer et le transfert de descripteurs utilisent le socket hôte et les montages PRoot. Conserver le compositeur. |
+| Audio | **Absent**. AudioBridge et PulseAudio utilisent une FIFO partagée et des processus PRoot. |
+| Accélération | **Absent**. Gpu et GpuDrivers installent des pilotes dans le rootfs et configurent ICD et environnement Mesa dans Proot.command. |
+| Services et synchronisation | **Partiel**. Le superviseur UML gère commandes et PTY. SessionBus, ComputerLink, DeviceSync, SSH, services de fichiers et processus durables dépendent encore de l’environnement PRoot. |
+| Distribution | **Partiel**. L’APK expérimentale embarque le noyau et les outils natifs. fetch-proot.sh, libproot, le chargeur, les vérifications de licence et les workflows restent nécessaires. |
+
+Voir [les essais Backend17](BACKEND17.md). La parité exige aussi le
+fonctionnement hors ligne, l’isolation des profils, la récupération après
+interruption et la validation de la migration des données.
+
+## Historique Backend13 à Backend16
 
 Les [essais Backend13 et Backend14](BACKEND14.md) précisent les mesures,
 les limites de validation et la récupération du stockage. PRoot reste
@@ -55,7 +86,7 @@ Déjà mutualisés sur `LinuxEngine` (Codex, commits antérieurs) :
 | Paramètres Linux | `LinuxScreen`, `LicensesScreen`, réglages `Runtime` | Références `proot.*` résiduelles (4+1) | Tous les écrans — aucun écran UML parallèle | Afficher `engine.id`/capacités ; la sonde reste l’outil de diagnostic | — | `HardcodedTextTest`, suite | Aucun changement UX | PRoot |
 | Construction/retrait | `fetch-proot.sh`, `patches/proot`, workflows | `libproot*`, chargeur, fastpath, checks APK | NDK déjà lu depuis `fetch-proot.sh` par les workflows (point de découplage prêt) | Retrait en dernier, par morceaux, après parité complète | Ne pas retirer de composants OmaLauncher utilisés avec PRoot | CI complète | APK sans PRoot seulement en Phase E | PRoot |
 
-## Backend UML permanent — v0 sonde (cette livraison)
+## Backend UML permanent — v0 sonde (historique)
 
 Superviseur permanent en sonde (bouton dédié), corrigé après le premier
 échec matériel (heredoc console avant shell prêt, aucun hello) :
