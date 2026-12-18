@@ -36,3 +36,4 @@ link_device /proc/self/fd /dev/fd
 link_device /proc/self/fd/0 /dev/stdin
 link_device /proc/self/fd/1 /dev/stdout
 link_device /proc/self/fd/2 /dev/stderr
+ip link set lo up
