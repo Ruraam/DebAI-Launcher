@@ -10,6 +10,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UmlRuntimeTest {
+    @Test
+    fun memoryChangesApplyOnlyToTheNextBoot() {
+        val runtime = UmlRuntime()
+        runtime.begin()
+        runtime.bootMemoryMib = 2048
+        assertEquals(256, runtime.activeMemoryMib)
+        assertEquals(2048, runtime.configuredMemory.value)
+        runtime.finish()
+        runtime.begin()
+        assertEquals(2048, runtime.activeMemoryMib)
+        runtime.finish()
+    }
+
     private fun ready() = UmlBackend({}).apply { hello.complete(Unit) }
 
     @Test

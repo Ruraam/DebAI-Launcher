@@ -6,6 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AptTest {
+    @Test
+    fun localSourcesMatchDebupRepositoryNames() {
+        assertEquals(mapOf("x" to "org/app"), Apt.parseLocalSources("# header\nx|https://github.com/org/app.git/\n"))
+        assertEquals(emptyMap<String, String>(), Apt.parseLocalSources(""))
+        assertEquals(null, Apt.parseLocalSources("unknown format"))
+    }
+
     private val status =
         """
         Package: bash

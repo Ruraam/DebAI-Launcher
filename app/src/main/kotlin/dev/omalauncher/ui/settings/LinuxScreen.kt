@@ -108,17 +108,28 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
             BasicText(stringResource(R.string.linux_installed_size, formatSize(disk.length())), style = Mono.copy(color = Palette.muted))
             if (info.isNotBlank()) BasicText(info, style = Mono.copy(fontSize = TextSize.Small))
             val running = phase == UmlRuntime.Phase.Starting || phase == UmlRuntime.Phase.Ready || phase == UmlRuntime.Phase.Stopping
-            val memory = runtime.umlRuntime.bootMemoryMib
-            BasicText(stringResource(R.string.uml_memory), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            val memory by runtime.umlRuntime.configuredMemory.collectAsState()
+            val active = runtime.umlRuntime.activeMemoryMib
+            val context = LocalContext.current
+            val available = remember(memory, phase) {
+                val info = android.app.ActivityManager.MemoryInfo()
+                context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(info)
+                (info.availMem - info.threshold).coerceAtLeast(0) / 1048576
+            }
+            BasicText(stringResource(R.string.uml_memory) + " · $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (mib in dev.omalauncher.linux.UML_MEMORY_CHOICES) {
                     val label = if (mib >= 1024) "${mib / 1024}G" else "${mib}M"
                     BracketAction(label, if (mib == memory) Palette.accent else Palette.muted, keys) {
-                        if (!running) blocked = !runtime.selectUmlMemoryForNextBoot(mib)
+                        blocked = !runtime.selectUmlMemoryForNextBoot(mib)
                     }
                 }
             }
-            if (running) BasicText(stringResource(R.string.uml_memory_running), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            if (memory > available) BasicText("⚠ Android  $available MiB < $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.red))
+            if (phase == UmlRuntime.Phase.Ready || phase == UmlRuntime.Phase.Stopping) {
+                BasicText("UML  ● $active MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            }
+            if (running && active != memory) BasicText(stringResource(R.string.uml_memory_running) + " → $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (phase) {
                     UmlRuntime.Phase.Ready, UmlRuntime.Phase.Starting ->

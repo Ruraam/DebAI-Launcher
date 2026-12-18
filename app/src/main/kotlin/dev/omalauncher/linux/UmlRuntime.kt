@@ -20,13 +20,19 @@ internal class UmlRuntime(
         get() = current.value
         private set(value) { current.value = value }
     @Volatile var onDemand = false
-    @Volatile var bootMemoryMib = UML_MEMORY_DEFAULT
+    val configuredMemory = MutableStateFlow(UML_MEMORY_DEFAULT)
+    var bootMemoryMib: Int
+        get() = configuredMemory.value
+        set(value) { configuredMemory.value = value }
+    @Volatile var activeMemoryMib = UML_MEMORY_DEFAULT
+        private set
     private var backend: UmlBackend? = null
     private var pending: CompletableDeferred<UmlBackend>? = null
 
     @Synchronized
     fun begin(terminal: Boolean = true) {
         check(phase == Phase.Idle || phase == Phase.Error) { "UML already running" }
+        activeMemoryMib = bootMemoryMib
         pending = if (terminal) CompletableDeferred() else null
         phase = Phase.Starting
     }

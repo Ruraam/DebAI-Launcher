@@ -36,4 +36,19 @@ link_device /proc/self/fd /dev/fd
 link_device /proc/self/fd/0 /dev/stdin
 link_device /proc/self/fd/1 /dev/stdout
 link_device /proc/self/fd/2 /dev/stderr
-ip link set lo up
+if command -v ip >/dev/null 2>&1; then
+    ip link set lo up
+else
+    perl -MSocket -e '
+        socket(my $s, AF_INET, SOCK_DGRAM, 0) or die $!;
+        my $req = pack("a16x24", "lo");
+        ioctl($s, 0x8913, $req) or die $!;
+        substr($req, 16, 2) = pack("S", unpack("S", substr($req, 16, 2)) | 1);
+        ioctl($s, 0x8914, $req) or die $!;
+    '
+fi
+if [ ! -L /etc/hosts ] && { [ ! -e /etc/hosts ] || [ -f /etc/hosts ]; }; then
+    if ! grep -Eq '^[^#]*[[:space:]]localhost([[:space:]#]|$)' /etc/hosts 2>/dev/null; then
+        printf '\n127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n' >> /etc/hosts
+    fi
+fi

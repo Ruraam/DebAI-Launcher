@@ -308,26 +308,65 @@ class Apt internal constructor(
         return fetched
     }
 
+    private val inventoryLock = Mutex()
+    private data class Inventory(val revision: Int, val stamp: String, val packages: List<Package>)
+    @Volatile private var inventory: Inventory? = null
+
+    fun cachedInstalled(): List<Package>? = inventory?.takeIf { it.revision == revision.intValue }?.packages
+
     suspend fun installed(): List<Package> {
+        if (backend == LinuxEngineId.UML) return inventoryLock.withLock {
+            withContext(Dispatchers.IO) {
+                val generation = revision.intValue
+                val previous = inventory?.takeIf { it.revision == generation }
+                val stamp = output("cat /proc/sys/kernel/random/boot_id && stat -c '%i %s %y %z' /var/lib/dpkg/status && for f in /var/lib/apt/extended_states /etc/debup/sources.list; do if test -e \"\$f\"; then stat -c '%i %s %y %z' \"\$f\"; else echo absent; fi; done")
+                if (stamp.isNotBlank() && previous?.stamp == stamp) return@withContext previous.packages
+                val raw = output("""
+                    set -e
+                    apt-mark showmanual
+                    echo __DEBUP_SOURCES__
+                    if test -f /etc/debup/sources.list; then cat /etc/debup/sources.list; fi
+                    echo
+                    echo __DPKG_STATUS__
+                    awk '/^(Package|Version|Description|Status|Essential|Protected): / || /^$/' /var/lib/dpkg/status
+                    echo __END_INVENTORY__
+                """.trimIndent())
+                val parts = raw.trimEnd().split("\n__DEBUP_SOURCES__\n", "\n__DPKG_STATUS__\n", limit = 3)
+                if (parts.size != 3 || !parts.last().endsWith("\n__END_INVENTORY__")) {
+                    error = "UML: dpkg"
+                    return@withContext previous?.packages.orEmpty()
+                }
+                val tracked = parseLocalSources(parts[1]) ?: debupTracked()
+                val packages = installedPackages(parts[0].lines().toSet(), tracked, parts[2].substringBeforeLast("\n__END_INVENTORY__"))
+                if (generation == revision.intValue && packages.isNotEmpty()) {
+                    inventory = Inventory(generation, stamp, packages)
+                    trackedCache = generation to tracked
+                }
+                packages
+            }
+        }
         val manual = output("apt-mark showmanual").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         if (manual.isEmpty()) return emptyList()
         val tracked = debupTracked()
         return withContext(Dispatchers.IO) {
-            val status = runCatching { dpkgStatus() }.getOrDefault("")
-            protectedPkgs = protectedFromStatus(status, core)
-            parseDpkgStatus(status)
-                .filter { it.name in manual || it.name in tracked }
-                .sortedBy { it.name }
-                .map { pkg ->
-                    val repo = tracked[pkg.name]
-                    pkg.copy(
-                        repo = if (repo != null) "Debup" else "APT",
-                        debupRepo = repo,
-                        installedVersion = pkg.version.takeIf { it.isNotEmpty() },
-                        installedSource = installedSourceOf(pkg.version.takeIf { it.isNotEmpty() }, repo),
-                    )
-                }
+            installedPackages(manual, tracked, runCatching { dpkgStatus() }.getOrDefault(""))
         }
+    }
+
+    private fun installedPackages(manual: Set<String>, tracked: Map<String, String>, status: String): List<Package> {
+        protectedPkgs = protectedFromStatus(status, core)
+        return parseDpkgStatus(status)
+            .filter { it.name in manual || it.name in tracked }
+            .sortedBy { it.name }
+            .map { pkg ->
+                val repo = tracked[pkg.name]
+                pkg.copy(
+                    repo = if (repo != null) "Debup" else "APT",
+                    debupRepo = repo,
+                    installedVersion = pkg.version.takeIf { it.isNotEmpty() },
+                    installedSource = installedSourceOf(pkg.version.takeIf { it.isNotEmpty() }, repo),
+                )
+            }
     }
 
     suspend fun protectedNames(): Set<String> {
@@ -577,6 +616,21 @@ class Apt internal constructor(
     }
 
     companion object {
+        internal fun parseLocalSources(text: String): Map<String, String>? {
+            val result = linkedMapOf<String, String>()
+            for (raw in text.lineSequence()) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val fields = line.split('|')
+                if (fields.size != 2 || fields.first().isBlank()) return null
+                val repo = fields.last().removePrefix("https://github.com/").removePrefix("http://github.com/")
+                    .removeSuffix("/").removeSuffix(".git")
+                if (!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) return null
+                result[fields.first()] = repo
+            }
+            return result
+        }
+
         private val UML_UPDATE_CHECK = """
             cfg=${'$'}(mktemp) || exit 1
             trap 'rm -f -- "${'$'}cfg"' EXIT

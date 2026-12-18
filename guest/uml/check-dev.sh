@@ -19,7 +19,8 @@ test "$(stat -c %a /run/user/0)" = 700
 test "$(getent group tty | cut -d: -f3)" = 5
 test -c /dev/null && test -c /dev/zero && test -c /dev/urandom || exit 1
 test -d /sys/class/tty
-ip link show lo | grep -q "LOOPBACK,UP"
+test "$(( $(cat /sys/class/net/lo/flags) & 1 ))" = 1
+getent hosts localhost >/dev/null
 test -r /etc/debian_version
 test -x /bin/bash
 test "$(id -u)" = 0

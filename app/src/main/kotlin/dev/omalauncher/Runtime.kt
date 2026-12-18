@@ -289,7 +289,6 @@ class Runtime(
     @MainThread
     internal fun selectUmlMemoryForNextBoot(mib: Int): Boolean {
         if (mib !in dev.omalauncher.linux.UML_MEMORY_CHOICES) return false
-        if (umlRuntime.phase !in listOf(UmlRuntime.Phase.Idle, UmlRuntime.Phase.Error)) return false
         umlRuntime.bootMemoryMib = mib
         context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putInt("memoryMib", mib).apply()
         return true

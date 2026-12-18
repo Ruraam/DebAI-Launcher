@@ -44,7 +44,7 @@ internal fun umlGuestInitScript(okMarker: String = "UML_GUEST_INIT_OK"): String 
           grep -q ' /dev devtmpfs ' /proc/self/mounts || mount -t devtmpfs devtmpfs /dev
           grep -q ' /sys sysfs ' /proc/self/mounts || mount -t sysfs sysfs /sys
           v=$(dpkg-query -W -f='${'$'}{db:Status-Status} ${'$'}{Version}' debai-uml-init 2>/dev/null || :)
-          if ! test "${'$'}{v%% *}" = installed || ! dpkg --compare-versions "${'$'}{v#* }" ge 0.1.0 || ! test -x /usr/lib/debai/uml-init; then
+          if ! test "${'$'}{v%% *}" = installed || ! dpkg --compare-versions "${'$'}{v#* }" ge 0.1.1 || ! test -x /usr/lib/debai/uml-init; then
             deb=$(mktemp --suffix=.deb)
             trap 'rm -f "${'$'}deb"' EXIT
             cat /dev/ubdd > "${'$'}deb"

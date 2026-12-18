@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-out=${1:-debai-uml-init_0.1.0_all.deb}
+out=${1:-debai-uml-init_0.1.1_all.deb}
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/usr/lib/debai" "$stage/usr/share/doc/debai-uml-init" "$stage/DEBIAN"
@@ -10,7 +10,7 @@ install -m 755 guest/uml/check-dev.sh "$stage/usr/lib/debai/uml-check-dev"
 install -m 644 guest/uml/copyright "$stage/usr/share/doc/debai-uml-init/copyright"
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: debai-uml-init
-Version: 0.1.0
+Version: 0.1.1
 Section: admin
 Priority: optional
 Architecture: all
