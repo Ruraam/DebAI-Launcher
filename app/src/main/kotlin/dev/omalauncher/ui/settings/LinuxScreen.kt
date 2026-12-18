@@ -132,6 +132,8 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
             if (running && active != memory) BasicText(stringResource(R.string.uml_memory_running) + " → $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             var growing by remember { mutableStateOf(false) }
             var growMessage by remember { mutableStateOf("") }
+            var growBackup by remember { mutableStateOf<String?>(null) }
+            var growError by remember { mutableStateOf<String?>(null) }
             var growProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
             val storageScope = rememberCoroutineScope()
             val usage = remember(disk, growing) { runCatching { dev.omalauncher.linux.ext4Usage(disk) }.getOrNull() }
@@ -147,6 +149,8 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                         if (running || growing) return@BracketAction
                         growing = true
                         growMessage = ""
+                        growBackup = null
+                        growError = null
                         storageScope.launch(Dispatchers.IO) {
                             var last = 0L
                             try {
@@ -159,9 +163,9 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                                         growProgress = done to total
                                     }
                                 }
-                                growMessage = context.getString(R.string.uml_storage_backup, backup.name)
+                                growBackup = backup.name
                             } catch (e: Exception) {
-                                growMessage = context.getString(R.string.uml_storage_failed) + " " + (e.message ?: "")
+                                growError = e.message ?: e.toString()
                             } finally {
                                 growProgress = null
                                 growing = false
@@ -174,6 +178,8 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                 stringResource(R.string.uml_storage_progress, formatSize(growProgress?.first ?: 0L), formatSize(growProgress?.second ?: 0L)),
                 style = Mono.copy(fontSize = TextSize.Small),
             )
+            growBackup?.let { BasicText(stringResource(R.string.uml_storage_backup, it), style = Mono.copy(fontSize = TextSize.Small)) }
+            growError?.let { BasicText(stringResource(R.string.uml_storage_failed) + " " + it, style = Mono.copy(fontSize = TextSize.Small, color = Palette.red)) }
             if (growMessage.isNotBlank()) BasicText(growMessage, style = Mono.copy(fontSize = TextSize.Small))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (phase) {
