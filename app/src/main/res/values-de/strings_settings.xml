@@ -126,6 +126,13 @@
     <string name="uml_memory_active">Aktiv</string>
     <string name="uml_memory_low">Zu wenig freier Android-Speicher</string>
     <string name="uml_memory_running">Gilt nach dem Stoppen von Linux</string>
+    <string name="uml_storage">UML-Speicher</string>
+    <string name="uml_storage_usage">%1$s belegt · %2$s frei</string>
+    <string name="uml_storage_android">%1$s frei auf Android</string>
+    <string name="uml_storage_running">Linux zuerst stoppen</string>
+    <string name="uml_storage_progress">Vergrößern… %1$s von %2$s</string>
+    <string name="uml_storage_backup">Sicherung: %1$s</string>
+    <string name="uml_storage_failed">Vergrößerung fehlgeschlagen</string>
     <string name="uml_ready">Bereit</string>
     <string name="uml_stopping">Wird beendet</string>
     <string name="uml_proot_only">Nur PRoot · widgets, Wayland, GPU</string>

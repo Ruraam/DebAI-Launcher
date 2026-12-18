@@ -49,6 +49,25 @@ Le choix n'est appliqué qu'au démarrage suivant, après un arrêt propre :
 il est refusé pendant une session active. La taille par défaut du noyau
 reste 256 Mio.
 
+## Stockage du guest
+
+Sous le réglage de mémoire, Paramètres > Linux affiche la capacité du
+disque, l'espace utilisé et disponible lus dans le superblock ext4, et
+l'espace libre côté Android. Les capacités 2, 4, 8, 16, 32 et 64 Gio ne
+sont proposées que si elles agrandissent le disque : aucune réduction.
+La croissance exige un disque propre (ext4 sans needsRecovery), ce qui
+implique un arrêt propre d'UML, et le verrou `debian13.lock` refuse tout
+processus qui utilise encore l'image. L'espace Android est contrôlé avant
+la copie. La copie creuse est écrite dans `debian13.growing`, puis le
+système de fichiers est vérifié et agrandi hors ligne avec e2fsck -fn,
+e2fsck -fp et resize2fs avant un second e2fsck -fn. Une sauvegarde
+complète `debian13.before-<taille>-*.ext4` est créée et comparée par
+SHA-256 avant le remplacement atomique de l'image. En cas d'échec la copie
+est supprimée et l'image d'origine reste intacte ; une interruption est
+signalée par la présence de `debian13.growing`. La progression de la
+copie s'affiche pendant l'opération. Pour récupérer après un remplacement
+inattendu, renommer la sauvegarde vers le nom attendu après avoir arrêté UML.
+
 ## Connexion et limites
 
 Les clés API, jetons GitHub et profils restent dans leur environnement.

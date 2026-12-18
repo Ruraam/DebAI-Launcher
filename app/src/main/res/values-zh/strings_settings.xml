@@ -117,6 +117,13 @@
     <string name="uml_memory_active">使用中</string>
     <string name="uml_memory_low">Android 可用内存不足</string>
     <string name="uml_memory_running">停止 Linux 后生效</string>
+    <string name="uml_storage">UML 存储</string>
+    <string name="uml_storage_usage">已用 %1$s · 可用 %2$s</string>
+    <string name="uml_storage_android">Android 可用 %1$s</string>
+    <string name="uml_storage_running">请先停止 Linux</string>
+    <string name="uml_storage_progress">正在扩展… %1$s/%2$s</string>
+    <string name="uml_storage_backup">备份：%1$s</string>
+    <string name="uml_storage_failed">扩展失败</string>
     <string name="uml_ready">已就绪</string>
     <string name="uml_stopping">正在停止</string>
     <string name="uml_proot_only">仅 PRoot · widgets, Wayland, GPU</string>

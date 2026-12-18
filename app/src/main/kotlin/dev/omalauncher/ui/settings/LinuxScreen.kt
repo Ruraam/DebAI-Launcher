@@ -130,6 +130,44 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                 BasicText(stringResource(R.string.uml_memory_active) + " · $active MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             }
             if (running && active != memory) BasicText(stringResource(R.string.uml_memory_running) + " → $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            var growing by remember { mutableStateOf(false) }
+            var growMessage by remember { mutableStateOf("") }
+            var growProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+            val storageScope = rememberCoroutineScope()
+            val usage = remember(disk, growing) { runCatching { dev.omalauncher.linux.ext4Usage(disk) }.getOrNull() }
+            val androidFree = remember(disk, growing) { disk.parentFile?.usableSpace ?: 0L }
+            BasicText(stringResource(R.string.uml_storage), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            if (usage != null) BasicText(stringResource(R.string.uml_storage_usage, formatSize(usage.used), formatSize(usage.available)), style = Mono.copy(fontSize = TextSize.Small))
+            BasicText(stringResource(R.string.uml_storage_android, formatSize(androidFree)), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            if (running) BasicText(stringResource(R.string.uml_storage_running), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (gib in dev.omalauncher.linux.UML_STORAGE_CHOICES) {
+                    if (gib * dev.omalauncher.linux.GIB <= disk.length()) continue
+                    BracketAction("${gib}G", Palette.accent, keys) {
+                        if (running || growing) return@BracketAction
+                        growing = true
+                        growMessage = ""
+                        storageScope.launch(Dispatchers.IO) {
+                            try {
+                                val backup = dev.omalauncher.ui.settings.growUmlStorage(
+                                    context, File(context.filesDir, "uml-probe"), runtime.umlDisk, gib, {},
+                                ) { done, total -> growProgress = done to total }
+                                growMessage = context.getString(R.string.uml_storage_backup, backup.name)
+                            } catch (e: Exception) {
+                                growMessage = context.getString(R.string.uml_storage_failed) + " " + (e.message ?: "")
+                            } finally {
+                                growProgress = null
+                                growing = false
+                            }
+                        }
+                    }
+                }
+            }
+            if (growing) BasicText(
+                stringResource(R.string.uml_storage_progress, formatSize(growProgress?.first ?: 0L), formatSize(growProgress?.second ?: 0L)),
+                style = Mono.copy(fontSize = TextSize.Small),
+            )
+            if (growMessage.isNotBlank()) BasicText(growMessage, style = Mono.copy(fontSize = TextSize.Small))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (phase) {
                     UmlRuntime.Phase.Ready, UmlRuntime.Phase.Starting ->

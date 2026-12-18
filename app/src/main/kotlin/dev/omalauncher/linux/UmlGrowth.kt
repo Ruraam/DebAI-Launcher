@@ -12,6 +12,8 @@ import kotlin.concurrent.thread
 
 internal const val GIB = 1073741824L
 
+internal val UML_STORAGE_CHOICES = listOf(2, 4, 8, 16, 32, 64)
+
 private val maintenanceHeader = """
     stty -echo; PS1=''
     export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -106,17 +108,19 @@ internal fun resizeOffline(native: File, dir: File, source: File, copy: File, lo
     check("UML_GROW_CHECKED" in maintenance(command, umlGrowthScript(), log))
 }
 
-private fun sparseCopy(source: File, copy: File, size: Long) {
+private fun sparseCopy(source: File, copy: File, size: Long, progress: ((Long, Long) -> Unit)? = null) {
     Files.setPosixFilePermissions(copy.toPath(), PosixFilePermissions.fromString("rw-------"))
     RandomAccessFile(copy, "rw").use { out ->
         source.inputStream().use { input ->
             val data = ByteArray(65536)
             val zeros = ByteArray(data.size)
+            val total = source.length()
             while (true) {
                 val count = input.read(data)
                 if (count < 0) break
                 if (count == data.size && data.contentEquals(zeros)) out.seek(out.filePointer + count)
                 else out.write(data, 0, count)
+                progress?.invoke(minOf(out.filePointer, total), total)
             }
             check(out.filePointer == source.length())
         }
@@ -129,24 +133,25 @@ internal fun UmlDisk.grow(
     gib: Int,
     syncDir: (File) -> Unit,
     prepare: ((File) -> Unit)? = null,
+    progress: ((Long, Long) -> Unit)? = null,
     resize: (File, File) -> Unit,
 ): File = exclusive {
     val source = target
     val parent = checkNotNull(source.parentFile)
     val size = gib * GIB
-    require(gib in listOf(2, 4, 8, 16) && size > source.length())
+    require(gib in UML_STORAGE_CHOICES && size > source.length())
     check(Files.isRegularFile(source.toPath(), NOFOLLOW_LINKS) && validateUmlDisk(source).clean)
     val copy = File(parent, "debian13.growing")
     check(parent.usableSpace >= size + source.length() + 256L * 1048576) { "Insufficient Android storage" }
     check(copy.createNewFile()) { "Inspect interrupted growth: $copy" }
     try {
         if (prepare == null) {
-            sparseCopy(source, copy, size)
+            sparseCopy(source, copy, size, progress)
             resize(source, copy)
         } else {
             val root = File.createTempFile("uml-tools-", ".ext4", parent)
             try {
-                sparseCopy(source, root, source.length())
+                sparseCopy(source, root, source.length(), progress)
                 prepare(root)
                 check(validateUmlDisk(root).clean)
                 sparseCopy(root, copy, size)

@@ -113,6 +113,13 @@
     <string name="uml_memory_active">ใช้งานอยู่</string>
     <string name="uml_memory_low">หน่วยความจำที่พร้อมใช้งานของ Android ไม่เพียงพอ</string>
     <string name="uml_memory_running">มีผลหลังหยุด Linux</string>
+    <string name="uml_storage">พื้นที่เก็บข้อมูล UML</string>
+    <string name="uml_storage_usage">ใช้ไป %1$s · ว่าง %2$s</string>
+    <string name="uml_storage_android">ว่างบน Android %1$s</string>
+    <string name="uml_storage_running">หยุด Linux ก่อน</string>
+    <string name="uml_storage_progress">กำลังขยาย… %1$s จาก %2$s</string>
+    <string name="uml_storage_backup">สำรองข้อมูล: %1$s</string>
+    <string name="uml_storage_failed">ขยายไม่สำเร็จ</string>
     <string name="uml_ready">พร้อม</string>
     <string name="uml_stopping">กำลังหยุด</string>
     <string name="uml_proot_only">เฉพาะ PRoot · widgets, Wayland, GPU</string>

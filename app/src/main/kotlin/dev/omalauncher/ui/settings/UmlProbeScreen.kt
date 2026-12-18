@@ -139,6 +139,34 @@ internal fun startUmlTerminal(context: Context, runtime: UmlRuntime) {
     launchBoot(context, runtime, true, ProbeMode.TERMINAL)
 }
 
+internal fun growUmlStorage(
+    context: Context,
+    dir: File,
+    disk: UmlDisk,
+    gib: Int,
+    log: (String) -> Unit,
+    progress: ((Long, Long) -> Unit)? = null,
+): File {
+    val native = File(context.applicationInfo.nativeLibraryDir)
+    return disk.grow(gib, { parent ->
+        val fd = Os.open(parent.absolutePath, OsConstants.O_RDONLY, 0)
+        try {
+            Os.fsync(fd)
+        } finally {
+            Os.close(fd)
+        }
+    }, prepare = { working ->
+        if (!sourceHasE2fsprogs(native, dir, working, log)) {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            val dns = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
+                ?.mapNotNull { it.hostAddress }.orEmpty()
+            ensureE2fsprogs(native, dir, working, selectGuestDns(dns), log)
+        }
+    }, progress = progress) { source, copy ->
+        resizeOffline(native, dir, source, copy, log)
+    }
+}
+
 private fun launchBoot(context: Context, runtime: UmlRuntime, useDebian: Boolean, mode: ProbeMode) {
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
     val logFile = File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() }
@@ -260,28 +288,12 @@ fun UmlProbeScreen(
         Probe.scope.launch {
             try {
                 log("UML_GROW_BEGIN GiB=$gib")
-                val native = File(context.applicationInfo.nativeLibraryDir)
-                val backup = disk.grow(gib, { parent ->
-                    val fd = Os.open(parent.absolutePath, OsConstants.O_RDONLY, 0)
-                    try {
-                        Os.fsync(fd)
-                    } finally {
-                        Os.close(fd)
-                    }
-                }, prepare = { working ->
-                    if (!sourceHasE2fsprogs(native, dir, working, ::log)) {
-                        val cm = context.getSystemService(ConnectivityManager::class.java)
-                        val dns = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
-                            ?.mapNotNull { it.hostAddress }.orEmpty()
-                        ensureE2fsprogs(native, dir, working, selectGuestDns(dns), ::log)
-                    }
-                }) { source, copy ->
-                    resizeOffline(native, dir, source, copy, ::log)
-                }
+                val backup = growUmlStorage(context, dir, disk, gib, ::log) { done, total -> Probe.progress = done to total }
                 log("UML_GROW_OK bytes=${disk.target.length()} backup=$backup")
             } catch (e: Exception) {
                 log("UML_GROW_FAILED $e")
             } finally {
+                Probe.progress = 0L to 0L
                 Probe.growing = false
             }
         }

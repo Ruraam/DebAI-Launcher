@@ -119,6 +119,13 @@
     <string name="uml_memory_active">Ativa</string>
     <string name="uml_memory_low">Memória disponível insuficiente no Android</string>
     <string name="uml_memory_running">Aplicado após parar o Linux</string>
+    <string name="uml_storage">Armazenamento UML</string>
+    <string name="uml_storage_usage">%1$s usados · %2$s livres</string>
+    <string name="uml_storage_android">%1$s livres no Android</string>
+    <string name="uml_storage_running">Pare o Linux primeiro</string>
+    <string name="uml_storage_progress">Expandindo… %1$s de %2$s</string>
+    <string name="uml_storage_backup">Backup: %1$s</string>
+    <string name="uml_storage_failed">Falha ao expandir</string>
     <string name="uml_ready">Pronto</string>
     <string name="uml_stopping">Parando</string>
     <string name="uml_proot_only">Apenas PRoot · widgets, Wayland, GPU</string>

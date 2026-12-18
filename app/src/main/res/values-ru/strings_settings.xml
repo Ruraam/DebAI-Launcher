@@ -120,6 +120,13 @@
     <string name="uml_memory_active">Активно</string>
     <string name="uml_memory_low">Недостаточно свободной памяти Android</string>
     <string name="uml_memory_running">Применяется после остановки Linux</string>
+    <string name="uml_storage">Хранилище UML</string>
+    <string name="uml_storage_usage">занято %1$s · свободно %2$s</string>
+    <string name="uml_storage_android">свободно в Android %1$s</string>
+    <string name="uml_storage_running">Сначала остановите Linux</string>
+    <string name="uml_storage_progress">Расширение… %1$s из %2$s</string>
+    <string name="uml_storage_backup">Резервная копия: %1$s</string>
+    <string name="uml_storage_failed">Не удалось расширить</string>
     <string name="uml_ready">Готово</string>
     <string name="uml_stopping">Остановка</string>
     <string name="uml_proot_only">Только PRoot · widgets, Wayland, GPU</string>

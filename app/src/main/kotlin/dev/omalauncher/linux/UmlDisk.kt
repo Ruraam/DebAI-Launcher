@@ -40,6 +40,23 @@ internal data class Ext4State(val valid: Boolean, val needsRecovery: Boolean) {
     val clean get() = valid && !needsRecovery
 }
 
+internal data class Ext4Usage(val size: Long, val used: Long, val available: Long)
+
+internal fun ext4Usage(file: File): Ext4Usage {
+    val block = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)
+    RandomAccessFile(file, "r").use {
+        it.seek(1024)
+        it.readFully(block.array())
+    }
+    require(block.getShort(56).toInt() == 0xef53.toShort().toInt()) { "Invalid ext4 magic" }
+    val blockSize = 1024L shl block.getInt(24)
+    fun count(offset: Int) = (block.getInt(offset).toLong() and 0xffffffffL) * blockSize
+    val size = count(4)
+    val free = count(12)
+    require(size == file.length()) { "Invalid ext4 size" }
+    return Ext4Usage(size, size - free, free - count(8))
+}
+
 internal fun validateUmlDisk(file: File): Ext4State {
     val block = ByteBuffer.allocate(1024).order(ByteOrder.LITTLE_ENDIAN)
     RandomAccessFile(file, "r").use {

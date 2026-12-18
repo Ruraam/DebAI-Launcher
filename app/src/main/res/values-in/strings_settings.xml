@@ -117,6 +117,13 @@
     <string name="uml_memory_active">Aktif</string>
     <string name="uml_memory_low">Memori Android yang tersedia tidak cukup</string>
     <string name="uml_memory_running">Berlaku setelah Linux dihentikan</string>
+    <string name="uml_storage">Penyimpanan UML</string>
+    <string name="uml_storage_usage">%1$s terpakai · %2$s bebas</string>
+    <string name="uml_storage_android">%1$s bebas di Android</string>
+    <string name="uml_storage_running">Hentikan Linux dulu</string>
+    <string name="uml_storage_progress">Memperbesar… %1$s dari %2$s</string>
+    <string name="uml_storage_backup">Cadangan: %1$s</string>
+    <string name="uml_storage_failed">Gagal memperbesar</string>
     <string name="uml_ready">Siap</string>
     <string name="uml_stopping">Menghentikan</string>
     <string name="uml_proot_only">Hanya PRoot · widgets, Wayland, GPU</string>

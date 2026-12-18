@@ -117,6 +117,13 @@
     <string name="uml_memory_active">適用中</string>
     <string name="uml_memory_low">Android の空きメモリが不足しています</string>
     <string name="uml_memory_running">Linux 停止後に適用</string>
+    <string name="uml_storage">UML ストレージ</string>
+    <string name="uml_storage_usage">使用 %1$s · 空き %2$s</string>
+    <string name="uml_storage_android">Android の空き %1$s</string>
+    <string name="uml_storage_running">先に Linux を停止</string>
+    <string name="uml_storage_progress">拡張中… %1$s / %2$s</string>
+    <string name="uml_storage_backup">バックアップ: %1$s</string>
+    <string name="uml_storage_failed">拡張に失敗</string>
     <string name="uml_ready">準備完了</string>
     <string name="uml_stopping">停止中</string>
     <string name="uml_proot_only">PRoot のみ · widgets, Wayland, GPU</string>

@@ -132,6 +132,13 @@
     <string name="uml_memory_active">Đang dùng</string>
     <string name="uml_memory_low">Android không đủ bộ nhớ trống</string>
     <string name="uml_memory_running">Áp dụng sau khi dừng Linux</string>
+    <string name="uml_storage">Lưu trữ UML</string>
+    <string name="uml_storage_usage">đã dùng %1$s · trống %2$s</string>
+    <string name="uml_storage_android">trống trên Android %1$s</string>
+    <string name="uml_storage_running">Dừng Linux trước</string>
+    <string name="uml_storage_progress">Đang mở rộng… %1$s trên %2$s</string>
+    <string name="uml_storage_backup">Sao lưu: %1$s</string>
+    <string name="uml_storage_failed">Mở rộng thất bại</string>
     <string name="uml_ready">Sẵn sàng</string>
     <string name="uml_stopping">Đang dừng</string>
     <string name="uml_proot_only">Chỉ PRoot · widgets, Wayland, GPU</string>

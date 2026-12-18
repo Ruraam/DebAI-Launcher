@@ -2,6 +2,7 @@ package dev.omalauncher.ui.settings
 
 import dev.omalauncher.linux.umlDiagnostics
 import dev.omalauncher.linux.validateUmlDisk
+import dev.omalauncher.linux.ext4Usage
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlNetConfig
 import dev.omalauncher.linux.probeSupervisorDisk
@@ -50,6 +51,20 @@ class UmlDiskTest {
         .putInt(1028, 4).putShort(1080, 0xef53.toShort()).putInt(1120, 64).array()
 
     private fun reopen() = UmlDisk(folder.root) { _, _, _ -> }
+
+    @Test
+    fun usageCountsFreeAndReservedBlocks() {
+        val file = folder.newFile("usage.ext4").apply {
+            writeBytes(
+                ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN)
+                    .putInt(1028, 4).putInt(1032, 1).putInt(1036, 2).putShort(1080, 0xef53.toShort()).putInt(1120, 64).array(),
+            )
+        }
+        val usage = ext4Usage(file)
+        assertEquals(4096L, usage.size)
+        assertEquals(2048L, usage.used)
+        assertEquals(1024L, usage.available)
+    }
 
     @Test
     fun upgradesKeepLegacyGuestAndNeverRemoveImportResidue() {

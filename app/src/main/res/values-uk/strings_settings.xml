@@ -120,6 +120,13 @@
     <string name="uml_memory_active">Активно</string>
     <string name="uml_memory_low">Недостатньо вільної пам’яті Android</string>
     <string name="uml_memory_running">Застосовується після зупинки Linux</string>
+    <string name="uml_storage">Сховище UML</string>
+    <string name="uml_storage_usage">зайнято %1$s · вільно %2$s</string>
+    <string name="uml_storage_android">вільно в Android %1$s</string>
+    <string name="uml_storage_running">Спочатку зупиніть Linux</string>
+    <string name="uml_storage_progress">Розширення… %1$s з %2$s</string>
+    <string name="uml_storage_backup">Резервна копія: %1$s</string>
+    <string name="uml_storage_failed">Не вдалося розширити</string>
     <string name="uml_ready">Готово</string>
     <string name="uml_stopping">Зупинення</string>
     <string name="uml_proot_only">Лише PRoot · widgets, Wayland, GPU</string>
