@@ -18,6 +18,16 @@ guest distribution, mise and agent compatibility, services, files and
 Time Machine, clipboard, Wayland, audio, GPU and final migration. Track
 each gate in the [parity matrix](PARITY-MATRIX.md).
 
+## Backend18 and future performance work
+
+[Backend18](BACKEND18.md) connects the existing agent catalogue to UML.
+Keep authentication, terminal operation and successful requests as separate
+acceptance gates. A later ARM64 SMP audit should compare guest topology
+with Android scheduling, per-process affinity, PSS without double counting,
+throughput, interactive latency and thermal behaviour on identical workloads.
+The observed single logical guest CPU does not establish host CPU pinning.
+No kernel changes in Backend18.
+
 ## Earlier milestones and outstanding work
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,

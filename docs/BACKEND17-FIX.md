@@ -85,3 +85,12 @@ du stockage actif. Relancer une vérification manuelle en revenant sous UML,
 car le processus peut conserver son dernier bilan en mémoire.
 SHA-256 original identique avant et après
 `270eafcde6640359ae379a442a0029625b09e346517d34a9f70785639a644a0b`.
+
+## Confirmation du propriétaire
+
+Sur son Galaxy S24+, le propriétaire confirme le fonctionnement du centre
+graphique Debup et du bloc des mises à jour système sous UML. Il relève
+`nproc = 1`, architecture aarch64, Vendor ID User Mode Linux et virtualisation
+para. PRoot expose les 10 processeurs de l'Exynos 2400. La topologie visible
+dans Debian ne mesure pas l'affinité ni l'ordonnancement de tous les processus
+hôtes par Android. Elle ne démontre pas une limitation à un cœur physique.

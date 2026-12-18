@@ -1,7 +1,5 @@
 package dev.omalauncher.linux
 
-// Use the same shims in non-interactive jobs and the existing Ghostty PTY.
-// Never source an Android path, PRoot environment, token file or bwrap shim.
 internal const val UML_TOOL_ENV =
     "export HOME=/root XDG_CONFIG_HOME=/root/.config XDG_DATA_HOME=/root/.local/share " +
         "XDG_CACHE_HOME=/root/.cache XDG_STATE_HOME=/root/.local/state " +
@@ -28,7 +26,6 @@ internal fun umlAgentScript(agent: Agent, update: Boolean = false): String = bui
         val ready = own?.let { "test -f ~/${it.done}" } ?: "mise which ${agent.bin} >/dev/null 2>&1"
         appendLine("if $ready && command -v ${agent.bin} >/dev/null; then exit 0; fi")
     }
-    // Estimate only. The package manager also has to handle ENOSPC during download.
     val mib = when {
         own != null -> 2048
         agent.node -> 768

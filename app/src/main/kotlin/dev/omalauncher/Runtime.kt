@@ -398,6 +398,11 @@ class Runtime(
         if (started) return
         started = true
         scope.launch {
+            umlRuntime.state.collectLatest { phase ->
+                if (umlSelected && phase == UmlRuntime.Phase.Ready) umlAgents.discoverIfIdle()
+            }
+        }
+        scope.launch {
             withContext(Dispatchers.IO) {
                 launcherFiles.sync()
                 prootAgents.load()

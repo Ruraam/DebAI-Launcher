@@ -311,6 +311,16 @@ class AgentStore internal constructor(
     var detectionFailed by mutableStateOf(false)
         private set
 
+    internal suspend fun discoverIfIdle() {
+        val commands = guest ?: return
+        if (!operations.tryLock()) return
+        try {
+            refreshGuest(commands)
+        } finally {
+            operations.unlock()
+        }
+    }
+
     internal suspend fun detect() {
         val commands = guest ?: return
         operations.withLock { refreshGuest(commands) }
