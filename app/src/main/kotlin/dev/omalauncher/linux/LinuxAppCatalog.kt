@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class LinuxAppCatalog(
+internal class LinuxAppCatalog(
     private val context: Context,
     private val proot: Proot,
     private val guestFiles: () -> GuestFiles,

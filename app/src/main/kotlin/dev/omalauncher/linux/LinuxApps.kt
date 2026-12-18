@@ -17,10 +17,10 @@ fun LinuxApp.matches(appId: String): Boolean {
 
 private val FIELD_CODE = Regex("%[fFuUdDnNickvm]")
 
-private const val DESKTOP_LIMIT = 256 * 1024
+private const val DESKTOP_LIMIT = 256L * 1024
 
 /** A user entry replaces the system one with the same file name (XDG), so a NoDisplay=true file in ~/.local/share/applications hides a package's entry. */
-suspend fun loadLinuxApps(
+internal suspend fun loadLinuxApps(
     files: GuestFiles,
     applications: String,
 ): List<LinuxApp> {
@@ -75,12 +75,12 @@ private fun iconCandidates(icon: String): List<String> =
             "root/.local/share/icons/hicolor/scalable/apps/$icon.svg"
     }
 
-suspend fun resolveLinuxIcon(
+internal suspend fun resolveLinuxIcon(
     files: GuestFiles,
     icon: String,
 ): String? = files.firstExisting(iconCandidates(icon))
 
-suspend fun resolveLinuxIcon(
+internal suspend fun resolveLinuxIcon(
     files: GuestFiles,
     icons: List<String>,
 ): String? = files.firstExisting(icons.flatMap(::iconCandidates))
