@@ -3,6 +3,7 @@
 use strict;
 use warnings;
 use IO::Handle;
+use Socket qw(AF_UNIX SOCK_DGRAM sockaddr_un);
 use IO::Select;
 use POSIX;
 use Fcntl qw(O_NONBLOCK);
@@ -71,7 +72,8 @@ sub default_env {
         LOGNAME => "root",
         LANG => "C.UTF-8",
         TERM => "xterm-256color",
-        PATH => "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/.local/bin:/root/.local/share/mise/shims",
+        BROWSER => "/usr/lib/debai/bin/xdg-open",
+        PATH => "/usr/lib/debai/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/.local/bin:/root/.local/share/mise/shims",
         DBUS_SESSION_BUS_ADDRESS => "unix:path=/run/user/0/bus",
         WAYLAND_DISPLAY => "wayland-0",
         XDG_RUNTIME_DIR => "/run/user/0",
@@ -285,6 +287,18 @@ sub handle_frame {
     }
 }
 
+my $open_path = "/run/user/0/debai-open.sock";
+my $browser;
+if (defined $ARGV[0] && -d "/run/user/0") {
+    unlink $open_path if -S $open_path;
+    if (socket($browser, AF_UNIX, SOCK_DGRAM, 0) && bind($browser, sockaddr_un($open_path))) {
+        chmod 0600, $open_path;
+        $sel->add($browser);
+    } else {
+        undef $browser;
+    }
+}
+
 emit({ t => "hello", v => 1 });
 set_nonblock(\*STDIN);
 $sel->add(\*STDIN);
@@ -303,6 +317,13 @@ while (1) {
     my @ready = @{$reads || []};
     for my $fh (@ready) {
         next unless defined fileno($fh);
+        if ($browser && fileno($fh) == fileno($browser)) {
+            my $url = "";
+            if (defined recv($fh, $url, 8193, 0) && length($url) <= 8192) {
+                frame("browser", undef, $url);
+            }
+            next;
+        }
         if (fileno($fh) == fileno(\*STDIN)) {
             my $chunk = "";
             my $n = sysread($fh, $chunk, 8192);

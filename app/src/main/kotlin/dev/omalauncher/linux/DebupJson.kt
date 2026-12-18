@@ -103,7 +103,10 @@ internal object DebupJson {
         return ((root["plan"] as? Map<*, *>)?.get("transaction_id") as? String)?.takeIf { it.isNotEmpty() }
     }
 
-    fun eventText(line: String): String {
+    private val controls = Regex("""\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))""")
+
+    fun eventText(raw: String): String {
+        val line = controls.replace(raw, "").trimEnd('\r').substringAfterLast('\r')
         val parsed = runCatching { Parser(line).parse() }.getOrNull() as? Map<*, *> ?: return line
         parsed["event"]?.let { return "debup: ${parsed["stage"] ?: it}" }
         if ((parsed["schema"] as? Number)?.toLong() == 1L) {

@@ -12,6 +12,7 @@ internal class UmlBackend(
     private val sendFrame: (String) -> Unit,
     private val onOutput: (id: String, stream: String, text: String) -> Unit = { _, _, _ -> },
 ) {
+    var onBrowser: (String) -> Unit = {}
     private val commands = ConcurrentHashMap<String, (String, ByteArray) -> Unit>()
     private val streams = ConcurrentHashMap<String, (ByteArray) -> Unit>()
     @Volatile var disconnected = false
@@ -187,6 +188,15 @@ internal class UmlBackend(
             "hello" -> {
                 if (frame.opt("v") == 1) hello.complete(Unit)
                 else hello.completeExceptionally(IllegalStateException("Unsupported UML protocol"))
+            }
+            "browser" -> {
+                if (disconnected || !hello.isDone || hello.isCompletedExceptionally) return true
+                val data = field("data")?.takeIf { it.length <= 10924 } ?: return true
+                val url = runCatching { Base64.getDecoder().decode(data).decodeToString(throwOnInvalidSequence = true) }.getOrNull() ?: return true
+                val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return true
+                if (uri.scheme in setOf("https", "http") && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null) {
+                    runCatching { onBrowser(url) }
+                }
             }
             "pong" -> pings.remove(id)?.complete(Unit)
             "bye" -> {

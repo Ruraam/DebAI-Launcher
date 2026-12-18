@@ -8,6 +8,25 @@ import java.util.Base64
 import java.util.concurrent.TimeUnit
 
 class UmlBackendTest {
+    @Test
+    fun browserFramesRequireHelloAndWebUrls() {
+        val opened = mutableListOf<String>()
+        val backend = UmlBackend({})
+        backend.onBrowser = { opened.add(it) }
+        fun request(url: String) {
+            val encoded = Base64.getEncoder().encodeToString(url.toByteArray())
+            backend.onLine(frame("""{"t":"browser","data":"$encoded"}"""))
+        }
+        request("https://example.org/before")
+        backend.onLine(frame("""{"t":"hello","v":1}"""))
+        request("file:///etc/hosts")
+        request("https://user@example.org/")
+        request("intent://example.org/")
+        request("https://example.org/")
+        assertEquals(listOf("https://example.org/"), opened)
+    }
+
+
     private fun decodeFrame(line: String): String {
         assertTrue(line.startsWith("@@"))
         return Base64.getDecoder().decode(line.substring(2).trim()).decodeToString()

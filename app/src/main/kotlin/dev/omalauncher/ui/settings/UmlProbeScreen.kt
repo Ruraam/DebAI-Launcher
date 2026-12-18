@@ -1,6 +1,7 @@
 package dev.omalauncher.ui.settings
 
 import android.content.Context
+import dev.omalauncher.system.openUrl
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.LocalSocket
@@ -603,7 +604,7 @@ private fun runUmlBoot(
                 }
             },
             onOutput = { id, stream, text ->
-                text.split('\n').forEach { part ->
+                if (mode != ProbeMode.TERMINAL) text.split('\n').forEach { part ->
                     val clean = part.trimEnd('\r')
                     if (clean.isNotEmpty()) log("BACKEND $stream $id $clean")
                 }
@@ -615,6 +616,7 @@ private fun runUmlBoot(
     val seenLines = java.util.Collections.synchronizedList(mutableListOf<String>())
     if (backend != null && supervisorSock != null) {
         val backendClient = backend
+        if (mode == ProbeMode.TERMINAL) backendClient.onBrowser = { url -> context.openUrl(url) }
         val sockPath = supervisorSock.absolutePath
         thread {
             var connectedSocket: LocalSocket? = null
@@ -662,10 +664,7 @@ private fun runUmlBoot(
                     if (line == "@OK") ack.release() else backendClient.onLine(line.trimEnd('\r'))
                 }
             } catch (e: Exception) {
-                log("BACKEND_TRANSPORT ${e.stackTraceToString()}")
-                if (e is java.util.regex.PatternSyntaxException) {
-                    log("BACKEND_PATTERN ${e.pattern} index=${e.index}")
-                }
+                log("BACKEND_TRANSPORT ${e.javaClass.simpleName}")
             } finally {
                 backendClient.disconnect()
                 runCatching { socket.close() }
@@ -830,7 +829,7 @@ internal fun markerEmitted(lines: Collection<String>, marker: String): Boolean =
     }
 }
 
-private const val SUPERVISOR_VERSION = "0.1.7"
+private const val SUPERVISOR_VERSION = "0.1.8"
 
 internal fun supervisorLaunchLine(device: String): String =
     "/usr/lib/debai/uml-supervisor.pl $device > /tmp/supervisor.out 2> /tmp/supervisor.err & " +

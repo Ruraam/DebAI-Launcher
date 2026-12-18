@@ -6,6 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DebupJsonTest {
+    @Test
+    fun progressKeepsIndentationAndLatestRedraw() {
+        assertEquals("  95%", DebupJson.eventText("10%\r  \u001b[32m95%\u001b[0m\r"))
+    }
+
     private val fixture =
         """
         {"schema":1,"command":"search","query":"fastfetch","source":"all","complete":true,"errors":[],"results":[
