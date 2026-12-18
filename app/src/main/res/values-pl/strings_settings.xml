@@ -143,6 +143,6 @@
     <string name="uml_probe_backend_test">Przetestuj stały backend w jednym uruchomieniu</string>
     <string name="uml_growth_size">Pojemność %1$d GiB</string>
     <string name="uml_growth_apply">Powiększ do %1$d GiB</string>
-    <string name="uml_growth_note">Kopia zapasowa zostanie zachowana. W Debianie uruchom apt install e2fsprogs.</string>
+    <string name="uml_growth_note">Kopia zapasowa zostanie zachowana.</string>
     <string name="uml_growth_busy">Powiększanie dysku…</string>
 </resources>

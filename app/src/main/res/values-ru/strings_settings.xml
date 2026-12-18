@@ -127,6 +127,6 @@
     <string name="uml_probe_backend_test">Проверить постоянный бэкенд за одну загрузку</string>
     <string name="uml_growth_size">Ёмкость %1$d GiB</string>
     <string name="uml_growth_apply">Увеличить до %1$d GiB</string>
-    <string name="uml_growth_note">Резервная копия сохранится. В Debian выполните apt install e2fsprogs.</string>
+    <string name="uml_growth_note">Резервная копия сохранится.</string>
     <string name="uml_growth_busy">Расширение диска…</string>
 </resources>

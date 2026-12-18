@@ -16,9 +16,11 @@ internal fun umlKernelCommand(
     supervisorSock: File? = null,
     initMedia: File? = null,
     growthCopy: File? = null,
+    rootReadOnly: Boolean = false,
 ): ProcessBuilder {
     require(supervisorSock == null || net != null) { "supervisor launcher needs a network config" }
     require(growthCopy == null || (net == null && readOnlyMedia == null && supervisorMedia == null && initMedia == null && growthCopy != rootfs))
+    require(!rootReadOnly || growthCopy == null) { "rootReadOnly applies to the maintenance-less boot" }
     val hostRoot = File(dir, "hostfs")
     val tmp = File(dir, "tmp")
     for (folder in listOf(hostRoot, tmp)) {
@@ -30,9 +32,9 @@ internal fun umlKernelCommand(
         File(nativeDir, "libuml.so").absolutePath,
         "mem=256M",
         "stub_exe=${File(nativeDir, "libumlstub.so").absolutePath}",
-        if (growthCopy == null) "ubd0=${rootfs.absolutePath}" else "ubd0r=${rootfs.absolutePath}",
+        if (!rootReadOnly && growthCopy == null) "ubd0=${rootfs.absolutePath}" else "ubd0r=${rootfs.absolutePath}",
         "root=/dev/ubda",
-        if (growthCopy == null) "rw" else "ro",
+        if (rootReadOnly || growthCopy != null) "ro" else "rw",
         "init=/bin/sh",
         "con=null",
         "con0=fd:0,fd:1",
@@ -41,6 +43,8 @@ internal fun umlKernelCommand(
     if (growthCopy != null) {
         kernel.add("rootflags=noload")
         kernel.add("ubd1=${growthCopy.absolutePath}")
+    } else if (rootReadOnly) {
+        kernel.add("rootflags=noload")
     }
     if (readOnlyMedia != null) kernel.add("ubd1r=${readOnlyMedia.absolutePath}")
     if (supervisorMedia != null) kernel.add("ubd2r=${supervisorMedia.absolutePath}")

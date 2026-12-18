@@ -4,7 +4,7 @@
 
 [Backend14 at `3df86bf2`](BACKEND14.md) is the experimental baseline for
 the scenarios validated on the Galaxy S24+. PRoot remains the stable default.
-The following work is planned.
+[Backend15](BACKEND15.md) implements the build checks and storage path in items 1 and 2. Full lifecycle validation remains open. Items 3–6 are deferred.
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,
    ACLs, extended attributes and capabilities across image creation, import,

@@ -40,6 +40,8 @@ import dev.omalauncher.linux.UmlNetConfig
 import dev.omalauncher.linux.GIB
 import dev.omalauncher.linux.grow
 import dev.omalauncher.linux.resizeOffline
+import dev.omalauncher.linux.ensureE2fsprogs
+import dev.omalauncher.linux.sourceHasE2fsprogs
 import dev.omalauncher.linux.parsePssKb
 import dev.omalauncher.linux.probeDebupDisk
 import dev.omalauncher.linux.probePackageDisk
@@ -183,6 +185,7 @@ fun UmlProbeScreen(
         Probe.scope.launch {
             try {
                 log("UML_GROW_BEGIN GiB=$gib")
+                val native = File(context.applicationInfo.nativeLibraryDir)
                 val backup = disk.grow(gib, { parent ->
                     val fd = Os.open(parent.absolutePath, OsConstants.O_RDONLY, 0)
                     try {
@@ -190,8 +193,15 @@ fun UmlProbeScreen(
                     } finally {
                         Os.close(fd)
                     }
+                }, prepare = { working ->
+                    if (!sourceHasE2fsprogs(native, dir, working, ::log)) {
+                        val cm = context.getSystemService(ConnectivityManager::class.java)
+                        val dns = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
+                            ?.mapNotNull { it.hostAddress }.orEmpty()
+                        ensureE2fsprogs(native, dir, working, selectGuestDns(dns), ::log)
+                    }
                 }) { source, copy ->
-                    resizeOffline(File(context.applicationInfo.nativeLibraryDir), dir, source, copy, ::log)
+                    resizeOffline(native, dir, source, copy, ::log)
                 }
                 log("UML_GROW_OK bytes=${disk.target.length()} backup=$backup")
             } catch (e: Exception) {

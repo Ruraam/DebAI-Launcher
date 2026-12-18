@@ -27,7 +27,7 @@ class UmlGrowthTest {
     fun onlyVerifiedGrowthPublishesAndRetainsOriginal() {
         val disk = disk()
         val before = disk.target.readBytes()
-        org.junit.Assume.assumeTrue(folder.root.usableSpace > 3 * GIB)
+        assertTrue(folder.root.usableSpace > 3 * GIB)
         val backup = disk.grow(2, {}) { original, copy ->
             assertEquals(2 * GIB, copy.length())
             assertArrayEquals(before, original.readBytes())
@@ -65,5 +65,33 @@ class UmlGrowthTest {
         assertTrue("ro" in args && "rootflags=noload" in args)
         assertFalse("rw" in args)
         assertTrue(runCatching { umlKernelCommand(folder.root, folder.root, source, growthCopy = source) }.isFailure)
+    }
+
+    @Test
+    fun failedPreparationOnlyTouchesPrivateCopy() {
+        val disk = disk()
+        val before = disk.target.readBytes()
+        var prepared = false
+        val error = runCatching {
+            disk.grow(2, {}, prepare = { working ->
+                assertFalse(working == disk.target)
+                assertTrue(runCatching { disk.exclusive {} }.isFailure)
+                working.writeText("interrupted apt")
+                prepared = true
+                error("APT failed")
+            }) { _, _ -> error("resize called") }
+        }.exceptionOrNull()
+        assertTrue(prepared)
+        assertEquals("APT failed", error?.message)
+        assertArrayEquals(before, disk.target.readBytes())
+        assertFalse(File(folder.root, "debian13.growing").exists())
+    }
+
+    @Test
+    fun probeProtectsBlockDeviceAndMount() {
+        val source = folder.newFile()
+        val args = umlKernelCommand(folder.root, folder.root, source, rootReadOnly = true).command()
+        assertTrue("ubd0r=${source.absolutePath}" in args && "ro" in args && "rootflags=noload" in args)
+        assertFalse("ubd0=${source.absolutePath}" in args)
     }
 }

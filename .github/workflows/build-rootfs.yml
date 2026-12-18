@@ -17,6 +17,9 @@ on:
     paths:
       - "scripts/build-debian-rootfs.sh"
       - "scripts/build-uml-image.sh"
+      - "scripts/pack-rootfs.sh"
+      - "scripts/*rootfs-metadata.*"
+      - "guest/uml/repair-man-v1"
       - ".github/workflows/build-rootfs.yml"
 
 permissions:

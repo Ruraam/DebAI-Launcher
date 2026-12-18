@@ -141,6 +141,6 @@
     <string name="uml_probe_backend_test">Test permanent backend in one boot</string>
     <string name="uml_growth_size">Capacity %1$d GiB</string>
     <string name="uml_growth_apply">Grow to %1$d GiB</string>
-    <string name="uml_growth_note">A backup will be kept. Requires apt install e2fsprogs in Debian.</string>
+    <string name="uml_growth_note">A backup will be kept. If needed, APT will install e2fsprogs on a copy using the network.</string>
     <string name="uml_growth_busy">Growing the disk…</string>
 </resources>

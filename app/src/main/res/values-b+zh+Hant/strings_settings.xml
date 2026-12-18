@@ -124,6 +124,6 @@
     <string name="uml_probe_backend_test">在一次啟動中測試常駐後端</string>
     <string name="uml_growth_size">容量 %1$d GiB</string>
     <string name="uml_growth_apply">擴充至 %1$d GiB</string>
-    <string name="uml_growth_note">將保留備份。請在 Debian 中執行 apt install e2fsprogs。</string>
+    <string name="uml_growth_note">將保留備份。</string>
     <string name="uml_growth_busy">正在擴充磁碟…</string>
 </resources>

@@ -144,6 +144,6 @@
     <string name="uml_probe_backend_test">اختبار الواجهة الخلفية الدائمة في إقلاع واحد</string>
     <string name="uml_growth_size">السعة %1$d GiB</string>
     <string name="uml_growth_apply">توسيع إلى %1$d GiB</string>
-    <string name="uml_growth_note">ستُحفظ نسخة احتياطية. يلزم تشغيل apt install e2fsprogs في Debian.</string>
+    <string name="uml_growth_note">ستُحفظ نسخة احتياطية.</string>
     <string name="uml_growth_busy">جارٍ توسيع القرص…</string>
 </resources>

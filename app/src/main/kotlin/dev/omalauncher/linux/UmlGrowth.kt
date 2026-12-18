@@ -12,25 +12,31 @@ import kotlin.concurrent.thread
 
 internal const val GIB = 1073741824L
 
-internal fun umlGrowthScript(): String = """
+private val maintenanceHeader = """
     stty -echo; PS1=''
     export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     mount -t proc proc /proc
-    if ! command -v e2fsck || ! command -v resize2fs; then
-      echo
-      echo UML_NEEDS_E2FSPROGS
-    elif grep -q ' / ext4 ro,' /proc/mounts && test -b /dev/ubdb &&
+    readonly_root() {
+      test "$(blockdev --getro /dev/ubda)" = 1 && grep -q ' / ext4 ro,' /proc/mounts
+    }
+    tools_ok() {
+      e2fsck -V && resize2fs -P /dev/ubda
+    }
+""".trimIndent() + "\n"
+
+private const val POWER_OFF = "sync\nperl -e 'syscall(142,0xfee1dead,0x28121969,0x4321fedc,0)'\n"
+
+internal fun umlGrowthScript(): String = maintenanceHeader + """
+    if readonly_root && test -b /dev/ubdb &&
       e2fsck -fn /dev/ubdb && e2fsck -fp /dev/ubdb &&
       resize2fs /dev/ubdb && sync && e2fsck -fn /dev/ubdb; then
       echo
       echo UML_GROW_CHECKED
     fi
-    sync
-    perl -e 'syscall(142,0xfee1dead,0x28121969,0x4321fedc,0)'
-""".trimIndent() + "\n"
+""".trimIndent() + "\n" + POWER_OFF
 
-internal fun resizeOffline(native: File, dir: File, source: File, copy: File, log: (String) -> Unit) {
-    val process = umlKernelCommand(native, dir, source, growthCopy = copy).start()
+private fun maintenance(command: ProcessBuilder, script: String, log: (String) -> Unit): Set<String> {
+    val process = command.start()
     val markers = mutableSetOf<String>()
     val reader = thread {
         process.inputStream.bufferedReader().useLines { lines ->
@@ -42,17 +48,62 @@ internal fun resizeOffline(native: File, dir: File, source: File, copy: File, lo
         }
     }
     try {
-        process.outputStream.write(umlGrowthScript().toByteArray())
+        process.outputStream.write(script.toByteArray())
         process.outputStream.flush()
-        check(process.waitFor(300, TimeUnit.SECONDS)) { "UML storage timeout" }
+        check(process.waitFor(660, TimeUnit.SECONDS)) { "UML storage timeout" }
         reader.join()
-        check("UML_NEEDS_E2FSPROGS" !in markers) { "Debian: apt install e2fsprogs" }
-        check(process.exitValue() == 0 && "UML_GROW_CHECKED" in markers && "reboot: Power down" in markers) {
-            "UML storage verification failed"
-        }
+        check(process.exitValue() == 0 && "reboot: Power down" in markers) { "UML maintenance shutdown failed" }
+        return markers
     } finally {
         if (process.isAlive) process.destroyForcibly().waitFor()
     }
+}
+
+internal fun sourceHasE2fsprogs(native: File, dir: File, source: File, log: (String) -> Unit): Boolean {
+    val script = maintenanceHeader + """
+        if readonly_root; then
+          echo
+          echo UML_SOURCE_RO
+          if tools_ok; then echo UML_TOOLS_OK; else echo UML_TOOLS_MISSING; fi
+        fi
+    """.trimIndent() + "\n" + POWER_OFF
+    val markers = maintenance(umlKernelCommand(native, dir, source, rootReadOnly = true), script, log)
+    check("UML_SOURCE_RO" in markers && ("UML_TOOLS_OK" in markers || "UML_TOOLS_MISSING" in markers))
+    return "UML_TOOLS_OK" in markers
+}
+
+internal fun ensureE2fsprogs(native: File, dir: File, copy: File, net: UmlNetConfig, log: (String) -> Unit) {
+    val script = maintenanceHeader + """
+        export HOME=/root DEBIAN_FRONTEND=noninteractive
+        mount -t sysfs sysfs /sys
+        mkdir -p /dev/pts
+        mount -t devpts devpts /dev/pts
+        apt4() {
+          timeout 300 apt-get -o Acquire::ForceIPv4=true -o Acquire::Languages=none -o Acquire::GzipIndexes=true \
+            -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= -o APT::Update::Error-Mode=any "${'$'}@" </dev/null
+        }
+        if mount -t tmpfs -o size=64m tmpfs /var/lib/apt/lists &&
+           cp -L /etc/resolv.conf /dev/uml-resolv && mount --bind /dev/uml-resolv /etc/resolv.conf; then
+        (
+        ${umlNetConfigScript(net, diagnostics = false)}
+        ) </dev/null
+        if apt4 update && apt4 --no-remove --no-install-recommends -y --reinstall install e2fsprogs &&
+           tools_ok; then echo UML_TOOLS_INSTALLED; fi
+        umount /etc/resolv.conf
+        umount /var/lib/apt/lists
+        fi
+        sync
+        mount -n -o remount,ro /dev/ubda / && grep -q ' / ext4 ro,' /proc/mounts && echo UML_COPY_RO
+    """.trimIndent() + "\n" + POWER_OFF
+    val markers = maintenance(umlKernelCommand(native, dir, copy, net = net), script, log)
+    check("UML_TOOLS_INSTALLED" in markers && "UML_COPY_RO" in markers && validateUmlDisk(copy).clean) {
+        "UML e2fsprogs installation failed"
+    }
+}
+
+internal fun resizeOffline(native: File, dir: File, source: File, copy: File, log: (String) -> Unit) {
+    val command = umlKernelCommand(native, dir, source, growthCopy = copy)
+    check("UML_GROW_CHECKED" in maintenance(command, umlGrowthScript(), log))
 }
 
 private fun sparseCopy(source: File, copy: File, size: Long) {
@@ -77,6 +128,7 @@ private fun sparseCopy(source: File, copy: File, size: Long) {
 internal fun UmlDisk.grow(
     gib: Int,
     syncDir: (File) -> Unit,
+    prepare: ((File) -> Unit)? = null,
     resize: (File, File) -> Unit,
 ): File = exclusive {
     val source = target
@@ -88,8 +140,21 @@ internal fun UmlDisk.grow(
     check(parent.usableSpace >= size + source.length() + 256L * 1048576) { "Insufficient Android storage" }
     check(copy.createNewFile()) { "Inspect interrupted growth: $copy" }
     try {
-        sparseCopy(source, copy, size)
-        resize(source, copy)
+        if (prepare == null) {
+            sparseCopy(source, copy, size)
+            resize(source, copy)
+        } else {
+            val root = File.createTempFile("uml-tools-", ".ext4", parent)
+            try {
+                sparseCopy(source, root, source.length())
+                prepare(root)
+                check(validateUmlDisk(root).clean)
+                sparseCopy(root, copy, size)
+                resize(root, copy)
+            } finally {
+                root.delete()
+            }
+        }
         check(copy.length() == size && validateUmlDisk(copy).clean)
         RandomAccessFile(copy, "rw").use { it.fd.sync() }
         val backup = File.createTempFile("debian13.before-${source.length()}-", ".ext4", parent)

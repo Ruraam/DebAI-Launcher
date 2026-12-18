@@ -23,3 +23,15 @@ archive=debian-trixie-arm64.tar.gz
 "$scripts/pack-rootfs.sh" tree "$archive"
 sha256sum "$archive" > "$archive.sha256"
 ROOTFS_VERSION=1 "$scripts/build-uml-image.sh" .
+mkdir -p /var/cache/man
+mkdir -m 755 cache
+touch cache/untouched
+unshare --mount --propagation private bash -eu -c '
+    mount --bind "$PWD/cache" /var/cache/man
+    "$1" --audit
+    test "$(stat -c %u:%g cache)" = 0:0
+    "$1" --apply
+    "$1" --apply
+    test "$(stat -c %U:%G cache)" = man:man
+    test "$(stat -c %u:%g cache/untouched)" = 0:0
+' bash "$scripts/../guest/uml/repair-man-v1"

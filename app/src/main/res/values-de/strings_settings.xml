@@ -133,6 +133,6 @@
     <string name="uml_probe_backend_test">Dauer-Backend in einem Start testen</string>
     <string name="uml_growth_size">Kapazität %1$d GiB</string>
     <string name="uml_growth_apply">Vergrößern auf %1$d GiB</string>
-    <string name="uml_growth_note">Eine Sicherung bleibt erhalten. In Debian ist apt install e2fsprogs erforderlich.</string>
+    <string name="uml_growth_note">Eine Sicherung bleibt erhalten.</string>
     <string name="uml_growth_busy">Datenträger wird vergrößert…</string>
 </resources>

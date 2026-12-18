@@ -125,6 +125,6 @@
     <string name="uml_probe_backend_test">Kalıcı arka ucu tek açılışta test et</string>
     <string name="uml_growth_size">Kapasite %1$d GiB</string>
     <string name="uml_growth_apply">Genişlet %1$d GiB</string>
-    <string name="uml_growth_note">Yedek saklanır. Debian içinde apt install e2fsprogs komutunu çalıştırın.</string>
+    <string name="uml_growth_note">Yedek saklanır.</string>
     <string name="uml_growth_busy">Disk genişletiliyor…</string>
 </resources>

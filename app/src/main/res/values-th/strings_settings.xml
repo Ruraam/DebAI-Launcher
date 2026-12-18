@@ -120,6 +120,6 @@
     <string name="uml_probe_backend_test">ทดสอบแบ็กเอนด์ถาวรในครั้งเดียว</string>
     <string name="uml_growth_size">ความจุ %1$d GiB</string>
     <string name="uml_growth_apply">ขยายเป็น %1$d GiB</string>
-    <string name="uml_growth_note">ระบบจะเก็บสำเนาสำรองไว้ ให้เรียกใช้ apt install e2fsprogs ใน Debian</string>
+    <string name="uml_growth_note">ระบบจะเก็บสำเนาสำรองไว้</string>
     <string name="uml_growth_busy">กำลังขยายดิสก์…</string>
 </resources>

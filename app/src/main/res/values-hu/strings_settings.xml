@@ -121,6 +121,6 @@
     <string name="uml_probe_backend_test">Teszteld az állandó háttérrendszert egyetlen indításban</string>
     <string name="uml_growth_size">Kapacitás %1$d GiB</string>
     <string name="uml_growth_apply">Bővítés %1$d GiB</string>
-    <string name="uml_growth_note">A biztonsági másolat megmarad. Debian alatt szükséges az apt install e2fsprogs parancs.</string>
+    <string name="uml_growth_note">A biztonsági másolat megmarad.</string>
     <string name="uml_growth_busy">Lemez bővítése…</string>
 </resources>
