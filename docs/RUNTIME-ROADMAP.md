@@ -1,10 +1,9 @@
 # Runtime roadmap — embedded kernel without PRoot
 
-## Backend15 priorities, in order
+## Backend16 priorities
 
-[Backend14 at `3df86bf2`](BACKEND14.md) is the experimental baseline for
-the scenarios validated on the Galaxy S24+. PRoot remains the stable default.
-[Backend15](BACKEND15.md) implements the build checks and storage path in items 1 and 2. Full lifecycle validation remains open. Items 3–6 are deferred.
+[Backend15 at e4cbe65f](BACKEND15.md) is the experimental baseline for the scenarios validated on the Galaxy S24+. PRoot remains the default. Backend16 addresses item 3 and the terminal lifecycle portion of item 4. Items 5 and 6 remain deferred.
+
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,
    ACLs, extended attributes and capabilities across image creation, import,

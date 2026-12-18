@@ -132,6 +132,79 @@ private fun auditDisk(dir: File, event: String, log: (String) -> Unit) {
     log("UML disk fds=$open")
 }
 
+internal fun startUmlTerminal(context: Context, runtime: UmlRuntime) {
+    check(!Probe.running && !Probe.growing && Probe.transfer == null) { "UML disk busy" }
+    Probe.debian = true
+    launchBoot(context, runtime, true, ProbeMode.TERMINAL)
+}
+
+private fun launchBoot(context: Context, runtime: UmlRuntime, useDebian: Boolean, mode: ProbeMode) {
+    val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
+    val logFile = File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() }
+    val disk = UmlDisk(dir) { _, _, _ -> }
+    val version = runCatching { disk.version.readText() }.getOrNull() ?: "ext4"
+    fun log(line: String) = Probe.log(logFile, line)
+
+    if (logFile.length() > 4194304L) {
+        val old = File(logFile.path + ".old")
+        old.delete()
+        logFile.renameTo(old)
+    }
+    Probe.supervised = mode.supervised
+    Probe.running = true
+    Probe.scope.launch {
+        var failed = true
+        try {
+            log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version mode=$mode")
+            disk.exclusive {
+                if (mode == ProbeMode.TERMINAL) {
+                    check(disk.target.isFile) { "Missing Debian image" }
+                    if (runtime.phase == UmlRuntime.Phase.Stopping) return@exclusive
+                }
+                if (useDebian) auditDisk(dir, "boot", ::log)
+                val media = if ((mode == ProbeMode.DIAGNOSTICS || mode == ProbeMode.NET) && useDebian) {
+                    runCatching { probeDebupDisk(dir) }
+                        .onFailure { log("Debup: ${it.message}") }.getOrNull()
+                } else {
+                    null
+                }
+                val net = if (mode == ProbeMode.NET || mode.supervised) {
+                    val cm = context.getSystemService(ConnectivityManager::class.java)
+                    val servers = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
+                        ?.mapNotNull { it.hostAddress }.orEmpty()
+                    selectGuestDns(servers)
+                } else {
+                    null
+                }
+                val extra = when {
+                    mode == ProbeMode.NET && useDebian && net != null ->
+                        umlNetConfigScript(net) + umlDiagnostics(media != null) + umlOnlineScript(media != null)
+                    mode == ProbeMode.DIAGNOSTICS && useDebian -> umlDiagnostics(media != null)
+                    else -> ""
+                }
+                try {
+                    runUmlBoot(context.applicationContext, runtime, useDebian, disk.target, media, extra, net, mode, { Probe.logLines(logFile, it) }, ::log) { Probe.proc = it }
+                    failed = false
+                } finally {
+                    Probe.proc?.let { process ->
+                        if (process.isAlive) {
+                            process.destroyForcibly()
+                            process.waitFor()
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            log(e.stackTraceToString())
+        } finally {
+            Probe.proc = null
+            if (mode.supervised) runtime.finish(failed)
+            Probe.running = false
+        }
+    }
+}
+
+
 @Composable
 fun UmlProbeScreen(
     runtime: Runtime,
@@ -140,6 +213,7 @@ fun UmlProbeScreen(
     val context = LocalContext.current
     val dir = remember { File(context.filesDir, "uml-probe").apply { mkdirs() } }
     val logFile = remember { File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() } }
+    var automatic by remember { mutableStateOf(runtime.umlRuntime.onDemand) }
     val debian = Probe.debian
     val busy = Probe.running || Probe.growing || Probe.transfer != null
     val disk = remember(dir) { UmlDisk(dir) { _, _, _ -> } }
@@ -214,50 +288,8 @@ fun UmlProbeScreen(
 
     fun boot(mode: ProbeMode = ProbeMode.NORMAL) {
         if (Probe.running || Probe.growing || Probe.transfer != null || (debian && !ready)) return
-        if (logFile.length() > 4194304L) {
-            val old = File(logFile.path + ".old")
-            old.delete()
-            logFile.renameTo(old)
-        }
-        val useDebian = debian
-        if (mode.supervised) runtime.umlRuntime.begin()
-        Probe.supervised = mode.supervised
-        Probe.running = true
-        Probe.scope.launch {
-            try {
-                log("BOOT ${System.currentTimeMillis()} Debian=$useDebian version=$version mode=$mode")
-                disk.exclusive {
-                    if (useDebian) audit("boot")
-                    val media = if ((mode == ProbeMode.DIAGNOSTICS || mode == ProbeMode.NET) && useDebian) {
-                        runCatching { probeDebupDisk(dir) }
-                            .onFailure { log("Debup: ${it.message}") }.getOrNull()
-                    } else {
-                        null
-                    }
-                    val net = if (mode == ProbeMode.NET || mode.supervised) {
-                        val cm = context.getSystemService(ConnectivityManager::class.java)
-                        val servers = cm?.activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }
-                            ?.mapNotNull { it.hostAddress }.orEmpty()
-                        selectGuestDns(servers)
-                    } else {
-                        null
-                    }
-                    val extra = when {
-                        mode == ProbeMode.NET && useDebian && net != null ->
-                            umlNetConfigScript(net) + umlDiagnostics(media != null) + umlOnlineScript(media != null)
-                        mode == ProbeMode.DIAGNOSTICS && useDebian -> umlDiagnostics(media != null)
-                        else -> ""
-                    }
-                    runUmlBoot(context.applicationContext, runtime.umlRuntime, useDebian, disk.target, media, extra, net, mode, { Probe.logLines(logFile, it) }, ::log) { Probe.proc = it }
-                }
-            } catch (e: Exception) {
-                log(e.stackTraceToString())
-            } finally {
-                if (mode.supervised) runtime.umlRuntime.finish()
-                Probe.proc = null
-                Probe.running = false
-            }
-        }
+        if (mode.supervised) runtime.umlRuntime.begin(terminal = mode == ProbeMode.TERMINAL)
+        launchBoot(context.applicationContext, runtime.umlRuntime, debian, mode)
     }
 
     val keys = Modifier.takesPassedKeys().passesKeys()
@@ -329,6 +361,11 @@ fun UmlProbeScreen(
                 if (debian) {
                     BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(ProbeMode.DIAGNOSTICS) }
                     BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
+                    BracketAction("Auto · " + if (automatic) "UML" else "PRoot", if (automatic) Palette.accent else Palette.muted, keys) {
+                        automatic = !automatic
+                        runtime.umlRuntime.onDemand = automatic
+                        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("onDemand", automatic).apply()
+                    }
                     BracketAction(stringResource(R.string.activity_terminal) + " · UML", Palette.accent, keys) { boot(ProbeMode.TERMINAL) }
                     BracketAction(stringResource(R.string.uml_probe_backend_test), Palette.accent, keys) { boot(ProbeMode.BACKEND) }
                     val choices = listOf(2, 4, 8, 16).filter { it * GIB > disk.target.length() }
@@ -497,16 +534,13 @@ private fun runUmlBoot(
     log("kernel=${kernel.absolutePath} exists=${kernel.exists()}")
     log("stub=${stub.absolutePath} exists=${stub.exists()}")
     if (!kernel.exists() || !stub.exists()) {
-        log("MISSING_BINARIES")
-        return
+        error("MISSING_BINARIES")
     }
     if (mode == ProbeMode.NET && (!File(nativeLib, "libumnet.so").exists() || !File(nativeLib, "libumpasst.so").exists())) {
-        log("MISSING_NET_HELPERS")
-        return
+        error("MISSING_NET_HELPERS")
     }
     if (mode.supervised && (!File(nativeLib, "libumlrun.so").exists() || !File(nativeLib, "libumpasst.so").exists())) {
-        log("MISSING_NET_HELPERS")
-        return
+        error("MISSING_NET_HELPERS")
     }
     if (mode == ProbeMode.NET) log("NET dns4=${net?.dns4} dns6=${net?.dns6}")
     val dir = File(context.filesDir, "uml-probe").apply { mkdirs() }
@@ -535,8 +569,7 @@ private fun runUmlBoot(
             log("SUPERVISOR_DEB bytes=${deb.size} sha256=$sha")
             probeSupervisorDisk(dir, deb)
         }.getOrElse {
-            log("MISSING_SUPERVISOR_DEB ${it.message}")
-            return
+            error("MISSING_SUPERVISOR_DEB ${it.message}")
         }
     } else {
         null
@@ -702,6 +735,7 @@ private fun runUmlBoot(
             log("HOST_PSS_DEBUG ${hostPssDebug()}")
         }
     }
+    var failed = false
     var acknowledged = false
     if (backend != null) {
         try {
@@ -710,6 +744,7 @@ private fun runUmlBoot(
                 val config = umlNetConfigScript(checkNotNull(net), diagnostics = false)
                 val result = backend.exec(config).future.get(20, TimeUnit.SECONDS)
                 log("UML_TERMINAL_NETWORK_EXIT=${result.exit}")
+                check(result.exit == 0) { "UML network setup failed" }
                 if (runtime.phase != UmlRuntime.Phase.Stopping && !backend.disconnected) {
                     backend.ping().get(10, TimeUnit.SECONDS)
                     log("UML_TERMINAL_POST_NETWORK_PONG")
@@ -719,11 +754,13 @@ private fun runUmlBoot(
                         log("UML_TERMINAL_PSS_KIB ${hostPssKb()}")
                     }
                 }
+                failed = runtime.phase != UmlRuntime.Phase.Stopping
             } else if (runtime.phase != UmlRuntime.Phase.Stopping) {
                 runBackendTest(backend, log)
                 if (runtime.phase != UmlRuntime.Phase.Stopping) runBackendNetStage(backend, net, log)
             }
         } catch (e: Exception) {
+            failed = true
             log("UML_BACKEND_FAILED ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             runtime.stop()
@@ -766,10 +803,13 @@ private fun runUmlBoot(
         log("UML_EXT4_AFTER $state")
         val clean = acknowledged && markerEmitted(seenLines, "UML_SUPERVISOR_REAPED") && state?.clean == true && finished && proc.exitValue() == 0 && markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
             markerEmitted(seenLines, "UML_READ_ONLY")
+        failed = failed || !clean
         log(if (clean) "UML_BACKEND_POWERDOWN_OK" else "UML_BACKEND_POWERDOWN_UNVERIFIED")
     }
+    check(!proc.isAlive)
     onProcess(null)
     log("EXIT=${runCatching { proc.exitValue() }.getOrNull()}")
+    check(!failed) { "UML session failed or shutdown unverified" }
 }
 
 private fun awaitSnapshot(backend: UmlBackend, id: String, needle: String, seconds: Long): String {

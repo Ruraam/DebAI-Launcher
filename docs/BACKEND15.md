@@ -1,6 +1,6 @@
 # Backend15 experimental storage and Debian metadata
 
-Backend14 (3df86bf2) remains the device baseline. PRoot stays the default.
+Backend15 (e4cbe65f) is the experimental device baseline for the checks below. PRoot stays the default.
 No change to the installed disk, distribution channel, agents or signing policy
 is required to build these artifacts.
 
@@ -47,3 +47,12 @@ passed lock, backup digest and clean ext4 checks. An initial APT space
 failure left the input digest unchanged. These checks do not certify a
 fresh install, the complete settings UI, PRoot ownership, forced power loss
 or persistence across subsequent device reboots.
+
+## Installed APK validation on the Galaxy S24+
+
+The owner subsequently installed e4cbe65f and confirmed working Ghostty,
+two terminals with the same boot_id and a different boot_id after a full
+stop and restart. /root/backend15-test.txt retained Backend15_OK. Debian
+kept its 2 GiB disk and e2fsprogs, /var/cache/man was man:man, dpkg --audit
+was clean and dbp doctor passed 8/8. This supersedes Backend14 for those
+scenarios. It does not establish that the optional migration ran.

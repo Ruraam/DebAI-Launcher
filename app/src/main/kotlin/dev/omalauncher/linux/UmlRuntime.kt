@@ -1,23 +1,65 @@
 package dev.omalauncher.linux
 
-internal class UmlRuntime {
-    enum class Phase { Idle, Starting, Ready, Stopping }
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal class UmlRuntime(
+    private val timeoutMs: Long = 180_000,
+    private val start: (UmlRuntime) -> Unit = { error("No UML boot driver") },
+) {
+    enum class Phase { Idle, Starting, Ready, Stopping, Error }
 
     @Volatile var phase = Phase.Idle
         private set
+    @Volatile var onDemand = false
     private var backend: UmlBackend? = null
+    private var pending: CompletableDeferred<UmlBackend>? = null
 
     @Synchronized
-    fun begin() {
-        check(phase == Phase.Idle) { "UML already running" }
+    fun begin(terminal: Boolean = true) {
+        check(phase == Phase.Idle || phase == Phase.Error) { "UML already running" }
+        pending = if (terminal) CompletableDeferred() else null
         phase = Phase.Starting
     }
 
     @Synchronized
+    private fun request(): CompletableDeferred<UmlBackend>? {
+        pending?.let {
+            check(phase == Phase.Starting || phase == Phase.Ready) { "UML stopping" }
+            return it
+        }
+        if (!onDemand) return null
+        begin()
+        val ticket = checkNotNull(pending)
+        try {
+            start(this)
+        } catch (e: Exception) {
+            finish(failed = true)
+            throw e
+        }
+        return ticket
+    }
+
+    suspend fun terminal(): UmlBackend? {
+        val ticket = request() ?: return null
+        val client = withTimeoutOrNull(timeoutMs) { ticket.await() }
+        if (client == null) {
+            synchronized(this) {
+                if (ticket === pending && phase == Phase.Starting) stop()
+            }
+            error("UML startup timeout")
+        }
+        check(client === shell()) { "UML disconnected" }
+        return client
+    }
+
+    @Synchronized
     fun publish(client: UmlBackend): Boolean {
+        val ticket = pending ?: return false
         if (phase != Phase.Starting || !client.accepting || !client.hello.isDone || client.hello.isCompletedExceptionally) return false
         backend = client
         phase = Phase.Ready
+        ticket.complete(client)
         return true
     }
 
@@ -26,13 +68,19 @@ internal class UmlRuntime {
 
     @Synchronized
     fun stop() {
-        if (phase != Phase.Idle) phase = Phase.Stopping
+        if (phase == Phase.Starting || phase == Phase.Ready) {
+            phase = Phase.Stopping
+            pending?.completeExceptionally(IllegalStateException("UML stopping"))
+        }
     }
 
     @Synchronized
-    fun finish() {
+    fun finish(failed: Boolean = false) {
         backend?.disconnect()
         backend = null
-        phase = Phase.Idle
+        val ticket = pending
+        pending = null
+        phase = if (failed) Phase.Error else Phase.Idle
+        ticket?.completeExceptionally(IllegalStateException("UML startup failed"))
     }
 }

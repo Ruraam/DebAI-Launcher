@@ -227,7 +227,11 @@ class Runtime(
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
 
-    internal val umlRuntime = UmlRuntime()
+    internal val umlRuntime = UmlRuntime { runtime ->
+        dev.omalauncher.ui.settings.startUmlTerminal(context.applicationContext, runtime)
+    }.apply {
+        onDemand = context.getSharedPreferences("uml", Context.MODE_PRIVATE).getBoolean("onDemand", false)
+    }
     val terminalWindows = TerminalWindows(engine, scope, umlRuntime)
     private var started = false
     private var prepared = false

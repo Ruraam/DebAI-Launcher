@@ -62,6 +62,9 @@ import dev.omalauncher.ui.terminal.TerminalColors
 import dev.omalauncher.ui.terminal.TerminalWindows
 import dev.omalauncher.wayland.WindowRenderer
 import dev.omalauncher.wayland.XdgToplevel
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
 class LinuxWindowActivity : InstantActivity() {
@@ -177,14 +180,24 @@ class LinuxWindowActivity : InstantActivity() {
     private fun startTerminal(v: NativeTerminalView) {
         val terminal = terminal ?: return
         if (terminal.session != null || !facesLoaded || v.columns == 0) return
-        v.session =
-            runCatching { runtime.terminalWindows.start(terminal, v.columns, v.rows, v.cellWidth, v.cellHeight) }.getOrElse {
-                Log.w(TAG, "can't start the terminal", it)
+        if (waitingForTerminal || isFinishing) return
+        waitingForTerminal = true
+        lifecycleScope.launch {
+            try {
+                v.session = runtime.terminalWindows.start(terminal, v.columns, v.rows, v.cellWidth, v.cellHeight)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "can't start the terminal", e)
                 runtime.terminalWindows.close(terminal)
                 closeInstantly()
-                return
+            } finally {
+                waitingForTerminal = false
             }
+        }
     }
+
+    private var waitingForTerminal = false
 
     private fun takeKeyboard() {
         val v = terminalView ?: return

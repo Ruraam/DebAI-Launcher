@@ -52,7 +52,7 @@ class TerminalWindows internal constructor(
 
     operator fun get(id: String?): Window? = open[id]
 
-    fun start(
+    suspend fun start(
         window: Window,
         cols: Int,
         rows: Int,
@@ -62,8 +62,10 @@ class TerminalWindows internal constructor(
         val onExit: (Int) -> Unit = { main.post { end(window) } }
         window.session?.let { return it }
         check(!window.ended && open[window.id] === window)
-        val backend = umlRuntime.shell()
-        val session = if (backend != null && window.command == null && window.agent == null) {
+        val backend = if (window.command == null && window.agent == null) umlRuntime.terminal() else null
+        check(!window.ended && open[window.id] === window)
+        window.session?.let { return it }
+        val session = if (backend != null) {
             BackendTerminalSession(backend, null, cols, rows, cellWidth, cellHeight, onExit = onExit)
         } else {
             TerminalSession.guest(engine, window.command, cols, rows, cellWidth, cellHeight, onExit = onExit)
