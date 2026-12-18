@@ -112,6 +112,8 @@
     <string name="uml_probe_boot">Boot guest UML minimal</string>
     <string name="uml_probe_missing">Biner kernel atau stub UML hilang di build ini</string>
     <string name="uml_terminal_on_demand">Sesuai permintaan · %1$s</string>
+    <string name="uml_memory">Memori UML</string>
+    <string name="uml_memory_running">Berlaku setelah Linux dihentikan</string>
     <string name="uml_ready">Siap</string>
     <string name="uml_stopping">Menghentikan</string>
     <string name="uml_proot_only">Hanya PRoot · widgets, Wayland, GPU</string>

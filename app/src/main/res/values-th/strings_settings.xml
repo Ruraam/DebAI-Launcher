@@ -108,6 +108,8 @@
     <string name="uml_probe_boot">บูตเกสต์ UML ขั้นต่ำ</string>
     <string name="uml_probe_missing">ไม่มีไบนารีเคอร์เนลหรือสตับ UML ในบิลด์นี้</string>
     <string name="uml_terminal_on_demand">เมื่อต้องการ · %1$s</string>
+    <string name="uml_memory">หน่วยความจำ UML</string>
+    <string name="uml_memory_running">มีผลหลังหยุด Linux</string>
     <string name="uml_ready">พร้อม</string>
     <string name="uml_stopping">กำลังหยุด</string>
     <string name="uml_proot_only">เฉพาะ PRoot · widgets, Wayland, GPU</string>

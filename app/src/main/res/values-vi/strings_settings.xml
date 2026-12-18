@@ -127,6 +127,8 @@
     <string name="uml_probe_boot">Khởi động guest UML tối thiểu</string>
     <string name="uml_probe_missing">Thiếu tệp nhị phân nhân hoặc stub UML trong bản dựng này</string>
     <string name="uml_terminal_on_demand">Theo yêu cầu · %1$s</string>
+    <string name="uml_memory">Bộ nhớ UML</string>
+    <string name="uml_memory_running">Áp dụng sau khi dừng Linux</string>
     <string name="uml_ready">Sẵn sàng</string>
     <string name="uml_stopping">Đang dừng</string>
     <string name="uml_proot_only">Chỉ PRoot · widgets, Wayland, GPU</string>

@@ -109,6 +109,8 @@
     <string name="uml_probe_boot">Minimális UML vendég indítása</string>
     <string name="uml_probe_missing">Hiányzik az UML kernel vagy stub bináris ebben a buildben</string>
     <string name="uml_terminal_on_demand">Igény szerint · %1$s</string>
+    <string name="uml_memory">UML memória</string>
+    <string name="uml_memory_running">A Linux leállítása után lép életbe</string>
     <string name="uml_ready">Kész</string>
     <string name="uml_stopping">Leállítás</string>
     <string name="uml_proot_only">Csak PRoot · widgets, Wayland, GPU</string>

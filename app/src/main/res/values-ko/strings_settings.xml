@@ -128,6 +128,8 @@
     <string name="uml_probe_boot">최소 UML 게스트 부팅</string>
     <string name="uml_probe_missing">이 빌드에는 UML 커널 또는 스텁 바이너리가 없습니다</string>
     <string name="uml_terminal_on_demand">요청 시 · %1$s</string>
+    <string name="uml_memory">UML 메모리</string>
+    <string name="uml_memory_running">Linux 중지 후 적용됩니다</string>
     <string name="uml_ready">준비됨</string>
     <string name="uml_stopping">중지 중</string>
     <string name="uml_proot_only">PRoot 전용 · widgets, Wayland, GPU</string>
