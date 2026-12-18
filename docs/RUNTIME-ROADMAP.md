@@ -11,7 +11,8 @@ a failed request.
 
 [Backend16 at 37d70e9b](BACKEND16.md) is the device reference for the
 owner’s reported tests. [Backend17](BACKEND17.md) extends the common
-runtime, Linux settings and package center. Validate the installed UI and
+runtime, Linux settings and package center. [Backend17-fix](BACKEND17-FIX.md)
+addresses stalled reads and backend-specific updates. Validate the installed UI and
 transaction recovery before expanding scope. Future work covers signed
 guest distribution, mise and agent compatibility, services, files and
 Time Machine, clipboard, Wayland, audio, GPU and final migration. Track
