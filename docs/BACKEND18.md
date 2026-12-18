@@ -135,7 +135,7 @@ la première image Compose restent à instrumenter.
 
 Le paquet init 0.1.1 est demandé également sur une image existante. Il
 active lo avec ip ou ioctl et complète les hôtes sans remplacer un fichier
-personnalisé ni suivre un lien symbolique. Le superviseur 0.1.9 expose
+personnalisé ni suivre un lien symbolique. Le superviseur 0.1.10 expose
 xdg-open et x-www-browser via son PATH et définit BROWSER. Une socket Unix
 privée transporte les demandes vers le canal du superviseur. Android
 réutilise openUrl. Les sorties du terminal sont exclues du journal de sonde.
@@ -155,3 +155,32 @@ sans --foreground suspendait Kilo en état T. Au premier plan à 2 Gio,
 21112 octets et les libellés de connexion, fournisseur et modèle ont été
 observés. Ce test n’établit ni la cause unique des anciens échecs du
 listener, ni la réussite de l’authentification. Aucun compte transféré.
+
+### Validation du relais sur Android
+
+Le premier essai du superviseur 0.1.9 a expiré sur le trajet Android vers
+l’invité. Le superviseur ne référençait pas le descripteur stdin des tâches
+sans PTY. L’arrêt a vidé les tâches et remis ext4 en lecture seule avec un
+superbloc propre, mais l’acquittement du superviseur manquait. Cet essai
+reste un échec. La version 0.1.10 enregistre et libère aussi cette entrée.
+Le test scripts/test-uml-supervisor.py couvre le transport correspondant.
+
+Le banc Android a ensuite ouvert le relais avec un état synthétique sur un
+port éphémère. Le mauvais état a été rejeté. Le bon état a atteint le
+serveur HTTP dans l’invité et le client Android a reçu HTTP 200. Le banc
+remplace uniquement le lancement de l’activité navigateur par un signal
+de synchronisation. Aucune connexion à un fournisseur n’a été effectuée.
+Les tests de deux PTY simultanés, de redimensionnement de 31 × 91 à
+38 × 116, d’interruption de sleep par Ctrl+C et de réouverture sous le
+même boot_id ont réussi. Après fermeture, lire le résultat de la tâche
+terminée car le tampon temporaire est libéré.
+
+À 2 Gio, le PTY du Runtime a émis les libellés de connexion et de modèle
+de Kilo après environ 40 secondes, puis 31773 caractères au total à 45 s.
+Deux Ctrl+C n’ont pas suffi à constater la sortie dans les cinq secondes.
+Le banc a demandé la fermeture de son PTY. Le shim Codex a persisté
+après redémarrage, la version 0.178.0 a répondu et le PTY a émis l’écran
+de connexion en cinq secondes. Le téléchargement de Codex seul a pris
+environ 24 minutes à 143 ko/s. Un délai de banc de sept minutes a interrompu
+le premier essai OpenCode 2.6.1 à environ 30 Mo sur 126 Mo. Ces mesures
+portent sur les recettes du catalogue exécutées depuis le banc.

@@ -34,6 +34,9 @@ with subprocess.Popen(["perl", "guest/uml/supervisor.pl"], stdin=subprocess.PIPE
     serial("req", "setup", script=encoded("#" + "x" * 12000 + "\necho configured"))
     assert read()["data"] == encoded("configured\n")
     assert read()["exit"] == 0
+    serial("req", "pipe", script=encoded("read -r value; test \"$value\" = fixture"))
+    serial("ptin", "pipe", data=encoded("fixture\n"))
+    assert read() == {"t": "end", "id": "pipe", "exit": 0}
     serial("ping", "after")
     assert read()["t"] == "pong"
     serial("pty", "interactive", script=encoded("export PS1=B12prompt; exec /bin/bash --noprofile --norc -i"))

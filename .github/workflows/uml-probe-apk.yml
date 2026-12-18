@@ -255,7 +255,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/uml
           scripts/build-uml-init-deb.sh app/src/main/assets/uml/init.deb
-          scripts/build-uml-supervisor-deb.sh 0.1.9 app/src/main/assets/uml/supervisor.deb
+          scripts/build-uml-supervisor-deb.sh 0.1.10 app/src/main/assets/uml/supervisor.deb
           dpkg-deb --info app/src/main/assets/uml/init.deb
           sha256sum app/src/main/assets/uml/{init,supervisor}.deb
 

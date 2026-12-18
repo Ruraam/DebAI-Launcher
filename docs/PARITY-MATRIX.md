@@ -15,9 +15,10 @@ une image synthétique privée et le banc Android du S24+.
 |---|---|---|
 | RAM | cinq démarrages, arrêts propres, mesures invité et PSS | sélection, alerte et persistance dans l’APK |
 | mise et shims | versions persistantes de Node, npm, Git et Kilo | installation via le menu |
-| Kilo | exécutable et rendu partiel en PTY | Ghostty, interaction, compte et requête |
-| Codex et OpenCode | recettes disponibles | installation, TUI, authentification et requête |
-| Navigateur | lo, TCP, socket Unix et réception HTTPS au banc | navigateur Android et fournisseur réel |
+| Kilo 7.9.0 | écran de connexion dans le PTY du Runtime à 2 Gio | Ghostty, sortie par Ctrl+C, compte et requête |
+| Codex 0.178.0 | shim persistant et écran de connexion dans le PTY | Ghostty, authentification et requête |
+| OpenCode | recette disponible, téléchargement lent | installation, TUI, authentification et requête |
+| Navigateur | lo, TCP, socket Unix et réception HTTPS au banc et callback synthétique validé | navigateur Android et fournisseur réel |
 | Debup | inventaire local groupé et contrôle des métadonnées mesurés | rendu Compose, invalidation après transactions et bloc système |
 | Stockage | empreintes stables pendant les cycles RAM | mise à niveau APK sur environnement isolé |
 | PRoot | choix par défaut conservé | non-régression complète après mise à jour |

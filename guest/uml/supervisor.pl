@@ -112,6 +112,7 @@ sub spawn {
     close($err_w);
     my ($in, $out, $err) = ($in_w, $out_r, $err_r);
     %ENV = %saved;
+    set_nonblock($in);
     set_nonblock($out);
     set_nonblock($err);
     $in->autoflush(1);
@@ -122,6 +123,7 @@ sub spawn {
     $jobs{$id} = $job;
     $sel->add($out);
     $sel->add($err);
+    $byfd{fileno($in)} = [$job, "in"];
     $byfd{fileno($out)} = [$job, "out"];
     $byfd{fileno($err)} = [$job, "err"];
     return $job;
@@ -173,7 +175,7 @@ sub finish_if_done {
     my ($job) = @_;
     return unless defined $job->{exit} && $job->{out_eof} && $job->{err_eof};
     frame("end", $job->{id}, undef, $job->{exit});
-    delete $byfd{fileno($_)} for grep { $_ && defined fileno($_) } ($job->{out}, $job->{err});
+    delete $byfd{fileno($_)} for grep { $_ && defined fileno($_) } ($job->{in}, $job->{out}, $job->{err});
     close($job->{out}) if $job->{out};
     close($job->{err}) if $job->{err};
     close($job->{in}) if $job->{in} && $job->{in} != $job->{out};
@@ -312,6 +314,7 @@ while (1) {
     for my $fh (@{$writes || []}) {
         my ($job) = @{$byfd{fileno($fh)}};
         my $n = syswrite($fh, $job->{input});
+        if (!defined $n && !$!{EAGAIN} && !$!{EWOULDBLOCK} && !$!{EINTR}) { $job->{input} = ""; }
         substr($job->{input}, 0, $n, "") if $n;
     }
     my @ready = @{$reads || []};

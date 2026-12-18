@@ -74,8 +74,8 @@ mmdebstrap \
 BUILD_SECONDS=$((SECONDS - START_SECONDS))
 echo "==> mmdebstrap finished in ${BUILD_SECONDS}s"
 
-SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.9_all.deb"
-"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.9 "$SUPERVISOR_DEB" >/dev/null
+SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.10_all.deb"
+"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.10 "$SUPERVISOR_DEB" >/dev/null
 INIT_DEB="$WORK_DIR/debai-uml-init.deb"
 "$ROOT/scripts/build-uml-init-deb.sh" "$INIT_DEB" >/dev/null
 dpkg --root="$ROOTFS_DIR" --install "$SUPERVISOR_DEB" "$INIT_DEB" >/dev/null
