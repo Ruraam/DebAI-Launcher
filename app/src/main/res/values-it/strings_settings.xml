@@ -115,7 +115,7 @@
     <string name="uml_probe_missing">Manca il binario kernel o stub UML in questa build</string>
     <string name="uml_terminal_on_demand">Su richiesta · %1$s</string>
     <string name="uml_memory">Memoria UML</string>
-    <string name="uml_memory_running">Applicato dopo l'arresto di Linux</string>
+    <string name="uml_memory_running">Applicato dopo l\'arresto di Linux</string>
     <string name="uml_ready">Pronto</string>
     <string name="uml_stopping">Arresto in corso</string>
     <string name="uml_proot_only">Solo PRoot · widgets, Wayland, GPU</string>
