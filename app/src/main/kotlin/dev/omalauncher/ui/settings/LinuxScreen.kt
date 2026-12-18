@@ -107,6 +107,18 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
             BasicText(umlStatus(runtime), style = Mono.copy(color = Palette.accent))
             BasicText(stringResource(R.string.linux_installed_size, formatSize(disk.length())), style = Mono.copy(color = Palette.muted))
             if (info.isNotBlank()) BasicText(info, style = Mono.copy(fontSize = TextSize.Small))
+            val running = phase == UmlRuntime.Phase.Starting || phase == UmlRuntime.Phase.Ready || phase == UmlRuntime.Phase.Stopping
+            val memory = runtime.umlRuntime.memoryMib
+            BasicText(stringResource(R.string.uml_memory), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (mib in dev.omalauncher.linux.UML_MEMORY_CHOICES) {
+                    val label = if (mib >= 1024) "${mib / 1024}G" else "${mib}M"
+                    BracketAction(label, if (mib == memory) Palette.accent else Palette.muted, keys) {
+                        if (!running) blocked = !runtime.selectUmlMemory(mib)
+                    }
+                }
+            }
+            if (running) BasicText(stringResource(R.string.uml_memory_running), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (phase) {
                     UmlRuntime.Phase.Ready, UmlRuntime.Phase.Starting ->

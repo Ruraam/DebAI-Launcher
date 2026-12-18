@@ -27,6 +27,24 @@ class UmlKernelTest {
     }
 
     @Test
+    fun memorySizeReachesTheKernelOnlyForOfferedSizes() {
+        val dir = folder.newFolder("probe-mem")
+        val disk = folder.newFile("disk-mem")
+        val native = folder.newFolder("lib-mem")
+        assertTrue("mem=256M" in umlKernelCommand(native, dir, disk).command())
+        for (mib in UML_MEMORY_CHOICES) {
+            assertTrue("mem=${mib}M" in umlKernelCommand(native, dir, disk, memoryMib = mib).command())
+        }
+        var rejected = false
+        try {
+            umlKernelCommand(native, dir, disk, memoryMib = 128)
+        } catch (e: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+    }
+
+    @Test
     fun netCommandRunsTheKernelThroughUmnetWithExplicitDns() {
         val dir = folder.newFolder("probe-net")
         val disk = folder.newFile("disk-net")

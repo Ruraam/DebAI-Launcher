@@ -235,6 +235,9 @@ class Runtime(
         dev.omalauncher.ui.settings.startUmlTerminal(context.applicationContext, runtime)
     }.apply {
         onDemand = context.getSharedPreferences("uml", Context.MODE_PRIVATE).getBoolean("onDemand", false)
+        memoryMib = context.getSharedPreferences("uml", Context.MODE_PRIVATE)
+            .getInt("memoryMib", dev.omalauncher.linux.UML_MEMORY_DEFAULT)
+            .takeIf { it in dev.omalauncher.linux.UML_MEMORY_CHOICES } ?: dev.omalauncher.linux.UML_MEMORY_DEFAULT
     }
     internal var umlSelected by mutableStateOf(umlRuntime.onDemand)
         private set
@@ -281,6 +284,19 @@ class Runtime(
     internal fun stopUml() {
         if (!guestApt.lock.isLocked) umlRuntime.stop()
         else Toast.makeText(context, R.string.linux_job_waiting, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Picks the guest memory for the next UML boot. Refused while a session is running: the size
+     * only takes effect after a clean stop and a new boot.
+     */
+    @MainThread
+    internal fun selectUmlMemory(mib: Int): Boolean {
+        if (mib !in dev.omalauncher.linux.UML_MEMORY_CHOICES) return false
+        if (umlRuntime.phase !in listOf(UmlRuntime.Phase.Idle, UmlRuntime.Phase.Error)) return false
+        umlRuntime.memoryMib = mib
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putInt("memoryMib", mib).apply()
+        return true
     }
 
     val terminalWindows = TerminalWindows(engine, scope, umlRuntime)

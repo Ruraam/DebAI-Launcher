@@ -589,6 +589,7 @@ private fun runUmlBoot(
         supervisorMedia,
         supervisorSock,
         initMedia,
+        memoryMib = runtime.memoryMib,
     ).start()
     onProcess(proc)
     val transportSocket = java.util.concurrent.atomic.AtomicReference<LocalSocket?>(null)

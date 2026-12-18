@@ -41,6 +41,14 @@ Aucune croissance automatique. Après interruption, vérifier l'inventaire,
 le système de fichiers et dpkg --audit avant de reprendre. Une installation
 de paquet n'est pas une transaction de remplacement du disque.
 
+## Mémoire du guest
+
+Le gestionnaire Linux propose 256 Mio (défaut), 512 Mio, 1 Gio, 2 Gio ou
+4 Gio de mémoire pour le guest UML, conservés dans les préférences `uml`.
+Le choix n'est appliqué qu'au démarrage suivant, après un arrêt propre :
+il est refusé pendant une session active. La taille par défaut du noyau
+reste 256 Mio.
+
 ## Connexion et limites
 
 Les clés API, jetons GitHub et profils restent dans leur environnement.

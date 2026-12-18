@@ -28,6 +28,13 @@ throughput, interactive latency and thermal behaviour on identical workloads.
 The observed single logical guest CPU does not establish host CPU pinning.
 No kernel changes in Backend18.
 
+## Backend19 inputs
+
+The UML kernel this runtime boots is built without `CONFIG_USER_NS`,
+`CONFIG_PID_NS`, `CONFIG_FUSE_FS`, `CONFIG_OVERLAY_FS` and
+`CONFIG_SQUASHFS`. Backend18 only records the observation: enabling any of
+them is a kernel change for a later milestone, decided separately.
+
 ## Earlier milestones and outstanding work
 
 1. Audit numeric UIDs and GIDs, modes, special bits, symlinks, hard links,

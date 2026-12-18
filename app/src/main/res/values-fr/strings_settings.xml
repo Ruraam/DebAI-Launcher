@@ -114,6 +114,8 @@
     <string name="uml_probe_boot">Démarrer le guest UML minimal</string>
     <string name="uml_probe_missing">Le binaire noyau ou stub UML est absent de ce build</string>
     <string name="uml_terminal_on_demand">À la demande · %1$s</string>
+    <string name="uml_memory">Mémoire UML</string>
+    <string name="uml_memory_running">Appliqué après l\'arrêt de Linux</string>
     <string name="uml_ready">Opérationnel</string>
     <string name="uml_stopping">Arrêt en cours</string>
     <string name="uml_proot_only">PRoot uniquement · widgets, Wayland, GPU</string>

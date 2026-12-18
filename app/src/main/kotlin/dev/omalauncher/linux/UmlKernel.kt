@@ -17,7 +17,9 @@ internal fun umlKernelCommand(
     initMedia: File? = null,
     growthCopy: File? = null,
     rootReadOnly: Boolean = false,
+    memoryMib: Int = UML_MEMORY_DEFAULT,
 ): ProcessBuilder {
+    require(memoryMib in UML_MEMORY_CHOICES) { "unsupported UML memory size" }
     require(supervisorSock == null || net != null) { "supervisor launcher needs a network config" }
     require(growthCopy == null || (net == null && readOnlyMedia == null && supervisorMedia == null && initMedia == null && growthCopy != rootfs))
     require(!rootReadOnly || growthCopy == null) { "rootReadOnly applies to the maintenance-less boot" }
@@ -30,7 +32,7 @@ internal fun umlKernelCommand(
     check(hostRoot.list()?.isEmpty() == true) { "UML hostfs directory must be empty" }
     val kernel = mutableListOf(
         File(nativeDir, "libuml.so").absolutePath,
-        "mem=256M",
+        "mem=${memoryMib}M",
         "stub_exe=${File(nativeDir, "libumlstub.so").absolutePath}",
         if (!rootReadOnly && growthCopy == null) "ubd0=${rootfs.absolutePath}" else "ubd0r=${rootfs.absolutePath}",
         "root=/dev/ubda",
