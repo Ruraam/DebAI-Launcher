@@ -236,7 +236,7 @@ internal class ShellGuestFiles(
                     modified = (fields[3].toLongOrNull() ?: 0) * 1000,
                     children = fields[4].toIntOrNull(),
                 )
-            }.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+            }.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() })).toList()
     }
 
     private fun checkName(name: String) {
