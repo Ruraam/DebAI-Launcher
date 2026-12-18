@@ -74,7 +74,19 @@ relais 328 Kio, deux passt 22 774 Kio, soit 66 124 Kio (64,57 Mio).
 La session installée concurrente, le launcher et le programme de test
 sont exclus. Les conditions diffèrent de Backend16.
 
-Ces essais ne prouvent pas le parcours tactile, une mise à niveau complète,
-les mutations de dépôts tiers, la restauration après coupure ni une nouvelle
+Rejeu ADB du 2026-12-18 sur le S24+ avec l’APK Backend17 installée
+(`0c6a6e44`, SHA-256
+`e244f71819895f4b83daf5c10a80ee5ec468426dfccbd43bedaedc54767b1c72`, identique
+au fichier livré dans Download) : le harnais sur copie a de nouveau rendu
+`APK_B17_OK` (base dpkg lue, paquet retiré, recherche hors ligne après
+`vec0` désactivée, arrêt ext4 propre). Le SHA-256 du disque actif de 2 Gio
+(`4bba0716284f15716f54a5ed9aec0526a87e2850b68b1801d37b27f4a4633069`) est
+inchangé avant et après installation et essais : le disque d’origine n’a
+pas été modifié. Le processus du launcher est resté vivant sans exception
+fatale pendant ces contrôles.
+
+Ces essais ne prouvent pas le parcours tactile du sélecteur et du centre
+de paquets dans l’interface installée, une mise à niveau complète, les
+mutations de dépôts tiers, la restauration après coupure ni une nouvelle
 mesure de l’agrandissement. Voir [la matrice](PARITY-MATRIX.md) pour les
 limites des autres composants.
