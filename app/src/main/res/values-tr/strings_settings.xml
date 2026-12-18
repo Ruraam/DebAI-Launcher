@@ -113,6 +113,9 @@
     <string name="uml_probe_boot">Minimal UML konuğunu başlat</string>
     <string name="uml_probe_missing">Bu derlemede UML çekirdek veya stub ikili dosyası eksik</string>
     <string name="uml_terminal_on_demand">İstek üzerine · %1$s</string>
+    <string name="uml_ready">Hazır</string>
+    <string name="uml_stopping">Durduruluyor</string>
+    <string name="uml_proot_only">Yalnızca PRoot · mise, AI, widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Durdur</string>
     <string name="uml_probe_share">Günlüğü paylaş</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

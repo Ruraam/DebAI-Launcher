@@ -18,6 +18,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.omalauncher.linux.UmlRuntime
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,14 +62,84 @@ import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
 
 @Composable
+internal fun umlStatus(runtime: Runtime): String {
+    val phase by runtime.umlRuntime.state.collectAsState()
+    val label = when (phase) {
+        UmlRuntime.Phase.Idle -> R.string.settings_linux_stopped
+        UmlRuntime.Phase.Starting -> R.string.linux_session_starting
+        UmlRuntime.Phase.Ready -> R.string.uml_ready
+        UmlRuntime.Phase.Stopping -> R.string.uml_stopping
+        UmlRuntime.Phase.Error -> R.string.settings_linux_failed
+    }
+    return "UML · " + stringResource(label)
+}
+
+@Composable
+private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
+    val selected = runtime.umlSelected
+    val phase by runtime.umlRuntime.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val disk = runtime.umlDisk.target
+    val keys = Modifier.takesPassedKeys().passesKeys()
+    var blocked by remember(phase, selected) { mutableStateOf(false) }
+    var info by remember(phase, selected) { mutableStateOf("") }
+    val failed = stringResource(R.string.settings_linux_failed)
+    LaunchedEffect(phase, selected) {
+        if (selected && phase == UmlRuntime.Phase.Ready) {
+            info = runCatching {
+                val result = runtime.commands.run("cat /etc/debian_version && uname -srmo && df -h /", 15)
+                if (result.code == 0) result.out else failed
+            }.getOrDefault(failed)
+        }
+    }
+    Column(Modifier.card(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val stable = "PRoot"
+            BracketAction(stable, if (!selected) Palette.accent else Palette.muted, keys) {
+                blocked = !runtime.selectUml(false)
+            }
+            BracketAction(stringResource(R.string.uml_terminal_on_demand, "UML"), if (selected) Palette.accent else Palette.muted, keys) {
+                if (!disk.isFile) onStorage() else blocked = !runtime.selectUml(true)
+            }
+        }
+        if (blocked) BasicText(stringResource(R.string.linux_job_waiting), style = Mono.copy(color = Palette.red))
+        if (selected) {
+            BasicText(umlStatus(runtime), style = Mono.copy(color = Palette.accent))
+            BasicText(stringResource(R.string.linux_installed_size, formatSize(disk.length())), style = Mono.copy(color = Palette.muted))
+            if (info.isNotBlank()) BasicText(info, style = Mono.copy(fontSize = TextSize.Small))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (phase) {
+                    UmlRuntime.Phase.Ready, UmlRuntime.Phase.Starting ->
+                        BracketAction(stringResource(R.string.linux_stop), Palette.red, keys, runtime::stopUml)
+                    UmlRuntime.Phase.Idle, UmlRuntime.Phase.Error ->
+                        BracketAction(stringResource(R.string.uml_probe_start_debian), Palette.accent, keys) {
+                            scope.launch {
+                                runCatching { runtime.umlRuntime.terminal() }.onFailure { info = failed }
+                            }
+                        }
+                    UmlRuntime.Phase.Stopping -> Unit
+                }
+                BracketAction(stringResource(R.string.uml_probe_title), Palette.muted, keys, onStorage)
+            }
+            BasicText(stringResource(R.string.uml_proot_only), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+        }
+    }
+}
+
+@Composable
 fun LinuxScreen(
     runtime: Runtime,
     onDismiss: () -> Unit,
+    onStorage: () -> Unit,
 ) {
     val state by runtime.bootstrap.state.collectAsState()
     OverlayPanel(stringResource(R.string.linux_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LocalPanelScrollEnd.current).padding(horizontal = 4.dp)) {
-            when (val s = state) {
+            if (runtime.umlAvailable || runtime.umlSelected) {
+                BackendChoice(runtime, onStorage)
+                Spacer(Modifier.height(8.dp))
+            }
+            if (!runtime.umlSelected) when (val s = state) {
                 LinuxState.Checking -> BasicText(stringResource(R.string.settings_checking), style = Mono.copy(color = Palette.muted))
                 LinuxState.NotInstalled -> InstallOffer(runtime)
                 is LinuxState.Installing, is LinuxState.Failed -> LinuxProgress(s, runtime.bootstrap.chosenAgents, runtime::retryLinux, runtime::cancelLinux.takeIf { runtime.bootstrap.cancellable })

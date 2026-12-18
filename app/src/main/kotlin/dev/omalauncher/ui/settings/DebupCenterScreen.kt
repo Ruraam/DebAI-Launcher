@@ -88,7 +88,7 @@ fun DebupCenterScreen(
 ) {
     var section by remember { mutableStateOf<DebupSection?>(null) }
     var searchSeed by remember { mutableStateOf("") }
-    val apt = runtime.apt
+    val apt = runtime.packages
     val revision = apt.revision.intValue
     val centerConfig by produceState<DebupConfig?>(null, revision) { value = apt.config() }
     val centerVersion = centerConfig?.version?.takeIf { it.isNotEmpty() }
@@ -114,6 +114,9 @@ fun DebupCenterScreen(
         scrollsUnderBars = true,
         onBack = if (section != null) ({ section = null }) else null,
     ) {
+        if (runtime.umlSelected) {
+            BasicText(umlStatus(runtime) + (apt.error?.let { " · $it" } ?: ""), style = Mono.copy(color = if (apt.error == null) Palette.muted else Palette.red))
+        }
         when (section) {
             null ->
                 MenuContent(
@@ -262,7 +265,14 @@ private fun MenuContent(
     val aptTotal by produceState<Int?>(null, revision) { value = apt.statsAptTotal() }
     val installedCount by produceState<Int?>(null, revision) { value = apt.installed().size }
     val doctorChecks by produceState<List<DoctorCheck>?>(null) { value = apt.doctor() }
-    val pending = runtime.updates.pending
+    val pending by produceState<dev.omalauncher.linux.PendingUpdates?>(null, revision, runtime.updates.pending) {
+        value = if (apt.backend == dev.omalauncher.linux.LinuxEngineId.UML) {
+            val result = apt.linuxUpdates()
+            dev.omalauncher.linux.PendingUpdates(result.apt.map { it.name }, result.debup, emptyList(), result.checkedAt,
+                aptError = result.aptError != null, debupError = result.debupError != null)
+        } else runtime.updates.pending
+    }
+    val currentPending = pending
     val archLabel =
         when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
             "aarch64" -> "ARM64"
@@ -294,14 +304,14 @@ private fun MenuContent(
                         BasicText(
                             stringResource(
                                 when {
-                                    pending == null -> R.string.packages_loading
-                                    !pending.complete -> R.string.debup_status_incomplete
-                                    pending.count == 0 -> R.string.debup_status_up_to_date
+                                    currentPending == null -> R.string.packages_loading
+                                    !currentPending.complete -> R.string.debup_status_incomplete
+                                    currentPending.count == 0 -> R.string.debup_status_up_to_date
                                     else -> R.string.debup_status_updates
                                 },
                             ),
                             style = Mono.copy(
-                                color = if (pending != null && !pending.complete) Palette.red else Palette.accent,
+                                color = if (currentPending != null && !currentPending.complete) Palette.red else Palette.accent,
                                 fontSize = TextSize.Item,
                             ),
                             maxLines = 1,
@@ -528,7 +538,7 @@ private fun UpdatesSection(
     runtime: Runtime,
     modifier: Modifier = Modifier,
 ) {
-    val apt = runtime.apt
+    val apt = runtime.packages
     val scope = rememberCoroutineScope()
     var updates by remember { mutableStateOf<LinuxUpdates?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -705,7 +715,7 @@ private fun UpdatesSection(
                                             applying = false
                                             planAll = null
                                             if (ok) {
-                                                runtime.refreshApps()
+                                                if (apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
                                                 recheck()
                                             }
                                         }
@@ -798,7 +808,7 @@ private fun UpdatesSection(
                                     applying = false
                                     planOne = null
                                     if (ok) {
-                                        runtime.refreshApps()
+                                        if (apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
                                         recheck()
                                     }
                                 }

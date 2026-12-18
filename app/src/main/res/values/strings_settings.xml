@@ -129,6 +129,9 @@
     <string name="uml_probe_boot">Boot minimal UML guest</string>
     <string name="uml_probe_missing">UML kernel or stub binary is missing in this build</string>
     <string name="uml_terminal_on_demand">On demand · %1$s</string>
+    <string name="uml_ready">Ready</string>
+    <string name="uml_stopping">Stopping</string>
+    <string name="uml_proot_only">PRoot only · mise, AI, widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Stop</string>
     <string name="uml_probe_share">Share log</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

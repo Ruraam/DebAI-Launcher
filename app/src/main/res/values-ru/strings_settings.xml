@@ -115,6 +115,9 @@
     <string name="uml_probe_boot">Запустить минимальный гость UML</string>
     <string name="uml_probe_missing">В этой сборке отсутствует бинарный файл ядра или стаба UML</string>
     <string name="uml_terminal_on_demand">По запросу · %1$s</string>
+    <string name="uml_ready">Готово</string>
+    <string name="uml_stopping">Остановка</string>
+    <string name="uml_proot_only">Только PRoot · mise, AI, widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Остановить</string>
     <string name="uml_probe_share">Поделиться журналом</string>
     <string name="uml_probe_rootfs_busybox">BusyBox минимальный</string>

@@ -41,6 +41,9 @@ import dev.omalauncher.linux.DeviceSync
 import dev.omalauncher.linux.Apt
 import dev.omalauncher.linux.LinuxEngine
 import dev.omalauncher.linux.UmlRuntime
+import dev.omalauncher.linux.UmlCommands
+import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.ProotCommands
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.SessionBus
 import dev.omalauncher.linux.SystemUpdates
@@ -143,7 +146,8 @@ class Runtime(
             onEdit = ::edit,
         )
     val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
-    val apt = Apt(context, engine)
+    private val prootCommands = ProotCommands(engine)
+    val apt = Apt(context, prootCommands)
     val widgets = WidgetEngine(context, proot, this)
 
     internal val shaderGuard by lazy { ShaderGuard.of(context) }
@@ -232,6 +236,37 @@ class Runtime(
     }.apply {
         onDemand = context.getSharedPreferences("uml", Context.MODE_PRIVATE).getBoolean("onDemand", false)
     }
+    internal var umlSelected by mutableStateOf(umlRuntime.onDemand)
+        private set
+    internal val umlAvailable get() = BuildConfig.DEBUG && java.io.File(context.applicationInfo.nativeLibraryDir, "libuml.so").isFile
+    internal val umlDisk get() = UmlDisk(java.io.File(context.filesDir, "uml-probe")) { _, _, _ -> }
+    private val umlCommands = UmlCommands {
+        withContext(Dispatchers.Main.immediate) {
+            check(umlSelected) { "UML not selected" }
+            checkNotNull(umlRuntime.terminal()) { "UML unavailable" }
+        }
+    }
+    private val guestApt = Apt(context, umlCommands)
+    internal val commands: dev.omalauncher.linux.LinuxCommands get() = if (umlSelected) umlCommands else prootCommands
+    internal val packages get() = if (umlSelected) guestApt else apt
+
+    @MainThread
+    internal fun selectUml(enabled: Boolean): Boolean {
+        if (enabled == umlSelected) return true
+        if (enabled && (!umlAvailable || !umlDisk.target.isFile)) return false
+        if (umlRuntime.phase !in listOf(UmlRuntime.Phase.Idle, UmlRuntime.Phase.Error) ||
+            apt.lock.isLocked || guestApt.lock.isLocked || updates.checking) return false
+        umlRuntime.onDemand = enabled
+        umlSelected = enabled
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("onDemand", enabled).apply()
+        return true
+    }
+
+    internal fun stopUml() {
+        if (!guestApt.lock.isLocked) umlRuntime.stop()
+        else Toast.makeText(context, R.string.linux_job_waiting, Toast.LENGTH_SHORT).show()
+    }
+
     val terminalWindows = TerminalWindows(engine, scope, umlRuntime)
     private var started = false
     private var prepared = false
@@ -519,7 +554,7 @@ class Runtime(
         withContext(Dispatchers.IO) { updates.load() }
         scope.launch {
             bootstrap.runBacklog()
-            updates.check()
+            if (!umlSelected) updates.check()
         }
         scope.launch { gpu.recheck() }
     }
@@ -530,11 +565,12 @@ class Runtime(
     }
 
     fun checkUpdates() {
-        if (linux) scope.launch { updates.check(force = true) }
+        if (linux && !umlSelected) scope.launch { updates.check(force = true) }
         launcherUpdates.check(force = true)
     }
 
     fun updateSystem() {
+        if (umlSelected) return
         scope.launch {
             updates.updateAll()
             refreshApps()
@@ -571,7 +607,7 @@ class Runtime(
 
     fun screenStarted() {
         if (screens++ == 0) proot.procShim.setActive(true)
-        if (linux) scope.launch { updates.check() }
+        if (linux && !umlSelected) scope.launch { updates.check() }
     }
 
     fun screenStopped() {
@@ -589,6 +625,10 @@ class Runtime(
         app: LinuxApp,
         removal: AppRemoval,
     ) {
+        if (umlSelected) {
+            Toast.makeText(context, R.string.uml_proot_only, Toast.LENGTH_LONG).show()
+            return
+        }
         val sameRemoval = linuxApps.removals.filterValues { it == removal }.keys + app.id
         scope.launch {
             val removed =
@@ -712,7 +752,7 @@ class Runtime(
         agent: Agent? = null,
         builtIn: Boolean = builtInTerminal,
     ) {
-        if (!linux) {
+        if (!linux && !(umlSelected && builtIn && command == null && agent == null)) {
             openSettings(SettingsPage.Linux)
             return
         }

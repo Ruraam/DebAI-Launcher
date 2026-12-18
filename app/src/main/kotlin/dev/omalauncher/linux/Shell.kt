@@ -152,12 +152,20 @@ suspend fun LinuxEngine.trackedJob(
     script: String,
     lock: Mutex? = null,
     publish: (JobState) -> Unit,
+): Pair<Boolean, OutputTail> =
+    trackLinuxJob(action, lock, publish) { report -> runJob(script, report = report) }
+
+internal suspend fun trackLinuxJob(
+    @StringRes action: Int,
+    lock: Mutex?,
+    publish: (JobState) -> Unit,
+    execute: suspend ((List<String>) -> Unit) -> Pair<Boolean, OutputTail>,
 ): Pair<Boolean, OutputTail> {
     if (lock != null) publish(JobState.Working(R.string.linux_job_waiting, emptyList()))
     val job: suspend () -> Pair<Boolean, OutputTail> = {
         withContext(Dispatchers.IO) {
             publish(JobState.Working(action, emptyList()))
-            runJob(script) { publish(JobState.Working(action, it)) }.also { (ok, tail) ->
+            execute { publish(JobState.Working(action, it)) }.also { (ok, tail) ->
                 publish(if (ok) JobState.Idle else JobState.Failed(tail.toList()))
             }
         }

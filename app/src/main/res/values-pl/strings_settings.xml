@@ -131,6 +131,9 @@
     <string name="uml_probe_boot">Uruchom minimalny guest UML</string>
     <string name="uml_probe_missing">W tej kompilacji brakuje binariów jądra lub stuba UML</string>
     <string name="uml_terminal_on_demand">Na żądanie · %1$s</string>
+    <string name="uml_ready">Gotowy</string>
+    <string name="uml_stopping">Zatrzymywanie</string>
+    <string name="uml_proot_only">Tylko PRoot · mise, AI, widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Zatrzymaj</string>
     <string name="uml_probe_share">Udostępnij dziennik</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimalny</string>

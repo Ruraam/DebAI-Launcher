@@ -1104,6 +1104,10 @@ class WidgetEngine(
         val name = spec.file.name
         val packages = missing[name].orEmpty()
         if (packages.isEmpty() || installs[name] == Install.Running) return
+        if (runtime.umlSelected) {
+            installs[name] = Install.Failed(context.getString(dev.omalauncher.R.string.uml_proot_only))
+            return
+        }
         installs[name] = Install.Running
         scope.launch {
             val (ok, tail) = runtime.apt.lock.withLock { withContext(Dispatchers.IO) { runtime.engine.runJob(aptInstall(packages)) } }

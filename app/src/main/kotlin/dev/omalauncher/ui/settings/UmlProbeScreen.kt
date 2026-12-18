@@ -213,7 +213,7 @@ fun UmlProbeScreen(
     val context = LocalContext.current
     val dir = remember { File(context.filesDir, "uml-probe").apply { mkdirs() } }
     val logFile = remember { File(context.cacheDir, "share/uml-probe.log").apply { parentFile?.mkdirs() } }
-    var automatic by remember { mutableStateOf(runtime.umlRuntime.onDemand) }
+    val automatic = runtime.umlSelected
     val debian = Probe.debian
     val busy = Probe.running || Probe.growing || Probe.transfer != null
     val disk = remember(dir) { UmlDisk(dir) { _, _, _ -> } }
@@ -288,6 +288,7 @@ fun UmlProbeScreen(
 
     fun boot(mode: ProbeMode = ProbeMode.NORMAL) {
         if (Probe.running || Probe.growing || Probe.transfer != null || (debian && !ready)) return
+        if (mode == ProbeMode.TERMINAL && !runtime.selectUml(true)) return
         if (mode.supervised) runtime.umlRuntime.begin(terminal = mode == ProbeMode.TERMINAL)
         launchBoot(context.applicationContext, runtime.umlRuntime, debian, mode)
     }
@@ -347,7 +348,7 @@ fun UmlProbeScreen(
                 BracketAction(stringResource(R.string.linux_cancel), Palette.red, keys) { Probe.transfer?.cancel() }
             } else if (Probe.running) {
                 BracketAction(stringResource(R.string.uml_probe_stop), Palette.red, keys) {
-                    if (Probe.supervised) runtime.umlRuntime.stop() else Probe.proc?.let { process ->
+                    if (Probe.supervised) runtime.stopUml() else Probe.proc?.let { process ->
                         Probe.scope.launch {
                             runCatching {
                                 process.outputStream.write(shutdown(debian).toByteArray())
@@ -362,9 +363,7 @@ fun UmlProbeScreen(
                     BracketAction(stringResource(R.string.uml_probe_diagnostics), Palette.accent, keys) { boot(ProbeMode.DIAGNOSTICS) }
                     BracketAction(stringResource(R.string.uml_probe_net_diagnostics), Palette.accent, keys) { boot(ProbeMode.NET) }
                     BracketAction(stringResource(R.string.uml_terminal_on_demand, if (automatic) "UML" else "PRoot"), if (automatic) Palette.accent else Palette.muted, keys) {
-                        automatic = !automatic
-                        runtime.umlRuntime.onDemand = automatic
-                        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("onDemand", automatic).apply()
+                        if (!runtime.selectUml(!automatic)) log("UML selection busy")
                     }
                     BracketAction(stringResource(R.string.activity_terminal) + " · UML", Palette.accent, keys) { boot(ProbeMode.TERMINAL) }
                     BracketAction(stringResource(R.string.uml_probe_backend_test), Palette.accent, keys) { boot(ProbeMode.BACKEND) }

@@ -12,6 +12,7 @@ internal class UmlBackend(
     private val sendFrame: (String) -> Unit,
     private val onOutput: (id: String, stream: String, text: String) -> Unit = { _, _, _ -> },
 ) {
+    private val commands = ConcurrentHashMap<String, (String, ByteArray) -> Unit>()
     private val streams = ConcurrentHashMap<String, (ByteArray) -> Unit>()
     @Volatile var disconnected = false
         private set
@@ -28,6 +29,7 @@ internal class UmlBackend(
         pending.values.forEach { it.completeExceptionally(error) }
         pings.values.forEach { it.completeExceptionally(error) }
         streams.clear()
+        commands.clear()
         pending.clear()
         outputs.clear()
         pings.clear()
@@ -83,10 +85,11 @@ internal class UmlBackend(
     })
 
     @Synchronized
-    fun exec(script: String, env: Map<String, String> = emptyMap(), cwd: String? = null): BackendJob {
+    fun exec(script: String, env: Map<String, String> = emptyMap(), cwd: String? = null, receive: ((String, ByteArray) -> Unit)? = null): BackendJob {
         val id = nextId("r")
         if (!accepting) return rejected(id)
         val job = startJob(id)
+        if (receive != null) commands[id] = receive
         val fields = mutableListOf("t" to "req", "id" to id, "script" to b64(script))
         if (cwd != null) fields.add("cwd" to b64(cwd))
         if (env.isNotEmpty()) {
@@ -194,6 +197,15 @@ internal class UmlBackend(
                 val bytes = field("data")?.let {
                     runCatching { Base64.getDecoder().decode(it) }.getOrDefault(ByteArray(0))
                 } ?: ByteArray(0)
+                commands[id]?.let { receive ->
+                    try {
+                        receive(type, bytes)
+                    } catch (e: Exception) {
+                        pending[id]?.completeExceptionally(e)
+                        kill(id)
+                    }
+                    return true
+                }
                 streams[id]?.let {
                     it(bytes)
                     return true
@@ -211,6 +223,7 @@ internal class UmlBackend(
                 val (out, err) = snapshot(id)
                 outputs.remove(id)
                 streams.remove(id)
+                commands.remove(id)
                 pending.remove(id)?.complete(BackendExecResult(out, err, exit))
             }
         }

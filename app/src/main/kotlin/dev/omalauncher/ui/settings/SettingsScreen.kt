@@ -116,7 +116,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { runtime.announcements.check() }
     AnnouncementDialog(runtime)
     OverlayPanel(stringResource(R.string.settings_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
-        val linuxStatus =
+        val linuxStatus = if (runtime.umlSelected) umlStatus(runtime) else
             when (val l = linux) {
                 LinuxState.Installed -> stringResource(if (runtime.linuxStopped) R.string.settings_linux_stopped else R.string.settings_linux_installed)
                 is LinuxState.Installing ->
@@ -147,13 +147,13 @@ fun SettingsScreen(
                 if (installed) {
                     SettingsRow(
                         R.string.settings_agents,
-                        runtime.agents.default?.let { stringResource(R.string.settings_agents_default, it.name) } ?: stringResource(R.string.settings_agents_install),
+                        if (runtime.umlSelected) stringResource(R.string.uml_proot_only) else runtime.agents.default?.let { stringResource(R.string.settings_agents_default, it.name) } ?: stringResource(R.string.settings_agents_install),
                         onAgents,
                     )
                 } else {
                     SettingsRow(R.string.settings_agents, needsLinux, onLinux)
                 },
-                SettingsRow(R.string.settings_packages, if (installed) stringResource(R.string.settings_packages_subtitle) else needsLinux, if (installed) onPackages else onLinux),
+                SettingsRow(R.string.settings_packages, if (runtime.umlSelected) "UML · APT / Debup" else if (installed) stringResource(R.string.settings_packages_subtitle) else needsLinux, if (installed || runtime.umlSelected) onPackages else onLinux),
                 SettingsRow(R.string.link_computers_title, linkedComputersStatus(runtime), onComputers),
                 if (notHome) {
                     SettingsRow(R.string.settings_home_app, stringResource(R.string.settings_home_app_subtitle)) {
@@ -176,8 +176,8 @@ fun SettingsScreen(
                 SettingsRow(R.string.settings_licenses, stringResource(R.string.settings_licenses_subtitle), onLicenses),
             )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalPanelScrollEnd.current)) {
-            UpdatesBox(runtime, installed)
-            if (installed) SetupUpdates(runtime)
+            UpdatesBox(runtime, installed && !runtime.umlSelected)
+            if (installed && !runtime.umlSelected) SetupUpdates(runtime)
             SettingsRows(rows)
             CommunityChips(runtime, onHallOfFame)
         }

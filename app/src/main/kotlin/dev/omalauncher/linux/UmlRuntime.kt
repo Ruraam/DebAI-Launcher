@@ -1,6 +1,8 @@
 package dev.omalauncher.linux
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal class UmlRuntime(
@@ -9,8 +11,11 @@ internal class UmlRuntime(
 ) {
     enum class Phase { Idle, Starting, Ready, Stopping, Error }
 
-    @Volatile var phase = Phase.Idle
-        private set
+    private val current = MutableStateFlow(Phase.Idle)
+    val state = current.asStateFlow()
+    var phase: Phase
+        get() = current.value
+        private set(value) { current.value = value }
     @Volatile var onDemand = false
     private var backend: UmlBackend? = null
     private var pending: CompletableDeferred<UmlBackend>? = null

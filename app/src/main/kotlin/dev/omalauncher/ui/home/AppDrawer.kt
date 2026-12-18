@@ -450,7 +450,7 @@ internal fun SettingsButton(
         contentAlignment = Alignment.Center,
     ) {
         Image(Icons.Gear, stringResource(R.string.home_settings), Modifier.size(22.dp), colorFilter = ColorFilter.tint(Palette.accent))
-        if ((runtime.updates.pending?.count ?: 0) > 0) {
+        if (!runtime.umlSelected && (runtime.updates.pending?.count ?: 0) > 0) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)

@@ -10,6 +10,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.omalauncher.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -48,10 +51,16 @@ data class LinuxUpdates(
     val all get() = apt + debup
 }
 
-class Apt(
+class Apt internal constructor(
     private val context: Context,
-    private val engine: LinuxEngine,
+    private val shell: LinuxCommands,
 ) {
+    constructor(context: Context, engine: LinuxEngine) : this(context, ProotCommands(engine))
+
+    val backend get() = shell.id
+    var error by mutableStateOf<String?>(null)
+        private set
+
     val lock = Mutex()
 
     val states = mutableStateMapOf<String, JobState>()
@@ -66,7 +75,12 @@ class Apt(
     var upgradeBlocked by mutableStateOf(false)
         private set
 
-    private fun dpkgStatus() = engine.readGuestText("/var/lib/dpkg/status")
+    private suspend fun dpkgStatus() = shell.dpkgStatus()
+
+    private suspend fun trackedJob(action: Int, script: String, publish: (JobState) -> Unit) =
+        trackLinuxJob(action, lock, publish) { report ->
+            withContext(NonCancellable) { shell.runJob(script, report) }
+        }
 
     private val debupSearchCache = HashMap<String, List<Package>>()
 
@@ -279,6 +293,7 @@ class Apt(
 
     suspend fun protectedNames(): Set<String> {
         val status = withContext(Dispatchers.IO) { runCatching { dpkgStatus() }.getOrDefault("") }
+        if (backend == LinuxEngineId.UML && status.isBlank()) return emptySet()
         return protectedFromStatus(status, core).also { protectedPkgs = it }
     }
 
@@ -343,7 +358,7 @@ class Apt(
         withContext(Dispatchers.IO) {
             val acc = mutableListOf<Package>()
             var processed = 0
-            engine.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
+            shell.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
                 while (processed < lines.size) {
                     DebupJson.parseEntryEvent(lines[processed++])?.let { pkg ->
                         acc += pkg
@@ -377,25 +392,28 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Pair<Boolean, List<String>> {
-        val (ok, tail) = engine.trackedJob(action, script, lock) { state ->
+        val (ok, tail) = trackedJob(action, script) { state ->
             when (state) {
                 is JobState.Idle -> states.remove(name)
                 is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
                 is JobState.Failed -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
             }
         }
-        Log.i(TAG, "${context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
+        Log.i(TAG, "${if (backend == LinuxEngineId.UML) "UML" else context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
         revision.intValue++
         return ok to tail.toList()
     }
 
     suspend fun remove(name: String): Boolean {
         val prot = protectedNames()
+        if (backend == LinuxEngineId.UML && prot.isEmpty()) return false
         if (name in prot) {
             Log.w(TAG, "refusing to remove protected package $name")
             return false
         }
-        val victims = removalSet(output("apt-get -s purge -y --auto-remove ${shellQuote(name)}"))
+        val simulation = output("apt-get -s purge -y --auto-remove ${shellQuote(name)}")
+        if (backend == LinuxEngineId.UML && simulation.isBlank()) return false
+        val victims = removalSet(simulation)
         val threatened = victims.intersect(prot)
         if (threatened.isNotEmpty()) {
             Log.w(TAG, "refusing to remove $name: it would also remove $threatened")
@@ -413,9 +431,11 @@ class Apt(
         }
     }
 
-    private val shell = GuestShell(engine)
 
-    suspend fun linuxUpdates(): LinuxUpdates {
+    suspend fun linuxUpdates(): LinuxUpdates =
+        if (backend == LinuxEngineId.UML) lock.withLock { queryUpdates() } else queryUpdates()
+
+    private suspend fun queryUpdates(): LinuxUpdates {
         val now = System.currentTimeMillis()
         val scripted = runCatching { shell.run("debup-updates", timeoutSeconds = 240) }.getOrNull()
         if (scripted != null && scripted.code != 127) {
@@ -439,7 +459,9 @@ class Apt(
 
     suspend fun distUpgradeThreatensProtected(): Boolean {
         val prot = protectedNames()
-        return removalSet(output("apt-get -s dist-upgrade")).intersect(prot).isNotEmpty()
+        val simulation = output("apt-get -s dist-upgrade")
+        if (backend == LinuxEngineId.UML && (prot.isEmpty() || simulation.isBlank())) return true
+        return removalSet(simulation).intersect(prot).isNotEmpty()
     }
 
     suspend fun planUpgrade(): PlanInfo? =
@@ -468,7 +490,16 @@ class Apt(
         script: String,
         timeoutSeconds: Int = 60,
     ): String =
-        runCatching { shell.run(script, timeoutSeconds = timeoutSeconds).out }.getOrElse {
+        runCatching {
+            val result = shell.run(script, timeoutSeconds = timeoutSeconds)
+            if (backend == LinuxEngineId.UML && result.code != 0) {
+                if (result.timedOut || result.code == 127) error = "UML exit ${result.code}"
+                if (script.startsWith("apt-get -s")) return ""
+            }
+            result.out
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            if (backend == LinuxEngineId.UML) error = it.message ?: "UML"
             Log.w(TAG, "apt query failed", it)
             ""
         }
@@ -478,14 +509,14 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Boolean {
-        val (ok, _) = engine.trackedJob(action, script, lock) { state ->
+        val (ok, _) = trackedJob(action, script) { state ->
             when (state) {
                 is JobState.Idle -> states.remove(name)
                 is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
                 is JobState.Failed -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
             }
         }
-        Log.i(TAG, "${context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
+        Log.i(TAG, "${if (backend == LinuxEngineId.UML) "UML" else context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
         revision.intValue++
         return ok
     }

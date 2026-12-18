@@ -121,6 +121,9 @@
     <string name="uml_probe_boot">Minimales UML-Gastsystem starten</string>
     <string name="uml_probe_missing">UML-Kernel- oder Stub-Binärdatei fehlt in diesem Build</string>
     <string name="uml_terminal_on_demand">Bei Bedarf · %1$s</string>
+    <string name="uml_ready">Bereit</string>
+    <string name="uml_stopping">Wird beendet</string>
+    <string name="uml_proot_only">Nur PRoot · mise, AI, widgets, Wayland, GPU</string>
     <string name="uml_probe_stop">Stopp</string>
     <string name="uml_probe_share">Protokoll teilen</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>
