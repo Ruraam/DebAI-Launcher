@@ -124,7 +124,7 @@ chroot "$ROOTFS_DIR" /usr/sbin/e2fsck -V
 truncate -s 32M "$WORK_DIR/check.ext4"
 mkfs.ext4 -q -F "$WORK_DIR/check.ext4"
 cp "$WORK_DIR/check.ext4" "$ROOTFS_DIR/tmp/check.ext4"
-chroot "$ROOTFS_DIR" /usr/sbin/resize2fs -P /tmp/check.ext4
+unshare --mount --propagation private --mount-proc="$ROOTFS_DIR/proc" chroot "$ROOTFS_DIR" /usr/sbin/resize2fs -P /tmp/check.ext4
 rm "$ROOTFS_DIR/tmp/check.ext4"
 test "$(stat -c %u:%g "$ROOTFS_DIR/var/cache/man")" = "$(chroot "$ROOTFS_DIR" id -u man):$(chroot "$ROOTFS_DIR" id -g man)"
 "$ROOT/scripts/pack-rootfs.sh" "$ROOTFS_DIR" "$OUT_DIR/$TARBALL"
