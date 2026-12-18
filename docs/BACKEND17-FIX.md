@@ -53,3 +53,35 @@ Trois exécutions réussies le 18 décembre 2026.
 [paquets invités](https://github.com/Ruraam/DebAI-Launcher/actions/runs/50222927896)
 et [APK UML](https://github.com/Ruraam/DebAI-Launcher/actions/runs/50222919437).
 Ces workflows ne pilotent pas l'interface du S24+.
+
+## Interface installée sur Galaxy S24+ le 18 décembre 2026
+
+L'APK installé par mise à jour a la même empreinte que le fichier livré.
+Le test a utilisé deux copies isolées. Le chemin ubd0 a été contrôlé avant
+les transactions. PRoot affichait son bilan antérieur. Avec UML sélectionné,
+les paramètres affichaient le bouton vérifier sans lancer le noyau.
+La vérification manuelle a démarré UML et actualisé les compteurs et la date.
+
+Sur la copie de 2 Gio, le centre montre 332 paquets dpkg, un suivi Debup,
+105 installés (104 APT et un Debup), 591 références et 328 résultats avec
+le filtre actif. Diagnostic 8/8, configuration 5.0.0 et transaction tree
+2.2.1-1 visibles. Recherche hello dans Tout, APT et Debup (38, 38 et 0).
+Suppression puis réinstallation de hello 2.10-5 depuis la liste, avec
+plan, progression et changement du bouton après actualisation.
+
+Sur la copie de 1 Gio, le bloc des paramètres a détecté 21 mises à jour
+APT et aucune Debup. Après application via le bouton et nouvelle
+vérification automatique, il en indiquait zéro dans les deux catégories.
+Aucune mise à jour GitHub Debup disponible pour tester son application.
+Les erreurs hors ligne ont été testées dans le banc Android uniquement.
+Le catalogue peut prendre plus d'une minute. Les résultats restent
+brièvement anciens après transaction. Des séquences ANSI sont visibles
+dans la progression de la mise à jour système.
+
+Deux arrêts graphiques avec UML_READ_ONLY, ext4 valide sans récupération,
+UML_BACKEND_POWERDOWN_OK et EXIT=0. Retour à PRoot avec sa propre date.
+Les copies temporaires ont été retirées. Le cache UML de test a été écarté
+du stockage actif. Relancer une vérification manuelle en revenant sous UML,
+car le processus peut conserver son dernier bilan en mémoire.
+SHA-256 original identique avant et après
+`270eafcde6640359ae379a442a0029625b09e346517d34a9f70785639a644a0b`.
