@@ -89,10 +89,11 @@ class ShellGuestFilesTest {
         }
 
     @Test(expected = IOException::class)
-    fun mkdirFailureCarriesTheGuestMessage() =
+    fun mkdirFailureCarriesTheGuestMessage() {
         runBlocking {
             files(FakeCommands { ShellResult("", "mkdir: cannot create directory", 1) }).mkdir("/root", "x")
         }
+    }
 
     private fun encoded(text: String) = Base64.getEncoder().encodeToString(text.toByteArray())
 }
