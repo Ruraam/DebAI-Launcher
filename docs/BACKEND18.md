@@ -184,3 +184,39 @@ de connexion en cinq secondes. Le téléchargement de Codex seul a pris
 environ 24 minutes à 143 ko/s. Un délai de banc de sept minutes a interrompu
 le premier essai OpenCode 2.6.1 à environ 30 Mo sur 126 Mo. Ces mesures
 portent sur les recettes du catalogue exécutées depuis le banc.
+
+### Contrôle du code e554d7dc sur Galaxy S24+
+
+Les workflows [CI](https://github.com/Ruraam/DebAI-Launcher/actions/runs/50334590861),
+[guest deb](https://github.com/Ruraam/DebAI-Launcher/actions/runs/50334590900),
+[rootfs](https://github.com/Ruraam/DebAI-Launcher/actions/runs/50334582114)
+et [APK UML](https://github.com/Ruraam/DebAI-Launcher/actions/runs/50334582127)
+ont réussi. Le manifeste et le certificat de l’APK de test concordent
+avec l’application installée. Les vérifications locales incluent le
+digest de l’archive, apksigner et la comparaison des scripts embarqués.
+
+Le banc app_process a chargé les classes et les paquets invités de cette
+APK sans remplacer l’application. La boucle de démarrage provient des
+sources du même commit. Le banc utilise les bibliothèques natives déjà
+installées. La section .text est identique. Les sections .data, .rodata et
+.init.ramfs de libuml.so et l’identifiant de compilation de libterminal.so
+diffèrent. La validation après installation Android reste à faire.
+
+Le véritable appel Kotlin Apt.installed() a donné les résultats suivants
+à 2 Gio sur les mêmes 105 entrées. Le temps inclut la collecte et le
+traitement Kotlin, hors rendu Compose.
+
+| Lecture | Durée | Liste renvoyée |
+|---|---:|---|
+| Première lecture | 3120 ms | nouvelle |
+| Cache valide | 263 ms | même instance |
+| Après touch sur les sources Debup du banc | 1057 ms | nouvelle |
+| Nouvelle lecture | 288 ms | même instance |
+
+Les deux PTY ont partagé le même boot_id. Le redimensionnement, Ctrl+C
+sur sleep et la réouverture ont réussi. L’essai du callback local a de
+nouveau rejeté le mauvais état et livré le bon au serveur invité.
+OpenCode 2.6.1 a terminé son installation avec la recette existante après
+environ 1413 secondes. Son exécutable a répondu après redémarrage et
+le PTY a émis le libellé OpenCode après 55 secondes. Le test ne valide
+pas un dialogue avec un modèle.
