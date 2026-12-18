@@ -122,7 +122,7 @@
     <string name="uml_storage">Stockage UML</string>
     <string name="uml_storage_usage">%1$s utilisés · %2$s libres</string>
     <string name="uml_storage_android">%1$s libres sur Android</string>
-    <string name="uml_storage_running">Arrêter Linux d'abord</string>
+    <string name="uml_storage_running">Arrêter Linux d\'abord</string>
     <string name="uml_storage_progress">Croissance… %1$s sur %2$s</string>
     <string name="uml_storage_backup">Sauvegarde : %1$s</string>
     <string name="uml_storage_failed">Échec de la croissance</string>

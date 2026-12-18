@@ -148,10 +148,17 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                         growing = true
                         growMessage = ""
                         storageScope.launch(Dispatchers.IO) {
+                            var last = 0L
                             try {
                                 val backup = dev.omalauncher.ui.settings.growUmlStorage(
-                                    context, File(context.filesDir, "uml-probe"), runtime.umlDisk, gib, {},
-                                ) { done, total -> growProgress = done to total }
+                                    context, File(context.filesDir, "uml-probe"), runtime.umlDisk, gib,
+                                    { line -> growMessage = line.take(140) },
+                                ) { done, total ->
+                                    if (done - last >= 16777216L || done == total) {
+                                        last = done
+                                        growProgress = done to total
+                                    }
+                                }
                                 growMessage = context.getString(R.string.uml_storage_backup, backup.name)
                             } catch (e: Exception) {
                                 growMessage = context.getString(R.string.uml_storage_failed) + " " + (e.message ?: "")

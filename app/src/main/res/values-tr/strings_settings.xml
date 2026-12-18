@@ -120,8 +120,8 @@
     <string name="uml_memory_running">Linux durdurulduktan sonra uygulanır</string>
     <string name="uml_storage">UML depolama</string>
     <string name="uml_storage_usage">%1$s kullanıldı · %2$s boş</string>
-    <string name="uml_storage_android">Android'de %1$s boş</string>
-    <string name="uml_storage_running">Önce Linux'u durdur</string>
+    <string name="uml_storage_android">Android\'de %1$s boş</string>
+    <string name="uml_storage_running">Önce Linux\'u durdur</string>
     <string name="uml_storage_progress">Büyütülüyor… %1$s / %2$s</string>
     <string name="uml_storage_backup">Yedek: %1$s</string>
     <string name="uml_storage_failed">Büyütme başarısız</string>
