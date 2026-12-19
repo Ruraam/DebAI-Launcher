@@ -34,6 +34,16 @@ se termine exceptionnellement, au lieu de propager l'exception.
 `CancellationException` continue de remonter pour que l'annulation garde son
 sens. Couvert par `LinuxCommandsTest`.
 
+Suite, sur l'APK `b737503b` : le même type de crash subsistait à un autre
+endroit, `ShellGuestFiles.existing` levant `IOException: UML stopping`
+depuis un `LaunchedEffect` qui rafraîchissait le catalogue du tiroir pendant
+l'arrêt. `LinuxAppCatalog` garde désormais sa liste précédente quand le
+backend échoue, et le chargement des icônes ne peut plus tuer l'UI
+(`dbb23f85`). Aucune trace ne permet de corréler la taille de RAM au crash :
+les deux sens de changement (4 vers 2 et 2 vers 4) produisent la même
+exception, et l'app ne journalise ni `mem=` ni la préférence. Le changement
+de RAM n'est donc pas la cause démontrée.
+
 ## Lot 2 — gestionnaire de fichiers sous UML
 
 Cause du `/root` et du « Système » vides : l'écran transformait toute erreur
