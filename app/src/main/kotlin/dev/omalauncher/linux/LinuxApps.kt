@@ -69,12 +69,12 @@ private fun iconCandidates(icon: String): List<String> =
     if (icon.startsWith("/")) {
         listOf(icon).filter { it.substringAfterLast('.', "") in ICON_TYPES }
     } else {
-        ICON_SIZES.map { "usr/share/icons/hicolor/$it/apps/$icon.png" } +
-            "usr/share/pixmaps/$icon.png" +
-            "root/.local/share/icons/hicolor/256x256/apps/$icon.png" +
-            "usr/share/icons/hicolor/scalable/apps/$icon.svg" +
-            "usr/share/pixmaps/$icon.svg" +
-            "root/.local/share/icons/hicolor/scalable/apps/$icon.svg"
+        ICON_SIZES.map { "/usr/share/icons/hicolor/$it/apps/$icon.png" } +
+            "/usr/share/pixmaps/$icon.png" +
+            "/root/.local/share/icons/hicolor/256x256/apps/$icon.png" +
+            "/usr/share/icons/hicolor/scalable/apps/$icon.svg" +
+            "/usr/share/pixmaps/$icon.svg" +
+            "/root/.local/share/icons/hicolor/scalable/apps/$icon.svg"
     }
 
 internal suspend fun resolveLinuxIcon(

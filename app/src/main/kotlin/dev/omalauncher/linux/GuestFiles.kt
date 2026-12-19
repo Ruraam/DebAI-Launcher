@@ -403,6 +403,10 @@ internal class ShellGuestFiles(
 
     private suspend fun truncate(path: String): String {
         val target = q(path)
+        parent(path)?.takeIf { it != "/" }?.let { dir ->
+            val made = run("mkdir -p -- ${q(dir)}")
+            if (made.code != 0) throw IOException(made.err.trim().ifEmpty { "cannot create $dir" })
+        }
         val result = run(": > $target")
         if (result.code != 0) throw IOException(result.err.trim().ifEmpty { "cannot write $path" })
         return target
