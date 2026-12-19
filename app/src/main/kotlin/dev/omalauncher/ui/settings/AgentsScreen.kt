@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -38,20 +39,30 @@ fun AgentsScreen(
 ) {
     val store = runtime.agents
     val scope = rememberCoroutineScope()
+    LaunchedEffect(store) { store.detect() }
     OverlayPanel(stringResource(R.string.agents_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
         BasicText(
-            stringResource(R.string.agents_intro),
+            if (runtime.umlSelected) "UML · mise" else stringResource(R.string.agents_intro),
             Modifier.padding(vertical = 8.dp),
             style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
         )
+        if (!store.detected) {
+            if (store.detectionFailed) {
+                BracketAction(stringResource(R.string.settings_retry), Palette.red) { scope.launch { store.detect() } }
+            } else {
+                BasicText(stringResource(R.string.packages_loading), style = Mono.copy(color = Palette.muted))
+            }
+            return@OverlayPanel
+        }
         LazyColumn(contentPadding = LocalPanelScrollEnd.current, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(AGENTS, key = { it.bin }) { agent ->
                 AgentRow(
                     agent = agent,
                     installed = agent in store.installed,
                     state = store.states[agent.bin] ?: JobState.Idle,
-                    onInstall = { scope.launch { store.install(agent) } },
-                    onRemove = { scope.launch { store.remove(agent) } },
+                    onInstall = { runtime.agentJob(store) { install(agent) } },
+                    onUpdate = if (runtime.umlSelected) ({ runtime.agentJob(store) { update(agent) } }) else null,
+                    onRemove = { runtime.agentJob(store) { remove(agent) } },
                     onOpen = { onOpen(agent) },
                 )
             }
@@ -65,6 +76,7 @@ private fun AgentRow(
     installed: Boolean,
     state: JobState,
     onInstall: () -> Unit,
+    onUpdate: (() -> Unit)?,
     onRemove: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -85,6 +97,9 @@ private fun AgentRow(
         ) {
             Column {
                 BasicText(agent.name, style = Mono.copy(fontSize = TextSize.Item))
+                if (installed && onUpdate != null && state !is JobState.Working) {
+                    BracketAction(stringResource(R.string.settings_update), Palette.accent) { onUpdate() }
+                }
                 BasicText(stringResource(agent.description), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
             }
         }

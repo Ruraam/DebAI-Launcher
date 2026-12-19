@@ -8,6 +8,7 @@
     <string name="files_selected">%1$d dipilih</string>
     <string name="files_filter_hint">saring folder ini</string>
     <string name="files_home">home</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">unduhan</string>
     <string name="files_place_phone_folders">folder ponsel</string>

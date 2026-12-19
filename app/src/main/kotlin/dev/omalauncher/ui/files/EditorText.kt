@@ -22,7 +22,11 @@ internal sealed interface EditorFile {
 internal fun readEditorFile(file: File): EditorFile {
     if (!file.exists()) return EditorFile.Text("", crlf = false)
     if (file.length() > EDITOR_MAX_BYTES) return EditorFile.TooBig
-    val bytes = file.readBytes()
+    return readEditorBytes(file.readBytes())
+}
+
+internal fun readEditorBytes(bytes: ByteArray): EditorFile {
+    if (bytes.size > EDITOR_MAX_BYTES) return EditorFile.TooBig
     if (bytes.any { it == 0.toByte() }) return EditorFile.Binary
     val text =
         try {

@@ -61,6 +61,15 @@ fun decodeIcon(
     return runCatching { renderSvg(file.inputStream().use { SVG.getFromInputStream(it) }, size, null) }.getOrNull()
 }
 
+fun decodeIcon(
+    bytes: ByteArray,
+    name: String,
+    size: Int,
+): Bitmap? {
+    if (name.substringAfterLast('.', "") != "svg") return decodeImageIcon(bytes, size)
+    return runCatching { renderSvg(SVG.getFromInputStream(bytes.inputStream()), size, null) }.getOrNull()
+}
+
 fun decodeSvgIcon(
     svg: String,
     size: Int,

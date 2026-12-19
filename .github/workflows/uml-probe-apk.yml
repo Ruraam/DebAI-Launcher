@@ -1,0 +1,319 @@
+name: UML probe APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/linux-runtime-experimental
+    paths:
+      - .github/workflows/uml-probe-apk.yml
+      - patches/passt/passt-bionic.patch
+      - patches/uml/umnet-supervisor.patch
+      - guest/uml/**
+      - scripts/build-uml-init-deb.sh
+      - scripts/build-uml-supervisor-deb.sh
+      - app/src/main/kotlin/dev/omalauncher/ui/settings/UmlProbeScreen.kt
+      - app/src/main/kotlin/dev/omalauncher/linux/Uml*.kt
+      - app/src/main/kotlin/dev/omalauncher/linux/RootfsTransfer.kt
+      - app/src/main/kotlin/dev/omalauncher/linux/LinuxEngine.kt
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    name: Build bionic UML kernel and stub (Generic-Net)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout pinned linux-um-arm64
+        uses: actions/checkout@v4
+        with:
+          repository: zalexdev/linux-um-arm64
+          ref: 32e5e10b81d8882bdaf77b71e4106a941840c750
+          path: kernel
+
+      - name: Install build tools and NDK
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev dwarves cpio gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Create no-pie clang wrapper
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          cat > "$RUNNER_TEMP/clang-no-pie" <<EOF
+          #!/bin/sh
+          REAL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          for a in "\$@"; do case "\$a" in -c|-E|-S|-M|-MM) exec "\$REAL" "\$@";; esac; done
+          exec "\$REAL" "\$@" -no-pie
+          EOF
+          chmod +x "$RUNNER_TEMP/clang-no-pie"
+
+      - name: Configure bionic build
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
+          scripts/config --enable STATIC_LINK --enable UML_NET_VECTOR --enable IPV6
+          grep -q "CONFIG_STATIC_LINK=y" .config || { echo "STATIC_LINK not enabled"; exit 1; }
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+          grep -q "CONFIG_STATIC_LINK=y" .config
+          grep -q "CONFIG_LD_SCRIPT_STATIC=y" .config
+          grep -q "CONFIG_UML_NET_VECTOR=y" .config
+          grep -q "CONFIG_IPV6=y" .config
+          grep -E "CONFIG_STATIC_LINK=y|CONFIG_LD_SCRIPT_STATIC=y|CONFIG_UML_NET_VECTOR=y|CONFIG_IPV6=y" .config
+
+      - name: Build bionic kernel
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
+
+      - name: Record kernel artifacts
+        working-directory: kernel
+        run: |
+          cp .config uml-build-net.config
+          file linux
+          llvm-strip linux || strip linux || true
+          readelf -h linux | grep -q "Type:.*EXEC" || { echo "kernel is not ET_EXEC"; exit 1; }
+          if readelf -l linux | grep -q INTERP; then echo "kernel has PT_INTERP"; exit 1; fi
+          if readelf -d linux 2>/dev/null | grep -q NEEDED; then echo "kernel has dynamic dependencies"; exit 1; fi
+          find . -maxdepth 8 -name 'stub_exe' -type f -exec cp {} ../stub_exe-bionic \;
+          test -s linux
+          test -s ../stub_exe-bionic
+          sha256sum linux ../stub_exe-bionic
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-bionic-kernel
+          path: |
+            kernel/linux
+            kernel/uml-build-net.config
+            stub_exe-bionic
+          if-no-files-found: error
+
+  rootfs:
+    name: Build minimal busybox rootfs image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Fetch arm64 busybox-static
+        run: |
+          sudo dpkg --add-architecture arm64
+          sudo apt-get update || true
+          mkdir -p work/rootfs/bin
+          cd work
+          apt-get download busybox-static:arm64
+          dpkg-deb -x busybox-static*.deb busybox
+          BB=$(find busybox -name busybox -type f | head -n 1)
+          test -n "$BB"
+          cp "$BB" rootfs/bin/busybox
+          ln -s busybox rootfs/bin/sh
+          ln -s busybox rootfs/bin/poweroff
+          ln -s busybox rootfs/init
+          mkdir -p rootfs/proc rootfs/sys rootfs/dev rootfs/tmp rootfs/root
+          mknod rootfs/dev/console c 5 1 || true
+          mknod rootfs/dev/null c 1 3 || true
+          mkfs.ext4 -d rootfs -b 4096 rootfs.ext4 16M
+          sha256sum rootfs.ext4
+
+      - name: Upload rootfs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-probe-rootfs
+          path: work/rootfs.ext4
+          if-no-files-found: error
+
+  net-helpers:
+    name: Build bionic umnet and passt helpers
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Fetch pinned umnet and passt
+        run: |
+          mkdir -p net-src
+          curl -fsSL "https://raw.githubusercontent.com/Raymer8639/linux-um-arm64/a047b53f92007c87426135625df9f90fb13ec650/tools/um-arm64/harness/umnet.c" -o net-src/umnet.c
+          echo "f89f160dd5d5d6c63aa37f1ea1083b310cf241f257d5d691b317126e06ee6bb2  net-src/umnet.c" | sha256sum -c -
+          git clone --quiet https://passt.top/passt net-src/passt
+          git -C net-src/passt checkout --quiet 7380393df27ec3ae4aacb40b6f9f25f75a11acf5
+
+      - name: Build umnet
+        run: |
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$TOOL/clang" --target=aarch64-linux-android30 -O2 -Wall -Wextra -static -Wl,-z,max-page-size=16384 -o net-src/umnet_bionic net-src/umnet.c
+
+      - name: Build umlrun supervisor launcher
+        run: |
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p net-src/runbuild
+          cp net-src/umnet.c net-src/runbuild/umnet.c
+          cd net-src/runbuild
+          patch -p1 < "$GITHUB_WORKSPACE/patches/uml/umnet-supervisor.patch"
+          "$TOOL/clang" --target=aarch64-linux-android30 -O2 -Wall -Wextra -static -pthread -Wl,-z,max-page-size=16384 -o ../umlrun_bionic umnet.c
+
+      - name: Build passt
+        run: |
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CC="$TOOL/clang --target=aarch64-linux-android30"
+          cd net-src/passt
+          git apply "$GITHUB_WORKSPACE/patches/passt/passt-bionic.patch"
+          rm -f seccomp.h seccomp_repair.h seccomp_pesto.h
+          make CC="$CC" ARCH=aarch64 TARGET=aarch64-linux-android30 VERSION="2026_11_11.7380393-bionic" CFLAGS="-static -Wl,-z,max-page-size=16384" CPPFLAGS="-UPAGE_SIZE -DPAGE_SIZE=16384" passt
+          cp passt ../passt_bionic
+
+      - name: Check helpers are app-executable
+        run: |
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for f in net-src/umnet_bionic net-src/passt_bionic net-src/umlrun_bionic; do
+            file "$f"
+            if "$TOOL/llvm-readelf" -l "$f" | grep -q INTERP; then echo "$f has PT_INTERP"; exit 1; fi
+            "$TOOL/llvm-readelf" -n "$f" | grep -qi android || { echo "$f has no Android ABI note"; exit 1; }
+            for align in $("$TOOL/llvm-readelf" -l "$f" | awk '$1 == "LOAD" { print $NF }'); do
+              [ "$((align))" -ge 16384 ] || { echo "$f LOAD aligned $align"; exit 1; }
+            done
+          done
+          sha256sum net-src/umnet_bionic net-src/passt_bionic net-src/umlrun_bionic
+
+      - name: Upload net helpers
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-net-helpers
+          path: |
+            net-src/umnet_bionic
+            net-src/passt_bionic
+            net-src/umlrun_bionic
+          if-no-files-found: error
+
+  apk:
+    name: Build foss debug APK with UML probe binaries
+    needs: [kernel, rootfs, net-helpers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        id: jdk17
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/setup-java@v6
+        id: jdk25
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Place kernel, stub and rootfs into the app
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/uml
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: uml-bionic-kernel
+          path: uml-kernel
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: uml-probe-rootfs
+          path: uml-rootfs
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: uml-net-helpers
+          path: uml-net
+
+      - name: Copy binaries
+        run: |
+          find uml-kernel uml-rootfs uml-net -type f | sort
+          cp "$(find uml-kernel -name linux -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libuml.so
+          cp "$(find uml-kernel -name 'stub_exe-bionic' -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumlstub.so
+          cp "$(find uml-net -name umnet_bionic -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumnet.so
+          cp "$(find uml-net -name passt_bionic -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumpasst.so
+          cp "$(find uml-net -name umlrun_bionic -type f | head -n 1)" app/src/main/jniLibs/arm64-v8a/libumlrun.so
+          cp "$(find uml-rootfs -name rootfs.ext4 -type f | head -n 1)" app/src/main/assets/uml/rootfs.ext4
+          chmod 755 app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/jniLibs/arm64-v8a/libumlrun.so
+          file app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/jniLibs/arm64-v8a/libumlrun.so
+          sha256sum app/src/main/jniLibs/arm64-v8a/libuml.so app/src/main/jniLibs/arm64-v8a/libumlstub.so app/src/main/jniLibs/arm64-v8a/libumnet.so app/src/main/jniLibs/arm64-v8a/libumpasst.so app/src/main/jniLibs/arm64-v8a/libumlrun.so app/src/main/assets/uml/rootfs.ext4
+
+      - name: Build UML guest packages
+        run: |
+          mkdir -p app/src/main/assets/uml
+          scripts/build-uml-init-deb.sh app/src/main/assets/uml/init.deb
+          scripts/build-uml-supervisor-deb.sh 0.1.10 app/src/main/assets/uml/supervisor.deb
+          dpkg-deb --info app/src/main/assets/uml/init.deb
+          sha256sum app/src/main/assets/uml/{init,supervisor}.deb
+
+      - name: Install the NDK and cmake
+        run: |
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+          [ -d "$ANDROID_HOME/cmake/$cmake" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;$cmake" >/dev/null
+
+      - name: Install bsdtar for fetch-proot.sh
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq libarchive-tools
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/zig
+            ~/.cache/zig
+          key: ghostty-vt-${{ runner.os }}-${{ hashFiles('scripts/fetch-ghostty-vt.sh') }}
+
+      - name: Build libghostty-vt
+        run: HOST=0 scripts/fetch-ghostty-vt.sh
+
+      - name: Build proot into the app's jniLibs
+        run: scripts/fetch-proot.sh
+
+      - uses: actions/cache@v6
+        id: sherpa
+        with:
+          path: app/libs
+          key: sherpa-onnx-${{ runner.os }}-${{ hashFiles('scripts/fetch-sherpa.sh') }}
+
+      - name: Build sherpa-onnx
+        if: steps.sherpa.outputs.cache-hit != 'true'
+        env:
+          JAVA_HOME: ${{ steps.jdk17.outputs.path }}
+        run: scripts/fetch-sherpa.sh
+
+      - name: Restore the persistent debug keystore
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          [ -n "$DEBUG_KEYSTORE_B64" ] || { echo "::error::secret DEBUG_KEYSTORE_B64 is missing"; exit 1; }
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
+      - name: Assemble the foss debug APK
+        env:
+          JAVA_HOME: ${{ steps.jdk25.outputs.path }}
+        run: ./gradlew :app:assembleFossDebug
+
+      - name: Upload the probe APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: debai-uml-probe-apk
+          path: app/build/outputs/apk/foss/debug/app-foss-debug.apk
+          if-no-files-found: error
+          retention-days: 30

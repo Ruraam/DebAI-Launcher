@@ -8,6 +8,7 @@
     <string name="files_selected">vybráno: %1$d</string>
     <string name="files_filter_hint">filtrovat tuto složku</string>
     <string name="files_home">domů</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">konfigurace</string>
     <string name="files_place_downloads">stažené</string>
     <string name="files_place_phone_folders">složky telefonu</string>

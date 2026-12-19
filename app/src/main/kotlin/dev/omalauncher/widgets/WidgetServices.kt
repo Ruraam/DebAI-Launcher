@@ -40,7 +40,8 @@ import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.LinuxState
 import dev.omalauncher.linux.agentInvocation
 import dev.omalauncher.linux.GuestShell
-import dev.omalauncher.linux.Proot
+import dev.omalauncher.linux.LinuxEngine
+import dev.omalauncher.linux.Proot.Companion.GUEST_HOME
 import dev.omalauncher.linux.ShellPool
 import dev.omalauncher.linux.ShellResult
 import dev.omalauncher.widgets.runtime.SecretBox
@@ -165,14 +166,14 @@ private const val NOTIFY_CHANNEL = "widgets"
 
 class WidgetServices(
     private val context: Context,
-    private val proot: Proot,
+    private val engine: LinuxEngine,
     private val runtime: Runtime,
     private val scope: CoroutineScope,
 ) : Services {
-    val shells = ShellPool(proot, 3)
+    val shells = ShellPool(engine, 3)
 
-    private val actionShell = GuestShell(proot)
-    private val streams = Streams(proot, scope)
+    private val actionShell = GuestShell(engine)
+    private val streams = Streams(engine, scope)
 
     val media = Media(context)
     private val notifications = Notifications(context, media, ::profileKind)
@@ -204,7 +205,16 @@ class WidgetServices(
             synchronized(recent) {
                 if (recent.size > 64) recent.entries.removeAll { now - it.value.first > 1000 }
                 recent[command]?.takeIf { now - it.first < 1000 }?.second
-                    ?: scope.async(Dispatchers.IO) { shells.run(command, timeoutSeconds) }.also { recent[command] = now to it }
+                    ?: scope.async(Dispatchers.IO) {
+                        if (!runtime.umlSelected) {
+                            shells.run(command, timeoutSeconds)
+                        } else if (runtime.umlRuntime.shell() == null) {
+                            ShellResult("", "UML not running", 1)
+                        } else {
+                            runCatching { runtime.commands.run(command, timeoutSeconds) }
+                                .getOrElse { ShellResult("", it.message ?: "UML", 1) }
+                        }
+                    }.also { recent[command] = now to it }
             }
         return job.await()
     }
@@ -353,8 +363,8 @@ class WidgetServices(
     override fun fileUpdates(path: String) = watchFile { guestFile(path) }
 
     override fun guestFile(path: String): File? {
-        val p = if (path.startsWith("~/")) Proot.GUEST_HOME + "/" + path.removePrefix("~/") else path
-        return proot.guestFile(p)
+        val p = if (path.startsWith("~/")) GUEST_HOME + "/" + path.removePrefix("~/") else path
+        return engine.guestFile(p)
     }
 
     /** The guest can't identify the phone: it has no DMI tables, and /system isn't mounted. */

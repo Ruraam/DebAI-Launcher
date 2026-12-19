@@ -11,6 +11,7 @@
     <string name="files_selected">đã chọn %1$d</string>
     <string name="files_filter_hint">lọc thư mục này</string>
     <string name="files_home">thư mục chính</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">tải xuống</string>
     <string name="files_place_phone_folders">thư mục điện thoại</string>

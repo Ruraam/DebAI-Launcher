@@ -89,7 +89,7 @@
 1 app/src/main/kotlin/dev/omalauncher/ui/WindowInput.kt
 6 app/src/main/kotlin/dev/omalauncher/ui/WindowManager.kt
 1 app/src/main/kotlin/dev/omalauncher/ui/ZoomableImage.kt
-4 app/src/main/kotlin/dev/omalauncher/ui/files/EditorScreen.kt
+3 app/src/main/kotlin/dev/omalauncher/ui/files/EditorScreen.kt
 1 app/src/main/kotlin/dev/omalauncher/ui/files/EditorText.kt
 1 app/src/main/kotlin/dev/omalauncher/ui/files/FileTypes.kt
 4 app/src/main/kotlin/dev/omalauncher/ui/files/FilesFs.kt

@@ -135,7 +135,7 @@ internal sealed interface AppHit {
     }
 }
 
-internal fun linuxHits(runtime: Runtime): List<AppHit.Linux> = runtime.linuxApps.let { linux -> linux.apps.map { AppHit.Linux(it, linux.removals[it.id]) } }
+internal fun linuxHits(runtime: Runtime): List<AppHit.Linux> = runtime.linuxApps.let { linux -> runtime.selectedApps.map { AppHit.Linux(it, linux.removals[it.id]) } }
 
 internal fun allApps(runtime: Runtime): List<AppHit> =
     runtime.widgets.apps().map { AppHit.Owl(it) } + linuxHits(runtime) + runtime.androidApps.apps.map { AppHit.Android(it) } +
@@ -351,7 +351,7 @@ internal fun recentApps(
             when (key.substringBefore(':')) {
                 "a" -> android.byKey[id]?.let(AppHit::Android)
                 "s" -> android.shortcuts.lastOrNull { it.key == id }?.let(AppHit::Shortcut)
-                "l" -> runtime.linuxApps.apps.lastOrNull { it.id == id }?.let { AppHit.Linux(it, runtime.linuxApps.removals[id]) }
+                "l" -> runtime.selectedApps.lastOrNull { it.id == id }?.let { AppHit.Linux(it, runtime.linuxApps.removals[id]) }
                 "o" -> owl.lastOrNull { it.file.name == id }?.let(AppHit::Owl)
                 else -> null
             }
@@ -450,7 +450,7 @@ internal fun SettingsButton(
         contentAlignment = Alignment.Center,
     ) {
         Image(Icons.Gear, stringResource(R.string.home_settings), Modifier.size(22.dp), colorFilter = ColorFilter.tint(Palette.accent))
-        if ((runtime.updates.pending?.count ?: 0) > 0) {
+        if (!runtime.umlSelected && (runtime.updates.pending?.count ?: 0) > 0) {
             Box(
                 Modifier
                     .align(Alignment.TopEnd)

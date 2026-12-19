@@ -1,6 +1,6 @@
 package dev.omalauncher.terminal
 
-import dev.omalauncher.linux.Proot
+import dev.omalauncher.linux.LinuxEngine
 import dev.omalauncher.linux.shellQuote
 import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
@@ -15,12 +15,12 @@ class TerminalSession(
     cellWidth: Int = 0,
     cellHeight: Int = 0,
     leader: Boolean = true,
-    @Volatile var onOutput: () -> Unit = {},
+    @Volatile override var onOutput: () -> Unit = {},
     private val onExit: (Int) -> Unit = {},
-) : AutoCloseable {
-    @Volatile var onEvent: (VtEvent) -> Unit = {}
+) : InteractiveSession {
+    @Volatile override var onEvent: (VtEvent) -> Unit = {}
 
-    val vt = Vt(cols, rows, cellWidth, cellHeight)
+    override val vt = Vt(cols, rows, cellWidth, cellHeight)
 
     private val fd: Int
     private val pid: Int
@@ -36,10 +36,10 @@ class TerminalSession(
     private val outbox = LinkedBlockingQueue<ByteArray>()
     private val writer: Thread
 
-    @Volatile var hasOutput = false
+    @Volatile override var hasOutput = false
         private set
 
-    @Volatile var exitCode: Int? = null
+    @Volatile override var exitCode: Int? = null
         private set
 
     init {
@@ -93,39 +93,39 @@ class TerminalSession(
         onExit(code)
     }
 
-    fun send(bytes: ByteArray): Boolean {
+    override fun send(bytes: ByteArray): Boolean {
         if (!open) return false
         outbox.put(bytes)
         return true
     }
 
-    fun type(text: String) = send(text.encodeToByteArray())
+    override fun type(text: String) = send(text.encodeToByteArray())
 
-    fun press(
+    override fun press(
         key: VtKey,
-        mods: Int = 0,
-        text: String? = null,
-        unshifted: Int = 0,
+        mods: Int,
+        text: String?,
+        unshifted: Int,
     ): Boolean = vt.key(key, mods, text, unshifted)?.let(::send) ?: false
 
-    fun paste(text: String) = vt.paste(text)?.let(::send) ?: false
+    override fun paste(text: String) = vt.paste(text)?.let(::send) ?: false
 
     /** Grok asks for focus reports. */
-    fun focus(gained: Boolean) = vt.focus(gained)?.let(::send) ?: false
+    override fun focus(gained: Boolean) = vt.focus(gained)?.let(::send) ?: false
 
     /** The program gets SIGWINCH. */
-    fun resize(
+    override fun resize(
         cols: Int,
         rows: Int,
-        cellWidth: Int = 0,
-        cellHeight: Int = 0,
+        cellWidth: Int,
+        cellHeight: Int,
     ) {
         vt.resize(cols, rows, cellWidth, cellHeight)
         synchronized(lock) { if (!closed) PtyNative.resize(fd, rows, cols, cols * cellWidth, rows * cellHeight) }
     }
 
     /** The shell gets SIGHUP and passes it on to its jobs; what ignores it (nohup) runs on, as after closing foot. */
-    fun hangUp() {
+    override fun hangUp() {
         synchronized(lock) { if (!closed) PtyNative.wake(wakeWrite) }
     }
 
@@ -143,7 +143,7 @@ class TerminalSession(
          * shell when its terminal closes.
          */
         fun guest(
-            proot: Proot,
+            engine: LinuxEngine,
             command: String?,
             cols: Int,
             rows: Int,
@@ -153,14 +153,15 @@ class TerminalSession(
             onExit: (Int) -> Unit = {},
         ): TerminalSession {
             if (!TerminalLibrary.available) throw IOException("no built-in terminal in this build")
-            val (argv, env) = proot.ptyCommand(guestScript(command))
-            return TerminalSession(argv, env, proot.filesDir.path, cols, rows, cellWidth, cellHeight, false, onOutput, onExit)
+            val (argv, env) = engine.ptyCommand(guestScript(command))
+            return TerminalSession(argv, env, engine.filesDir.path, cols, rows, cellWidth, cellHeight, false, onOutput, onExit)
         }
 
         /** foot also sets COLORTERM. */
-        fun guestScript(command: String?): String {
+        fun guestScript(command: String?, ownSession: Boolean = false): String {
+            val prefix = if (ownSession) "" else "setsid -c "
             val program = command?.let { "bash -c ${shellQuote(it)}" } ?: "\"\${shell:-/bin/bash}\""
-            return "shell=\$(getent passwd \"\$(id -u)\" | cut -d: -f7); exec env COLORTERM=truecolor setsid -c $program"
+            return "shell=\$(getent passwd \"\$(id -u)\" | cut -d: -f7); exec env COLORTERM=truecolor $prefix$program"
         }
     }
 }

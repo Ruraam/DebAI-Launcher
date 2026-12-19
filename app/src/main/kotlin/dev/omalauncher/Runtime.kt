@@ -39,6 +39,14 @@ import dev.omalauncher.linux.PhoneBridge
 import dev.omalauncher.linux.ComputerLink
 import dev.omalauncher.linux.DeviceSync
 import dev.omalauncher.linux.Apt
+import dev.omalauncher.linux.LinuxEngine
+import dev.omalauncher.linux.UmlRuntime
+import dev.omalauncher.linux.UmlCommands
+import dev.omalauncher.linux.UmlDisk
+import dev.omalauncher.linux.ProotCommands
+import dev.omalauncher.linux.GuestFiles
+import dev.omalauncher.linux.HostGuestFiles
+import dev.omalauncher.linux.ShellGuestFiles
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.SessionBus
 import dev.omalauncher.linux.SystemUpdates
@@ -115,6 +123,7 @@ class Runtime(
     private val context: Context,
 ) {
     val proot = Proot(context)
+    val engine: LinuxEngine = proot
     val wm = WindowManager()
     val server = WaylandServer(proot.waylandSocket.path, wm).also { wm.server = it }
     private val guestImages = GuestImages(context, File(proot.tmpDir, "clipboard"), proot::guestPath)
@@ -124,12 +133,12 @@ class Runtime(
     val terminalFont = TerminalFont(proot, style)
     val launcherFont = LauncherFont(proot, style, context.resources).also { it.restore() }
     val gestures = Gestures(context, style)
-    val linuxApps = LinuxAppCatalog(context, proot)
+    internal val linuxApps = LinuxAppCatalog(context, proot, { guestFiles }, TerminalLibrary.available)
     val androidApps = AndroidAppCatalog(context)
     val usage = AppUsage(context)
     val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = ::syncGuest)
     private val audio = AudioBridge(proot)
-    private val sessionBus = SessionBus(proot)
+    private val sessionBus = SessionBus(engine)
     private val openBridge =
         OpenBridge(
             context,
@@ -139,8 +148,9 @@ class Runtime(
             onOpenTerminal = { scope.launch { openOmaterminal() } },
             onEdit = ::edit,
         )
-    val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
-    val apt = Apt(context, proot)
+    private val prootAgents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
+    private val prootCommands = ProotCommands(engine)
+    val apt = Apt(context, prootCommands)
     val widgets = WidgetEngine(context, proot, this)
 
     internal val shaderGuard by lazy { ShaderGuard.of(context) }
@@ -163,13 +173,13 @@ class Runtime(
 
     val speaker = Speaker(context)
 
-    private val voiceSession = lazy { VoiceSession(context, proot, agents, speaker) }
+    private val voiceSession = lazy { VoiceSession(context, proot, prootAgents, speaker) }
     val voice by voiceSession
 
     init {
-        agents.release = { agent -> voiceSession.isInitialized() && voice.release(agent.bin) }
+        prootAgents.release = { agent -> voiceSession.isInitialized() && voice.release(agent.bin) }
     }
-    val updates = SystemUpdates(proot, apt, agents)
+    private val prootUpdates = SystemUpdates(engine, apt, prootAgents)
 
     val launcherUpdates = LauncherUpdates(context)
 
@@ -214,17 +224,82 @@ class Runtime(
                 { computerLink.managed() },
                 { deviceSync.managed() },
                 proot::managed,
-                agents::managed,
+                prootAgents::managed,
                 themes::managed,
                 widgets::guestManaged,
             ),
         )
-    val bootstrap = Bootstrap(context, proot, agents, apt, provisioner)
+    val bootstrap = Bootstrap(context, proot, prootAgents, apt, provisioner)
 
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
 
-    val terminalWindows = TerminalWindows(proot, scope)
+    internal val umlRuntime = UmlRuntime { runtime ->
+        dev.omalauncher.ui.settings.startUmlTerminal(context.applicationContext, runtime)
+    }.apply {
+        onDemand = context.getSharedPreferences("uml", Context.MODE_PRIVATE).getBoolean("onDemand", false)
+        bootMemoryMib = context.getSharedPreferences("uml", Context.MODE_PRIVATE)
+            .getInt("memoryMib", dev.omalauncher.linux.UML_MEMORY_DEFAULT)
+            .takeIf { it in dev.omalauncher.linux.UML_MEMORY_CHOICES } ?: dev.omalauncher.linux.UML_MEMORY_DEFAULT
+    }
+    internal var umlSelected by mutableStateOf(umlRuntime.onDemand)
+        private set
+    internal val umlAvailable get() = BuildConfig.DEBUG && java.io.File(context.applicationInfo.nativeLibraryDir, "libuml.so").isFile
+    internal val umlDisk get() = UmlDisk(java.io.File(context.filesDir, "uml-probe")) { _, _, _ -> }
+    private val umlCommands = UmlCommands {
+        withContext(Dispatchers.Main.immediate) {
+            check(umlSelected) { "UML not selected" }
+            checkNotNull(umlRuntime.terminal()) { "UML unavailable" }
+        }
+    }
+    private val guestApt = Apt(context, umlCommands)
+    private val umlAgents = AgentStore(
+        proot, { id, arg -> context.getString(id, arg) }, {}, umlCommands, guestApt.lock,
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE),
+    )
+    val agents get() = if (umlSelected) umlAgents else prootAgents
+    private val umlUpdates = SystemUpdates(engine, guestApt, umlAgents).also { it.load() }
+    internal val selectedApps: List<LinuxApp>
+        get() = if (!umlSelected) linuxApps.apps else
+            linuxApps.apps.filterNot { it.id.startsWith(dev.omalauncher.linux.AGENT_ENTRY) } +
+                agents.installed.map { LinuxApp(it.name, it.command, true, "agent-${it.bin}", null) }
+
+    internal fun agentJob(store: AgentStore, action: suspend AgentStore.() -> Unit) {
+        scope.launch { if (store === agents) store.action() }
+    }
+
+    val updates get() = if (umlSelected) umlUpdates else prootUpdates
+    internal val commands: dev.omalauncher.linux.LinuxCommands get() = if (umlSelected) umlCommands else prootCommands
+    internal val guestFiles: GuestFiles
+        get() = if (umlSelected) ShellGuestFiles(umlCommands, java.io.File(context.cacheDir, "share").apply { mkdirs() }) else HostGuestFiles(proot.guestFs)
+    internal val packages get() = if (umlSelected) guestApt else apt
+
+    @MainThread
+    internal fun selectUml(enabled: Boolean): Boolean {
+        if (enabled == umlSelected) return true
+        if (enabled && (!umlAvailable || !umlDisk.target.isFile)) return false
+        if (umlRuntime.phase !in listOf(UmlRuntime.Phase.Idle, UmlRuntime.Phase.Error) ||
+            prootAgents.lock.isLocked || apt.lock.isLocked || guestApt.lock.isLocked || updates.checking || updates.job is dev.omalauncher.linux.JobState.Working) return false
+        umlRuntime.onDemand = enabled
+        umlSelected = enabled
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("onDemand", enabled).apply()
+        return true
+    }
+
+    internal fun stopUml() {
+        if (!guestApt.lock.isLocked) umlRuntime.stop()
+        else Toast.makeText(context, R.string.linux_job_waiting, Toast.LENGTH_SHORT).show()
+    }
+
+    @MainThread
+    internal fun selectUmlMemoryForNextBoot(mib: Int): Boolean {
+        if (mib !in dev.omalauncher.linux.UML_MEMORY_CHOICES) return false
+        umlRuntime.bootMemoryMib = mib
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putInt("memoryMib", mib).apply()
+        return true
+    }
+
+    val terminalWindows = TerminalWindows(engine, scope, umlRuntime)
     private var started = false
     private var prepared = false
 
@@ -339,9 +414,14 @@ class Runtime(
         if (started) return
         started = true
         scope.launch {
+            umlRuntime.state.collectLatest { phase ->
+                if (umlSelected && phase == UmlRuntime.Phase.Ready) umlAgents.discoverIfIdle()
+            }
+        }
+        scope.launch {
             withContext(Dispatchers.IO) {
                 launcherFiles.sync()
-                agents.load()
+                prootAgents.load()
             }
             if (bootstrap.wanted) scope.launch { linuxApps.refresh() } else linuxApps.listed = true
             widgets.start()
@@ -378,7 +458,7 @@ class Runtime(
         linuxJob =
             scope.launch {
                 install?.cancel()
-                withContext(Dispatchers.IO) { proot.killAll() }
+                withContext(Dispatchers.IO) { engine.killAll() }
                 install?.join()
                 bootstrap.remove()
                 setService(false)
@@ -394,7 +474,7 @@ class Runtime(
         setService(true)
         withContext(Dispatchers.IO) {
             if (!prepared) {
-                proot.prepare()
+                engine.prepare()
                 prepared = true
             }
         }
@@ -415,7 +495,7 @@ class Runtime(
                 sessionBus.stop()
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
-                withContext(Dispatchers.IO) { proot.stop() }
+                withContext(Dispatchers.IO) { engine.stop() }
                 setService(false)
             }
     }
@@ -443,11 +523,11 @@ class Runtime(
                 sessionBus.stop()
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
-                withContext(Dispatchers.IO) { proot.killAll() }
+                withContext(Dispatchers.IO) { engine.killAll() }
                 bootstrap.remove()
                 withContext(Dispatchers.IO) {
-                    updates.forget()
-                    agents.load()
+                    prootUpdates.forget()
+                    prootAgents.load()
                 }
                 gpu.turnOff()
                 linuxApps.clear()
@@ -502,16 +582,16 @@ class Runtime(
             audio.start()
             sessionBus.start()
             synchronized(server) { server.input.setKeymap(proot.keymap.path) }
-            agents.load()
+            prootAgents.load()
         }
         widgets.linuxChanged(true)
         computerLink.linuxChanged(true)
         deviceSync.linuxChanged(true)
         refreshApps()
-        withContext(Dispatchers.IO) { updates.load() }
+        withContext(Dispatchers.IO) { prootUpdates.load() }
         scope.launch {
             bootstrap.runBacklog()
-            updates.check()
+            if (!umlSelected) prootUpdates.check()
         }
         scope.launch { gpu.recheck() }
     }
@@ -522,13 +602,16 @@ class Runtime(
     }
 
     fun checkUpdates() {
-        if (linux) scope.launch { updates.check(force = true) }
+        val selected = updates
+        if (linux || umlSelected) scope.launch { if (selected === updates) selected.check(force = true) }
         launcherUpdates.check(force = true)
     }
 
     fun updateSystem() {
+        val selected = updates
         scope.launch {
-            updates.updateAll()
+            if (selected !== updates) return@launch
+            selected.updateAll()
             refreshApps()
         }
     }
@@ -563,7 +646,7 @@ class Runtime(
 
     fun screenStarted() {
         if (screens++ == 0) proot.procShim.setActive(true)
-        if (linux) scope.launch { updates.check() }
+        if (linux && !umlSelected) scope.launch { prootUpdates.check() }
     }
 
     fun screenStopped() {
@@ -581,6 +664,10 @@ class Runtime(
         app: LinuxApp,
         removal: AppRemoval,
     ) {
+        if (umlSelected) {
+            Toast.makeText(context, R.string.uml_proot_only, Toast.LENGTH_LONG).show()
+            return
+        }
         val sameRemoval = linuxApps.removals.filterValues { it == removal }.keys + app.id
         scope.launch {
             val removed =
@@ -704,12 +791,17 @@ class Runtime(
         agent: Agent? = null,
         builtIn: Boolean = builtInTerminal,
     ) {
-        if (!linux) {
+        val runs = agent ?: AGENTS.firstOrNull { it.name == name }
+        val uml = umlSelected
+        if (uml && !TerminalLibrary.available) {
             openSettings(SettingsPage.Linux)
             return
         }
-        if (builtIn) {
-            val runs = agent ?: AGENTS.firstOrNull { it.name == name }
+        if (!linux && !uml) {
+            openSettings(SettingsPage.Linux)
+            return
+        }
+        if (builtIn || uml) {
             val window = terminalWindows.add(command, name, runs, terminalFont.sizeOf(command))
             openWindowTask(name, runs, "omarchy://${TerminalWindows.HOST}/${window.id}")
             return
@@ -727,12 +819,12 @@ class Runtime(
     val linuxWindowShown = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     fun opensBuiltInTerminal(app: LinuxApp) =
-        linux && if (app.exec == OMATERMINAL_COMMAND) TerminalLibrary.available else builtInTerminal && (app.terminal || app.exec == TERMINAL_COMMAND)
+        linux && if (umlSelected) true else if (app.exec == OMATERMINAL_COMMAND) TerminalLibrary.available else builtInTerminal && (app.terminal || app.exec == TERMINAL_COMMAND)
 
     private fun openOmaterminal() = terminal(null, OMATERMINAL_COMMAND, builtIn = TerminalLibrary.available)
 
     fun open(shortcut: Shortcut) {
-        shortcut.linux?.let { pinned -> launch(linuxApps.apps.firstOrNull { it.id == pinned.id } ?: pinned) }
+        shortcut.linux?.let { pinned -> launch(selectedApps.firstOrNull { it.id == pinned.id } ?: pinned) }
         shortcut.component?.let { c -> androidApps.pinned(c, shortcut.profile)?.let(androidApps::open) ?: androidApps.open(c, shortcut.profile) }
         shortcut.androidShortcut?.let { androidApps.open(it, shortcut.profile) }
         shortcut.owl?.let(::openOwlApp)
@@ -740,12 +832,18 @@ class Runtime(
     }
 
     fun launch(app: LinuxApp) {
+        if (umlSelected && app.id.startsWith(dev.omalauncher.linux.AGENT_ENTRY)) {
+            val agent = agents.installed.firstOrNull { app.id == "agent-${it.bin}" }
+                ?: return openSettings(SettingsPage.Agents)
+            return terminal(agent.command, agent.name, agent)
+        }
         if (app.exec == FILES_COMMAND) return openFiles()
         if (app.exec == EDIT_COMMAND) return edit()
         if (app.exec == VOICE_COMMAND) return openVoice()
         if (app.exec == OMATERMINAL_COMMAND) return openOmaterminal()
         if (app.terminal) return terminal(app.exec, app.name)
         if (app.exec == TERMINAL_COMMAND && builtInTerminal) return terminal(null, app.name)
+        if (umlSelected) return terminal(app.exec, app.name)
         // Single-instance apps exit on a second launch, showing nothing. Quickshell apps (App Finder) all share the
         // app_id org.quickshell; their window title is their name.
         wm.appWindows
@@ -830,12 +928,17 @@ class Runtime(
             return
         }
         val name = LogText.command(command)
+        if (umlSelected) {
+            terminal(command, command.substringBefore(' ').substringAfterLast('/'))
+            onExit()
+            return
+        }
         Log.i(TAG, "launch: $name")
         thread(name = "guest-launch", isDaemon = true) {
             var lines = 0
             val code =
                 runCatching {
-                    proot.run("exec $command", keepChildren) {
+                    engine.run("exec $command", keepChildren) {
                         lines++
                         if (BuildConfig.DEBUG) Log.i(TAG, "[${command.take(24)}] $it")
                     }

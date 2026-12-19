@@ -13,6 +13,7 @@ maintainer scripts) :
 ```sh
 ROOTFS_VERSION=1.0.0 ./scripts/build-debian-rootfs.sh
 # -> dist/debian-trixie-arm64.tar.gz (+ .sha256, .manifest.txt, .sizes.txt)
+#    (+ dist/debian-trixie-arm64.ext4.gz et .sha256, uml.manifest)
 ```
 
 Variables : `OUT_DIR`, `WORK_DIR`, `MIRROR`, `SUITE` (défauts dans le script).
@@ -43,7 +44,10 @@ Le script :
    le SHA-256, emballe en tar.gz à métadonnées normalisées
    (`--sort=name`, mtimes `SOURCE_DATE_EPOCH`, owners 0:0) et écrit les
    tailles réelle : `dist/debian-trixie-arm64.sizes.txt`
-   (compressée, décompressée, nombre de paquets, durée de build).
+   (compressée, décompressée, nombre de paquets, durée de build) ;
+5. crée aussi une image disque ext4 (`dist/debian-trixie-arm64.ext4.gz`,
+   `mke2fs -d` sur une extraction isolée du tar vérifié) pour le runtime UML
+   ARM64, avec son `.sha256`.
 
 **Reproductibilité** : les métadonnées tar sont normalisées, mais les
 bases dpkg générées peuvent encore différer entre deux builds. Le
@@ -94,3 +98,52 @@ sortir de `files/debian/`), puis joue les étapes journalisées
 (Debup upstream vérifié SHA-256) → keymap/cliamp. Un tarball bondé dans
 le stockage externe de l'app est accepté **seulement** s'il passe le même
 SHA-256.
+
+## Canal expérimental UML
+
+Le script `scripts/build-uml-image.sh` transforme une copie de l’archive
+vérifiée. Gzip permet une lecture en flux avec le JDK Android, sans
+bibliothèque native ni extraction dans le Linux actif. La sonde réserve
+la place du téléchargement restant, du disque brut et de 16 Mio de marge.
+Un fichier partiel nommé par le condensat compressé permet la reprise
+HTTP Range. Un retour 200 reprend depuis zéro. Le disque n’apparaît
+qu’après vérification des deux empreintes et du superbloc. La sonde
+synchronise et ferme les deux fichiers avant de renommer atomiquement
+`uml-probe/debian13.pending` en `uml-probe/debian13`. Le disque et sa
+version apparaissent ensemble. Un refus de renommage interrompt
+l’installation. Le gzip reste disponible pour la prochaine tentative.
+
+Le verrou `debian13.lock` est commun au démarrage, à l’import et au
+téléchargement. Une ancienne image `uml-probe/debian13.ext4` garde la
+priorité et bloque toute installation, comme la présence du répertoire
+actif. La sonde contrôle ces chemins avant la préparation et juste avant
+la publication. Seuls les deux fichiers de travail du répertoire
+`debian13.pending` sont recréés lors d’une nouvelle tentative. Un ancien
+`uml-probe/debian13.install` reste intact. Une version isolée laissée
+par une publication ratée ne rend aucun disque amorçable.
+
+Une publication UML utilise un numéro entier croissant sans trou et un
+tag distinct `uml-rootfs-vN` en préversion. Le manifeste ASCII terminé
+par LF contient, séparés par des espaces, le profil `uml1-arm64-trixie`,
+N, la taille et le SHA-256 du gzip, puis la taille et le SHA-256 du disque.
+Le profil 1 vise le noyau UML ARM64 de référence avec ext4, devtmpfs,
+ubd0 et /bin/sh comme init. La signature détachée `uml.manifest.sig`
+est une signature ECDSA P-256 DER sur SHA-256. La clé publique est
+épinglée dans UmlDisk.kt. La clé privée dédiée reste hors du dépôt,
+de la CI et des images. Ne jamais utiliser la clé APK à cette fin.
+Vérifier le manifeste et les deux condensats sur les octets publiés.
+Le contrôle des versions lit le numéro de l’installation initiale,
+car un disque utilisé change dès le premier démarrage.
+
+Pour agrandir un disque à terme, arrêter le guest et travailler sur une
+copie hors ligne, avec assez de place pour conserver l’original. Tester
+e2fsck, l’extension du fichier puis resize2fs sur cette copie dans un
+guest de maintenance. Valider le démarrage et le retour arrière avant
+toute activation. Cette opération reste hors de la sonde actuelle.
+
+Après validation du ZIP CI, extraire l’artefact dans un dossier de
+publication distinct. Exécuter `scripts/sign-uml-manifest.sh DOSSIER N CLÉ`.
+Ce script vérifie la clé épinglée, le gzip, le disque et ext4, remplace
+dans la copie du manifeste la version de construction par le numéro UML
+entier et refuse une seconde signature. Publier le gzip, son SHA-256, la
+liste des paquets, `uml.manifest` et `uml.manifest.sig` ensemble.

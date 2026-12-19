@@ -8,6 +8,7 @@
     <string name="files_selected">已选择 %1$d 项</string>
     <string name="files_filter_hint">筛选此文件夹</string>
     <string name="files_home">主目录</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">配置</string>
     <string name="files_place_downloads">下载</string>
     <string name="files_place_phone_folders">手机文件夹</string>

@@ -1,7 +1,6 @@
 package dev.omalauncher.widgets.runtime
 
-import dev.omalauncher.linux.Proot
-import dev.omalauncher.linux.killTree
+import dev.omalauncher.linux.LinuxEngine
 import dev.omalauncher.linux.shellQuote
 import dev.omalauncher.widgets.lang.WidgetError
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +18,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 class Streams(
-    private val proot: Proot,
+    private val engine: LinuxEngine,
     private val scope: CoroutineScope,
 ) {
     private class Entry(
@@ -65,7 +64,7 @@ class Streams(
 
     private fun open(command: String): SharedFlow<String?> =
         callbackFlow<String?> {
-            val process = proot.process("exec bash -c " + shellQuote(command)).start()
+            val process = engine.process("exec bash -c " + shellQuote(command)).start()
             launch(Dispatchers.IO) {
                 try {
                     process.inputStream.bufferedReader().useLines { lines -> lines.forEach { trySend(it) } }
@@ -74,7 +73,7 @@ class Streams(
                 }
                 close()
             }
-            awaitClose { killTree(process) }
+            awaitClose { engine.terminate(process) }
         }.flowOn(Dispatchers.IO)
             .catch { }
             .shareIn(scope, SharingStarted.WhileSubscribed(LINGER, 0), replay = 1)

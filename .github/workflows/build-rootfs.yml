@@ -16,6 +16,10 @@ on:
   push:
     paths:
       - "scripts/build-debian-rootfs.sh"
+      - "scripts/build-uml-image.sh"
+      - "scripts/pack-rootfs.sh"
+      - "scripts/*rootfs-metadata.*"
+      - "guest/uml/repair-man-v1"
       - ".github/workflows/build-rootfs.yml"
 
 permissions:
@@ -35,7 +39,8 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y mmdebstrap debian-archive-keyring dpkg-dev file ca-certificates
+          sudo apt-get install -y mmdebstrap debian-archive-keyring dpkg-dev file ca-certificates e2fsprogs acl attr libcap2-bin
+          sudo scripts/test-rootfs-metadata.sh
 
       - name: Build rootfs
         id: build

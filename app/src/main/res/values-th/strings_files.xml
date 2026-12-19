@@ -8,6 +8,7 @@
     <string name="files_selected">เลือกไว้ %1$d รายการ</string>
     <string name="files_filter_hint">กรองในโฟลเดอร์นี้</string>
     <string name="files_home">โฮม</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">ดาวน์โหลด</string>
     <string name="files_place_phone_folders">โฟลเดอร์ในโทรศัพท์</string>

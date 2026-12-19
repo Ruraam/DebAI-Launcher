@@ -144,7 +144,7 @@ internal fun ColumnScope.PackagesContent(
     embedded: Boolean = false,
     installedOnly: Boolean = false,
 ) {
-    val apt = runtime.apt
+    val apt = runtime.packages
     val scope = rememberCoroutineScope()
     var query by remember(initialQuery) { mutableStateOf(initialQuery) }
     var tab by remember(initialTab) { mutableStateOf(initialTab) }
@@ -166,11 +166,13 @@ internal fun ColumnScope.PackagesContent(
         revision,
     ) { value = apt.guestArchitecture() }
     val browse = shouldBrowseCatalog(installedOnly, query, tab == PackageTab.Debup)
-    var loaded by remember { mutableStateOf<Pair<String, List<Package>>?>(null) }
-    LaunchedEffect(revision, installedOnly) {
+    var loaded by remember(apt, revision, installedOnly) {
+        mutableStateOf(if (installedOnly) apt.cachedInstalled()?.let { "" to it } else null)
+    }
+    LaunchedEffect(apt, revision, installedOnly) {
         if (installedOnly) loaded = "" to apt.installed()
     }
-    LaunchedEffect(query, revision, browse) {
+    LaunchedEffect(apt, query, revision, browse, installedOnly) {
         if (installedOnly) return@LaunchedEffect
         val q = query.trim()
         if (q.isNotEmpty()) delay(350)

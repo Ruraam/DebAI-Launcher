@@ -1,0 +1,101 @@
+package dev.omalauncher.linux
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal val UML_MEMORY_CHOICES = listOf(256, 512, 1024, 2048, 4096)
+internal const val UML_MEMORY_DEFAULT = 256
+
+internal class UmlRuntime(
+    private val timeoutMs: Long = 180_000,
+    private val start: (UmlRuntime) -> Unit = { error("No UML boot driver") },
+) {
+    enum class Phase { Idle, Starting, Ready, Stopping, Error }
+
+    private val current = MutableStateFlow(Phase.Idle)
+    val state = current.asStateFlow()
+    var phase: Phase
+        get() = current.value
+        private set(value) { current.value = value }
+    @Volatile var onDemand = false
+    val configuredMemory = MutableStateFlow(UML_MEMORY_DEFAULT)
+    var bootMemoryMib: Int
+        get() = configuredMemory.value
+        set(value) { configuredMemory.value = value }
+    @Volatile var activeMemoryMib = UML_MEMORY_DEFAULT
+        private set
+    private var backend: UmlBackend? = null
+    private var pending: CompletableDeferred<UmlBackend>? = null
+
+    @Synchronized
+    fun begin(terminal: Boolean = true) {
+        check(phase == Phase.Idle || phase == Phase.Error) { "UML already running" }
+        activeMemoryMib = bootMemoryMib
+        pending = if (terminal) CompletableDeferred() else null
+        phase = Phase.Starting
+    }
+
+    @Synchronized
+    private fun request(): CompletableDeferred<UmlBackend>? {
+        pending?.let {
+            check(phase == Phase.Starting || phase == Phase.Ready) { "UML stopping" }
+            return it
+        }
+        if (!onDemand) return null
+        begin()
+        val ticket = checkNotNull(pending)
+        try {
+            start(this)
+        } catch (e: Exception) {
+            finish(failed = true)
+            throw e
+        }
+        return ticket
+    }
+
+    suspend fun terminal(): UmlBackend? {
+        val ticket = request() ?: return null
+        val client = withTimeoutOrNull(timeoutMs) { ticket.await() }
+        if (client == null) {
+            synchronized(this) {
+                if (ticket === pending && phase == Phase.Starting) stop()
+            }
+            error("UML startup timeout")
+        }
+        check(client === shell()) { "UML disconnected" }
+        return client
+    }
+
+    @Synchronized
+    fun publish(client: UmlBackend): Boolean {
+        val ticket = pending ?: return false
+        if (phase != Phase.Starting || !client.accepting || !client.hello.isDone || client.hello.isCompletedExceptionally) return false
+        backend = client
+        phase = Phase.Ready
+        ticket.complete(client)
+        return true
+    }
+
+    @Synchronized
+    fun shell(): UmlBackend? = backend?.takeIf { phase == Phase.Ready && it.accepting }
+
+    @Synchronized
+    fun stop() {
+        if (phase == Phase.Starting || phase == Phase.Ready) {
+            phase = Phase.Stopping
+            pending?.completeExceptionally(IllegalStateException("UML stopping"))
+        }
+    }
+
+    @Synchronized
+    fun finish(failed: Boolean = false) {
+        backend?.disconnect()
+        backend = null
+        val ticket = pending
+        pending = null
+        phase = if (failed) Phase.Error else Phase.Idle
+        ticket?.completeExceptionally(IllegalStateException("UML startup failed"))
+    }
+}

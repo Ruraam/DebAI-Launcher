@@ -8,6 +8,7 @@
     <string name="files_selected">%1$d ausgewählt</string>
     <string name="files_filter_hint">diesen ordner filtern</string>
     <string name="files_home">persönlich</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">downloads</string>
     <string name="files_place_phone_folders">smartphone-ordner</string>

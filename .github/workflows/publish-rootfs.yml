@@ -40,6 +40,7 @@ jobs:
         run: |
           cd dist
           sha256sum -c debian-trixie-arm64.tar.gz.sha256
+          sha256sum -c debian-trixie-arm64.ext4.gz.sha256
           ls -l
           cat debian-trixie-arm64.sizes.txt
 
@@ -53,10 +54,9 @@ jobs:
             echo "::error::Release $tag already exists; rootfs versions are immutable"
             exit 1
           fi
+          assets="dist/debian-trixie-arm64.tar.gz dist/debian-trixie-arm64.tar.gz.sha256 dist/debian-trixie-arm64.manifest.txt dist/debian-trixie-arm64.sizes.txt"
+          assets="$assets dist/debian-trixie-arm64.ext4.gz dist/debian-trixie-arm64.ext4.gz.sha256 dist/uml.manifest"
           gh release create "$tag" \
-            dist/debian-trixie-arm64.tar.gz \
-            dist/debian-trixie-arm64.tar.gz.sha256 \
-            dist/debian-trixie-arm64.manifest.txt \
-            dist/debian-trixie-arm64.sizes.txt \
+            $assets \
             --title "Debian rootfs $tag" \
             --notes "Debian 13 (trixie) arm64 rootfs for DebAI-Launcher, built by scripts/build-debian-rootfs.sh and validated in a chroot on ubuntu-24.04-arm. SHA-256 in debian-trixie-arm64.tar.gz.sha256 is the value pinned in the Android bootstrap."

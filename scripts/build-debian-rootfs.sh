@@ -33,7 +33,7 @@ fi
 mkdir -p "$OUT_DIR"
 
 PACKAGES=(
-  ca-certificates curl jq dbus-daemon xkb-data libxkbcommon-tools
+  ca-certificates curl jq e2fsprogs iproute2 dbus-daemon xkb-data libxkbcommon-tools
   sudo hostname openssh-server
   foot fonts-dejavu-core fonts-jetbrains-mono
   btop fastfetch neovim starship eza bat fd-find ripgrep fzf zoxide
@@ -73,6 +73,12 @@ mmdebstrap \
   "$SUITE" "$ROOTFS_DIR" "$MIRROR"
 BUILD_SECONDS=$((SECONDS - START_SECONDS))
 echo "==> mmdebstrap finished in ${BUILD_SECONDS}s"
+
+SUPERVISOR_DEB="$WORK_DIR/debai-uml-supervisor_0.1.10_all.deb"
+"$ROOT/scripts/build-uml-supervisor-deb.sh" 0.1.10 "$SUPERVISOR_DEB" >/dev/null
+INIT_DEB="$WORK_DIR/debai-uml-init.deb"
+"$ROOT/scripts/build-uml-init-deb.sh" "$INIT_DEB" >/dev/null
+dpkg --root="$ROOTFS_DIR" --install "$SUPERVISOR_DEB" "$INIT_DEB" >/dev/null
 
 echo "==> applying DebAI guest configuration"
 # proot: the _apt sandbox user cannot drop privileges there; APT::Sandbox::User "root"
@@ -114,11 +120,14 @@ dpkg-query --root="$ROOTFS_DIR" -W -f='${Package} ${Version} ${Architecture}\n' 
   | LC_ALL=C sort > "$MANIFEST"
 PACKAGE_COUNT="$(wc -l < "$MANIFEST" | tr -d ' ')"
 
-EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$ROOT" log -1 --format=%ct 2>/dev/null || echo 0)}"
-echo "==> packing $TARBALL (SOURCE_DATE_EPOCH=$EPOCH)"
-tar --sort=name --mtime="@$EPOCH" --owner=0 --group=0 --numeric-owner \
-  -C "$ROOTFS_DIR" -czf "$OUT_DIR/$TARBALL" .
-
+chroot "$ROOTFS_DIR" /usr/sbin/e2fsck -V
+truncate -s 32M "$WORK_DIR/check.ext4"
+mkfs.ext4 -q -F "$WORK_DIR/check.ext4"
+cp "$WORK_DIR/check.ext4" "$ROOTFS_DIR/tmp/check.ext4"
+unshare --mount --propagation private --mount-proc="$ROOTFS_DIR/proc" chroot "$ROOTFS_DIR" /usr/sbin/resize2fs -P /tmp/check.ext4
+rm "$ROOTFS_DIR/tmp/check.ext4"
+test "$(stat -c %u:%g "$ROOTFS_DIR/var/cache/man")" = "$(chroot "$ROOTFS_DIR" id -u man):$(chroot "$ROOTFS_DIR" id -g man)"
+"$ROOT/scripts/pack-rootfs.sh" "$ROOTFS_DIR" "$OUT_DIR/$TARBALL"
 (cd "$OUT_DIR" && sha256sum "$TARBALL" > "$TARBALL.sha256")
 
 UNCOMPRESSED_BYTES="$(tar -tvf "$OUT_DIR/$TARBALL" >/dev/null 2>&1; du -sb "$ROOTFS_DIR" | cut -f1)"
@@ -132,6 +141,8 @@ compressed_bytes: $COMPRESSED_BYTES
 uncompressed_bytes: $UNCOMPRESSED_BYTES
 build_seconds: $BUILD_SECONDS
 EOF
+
+ROOTFS_VERSION="$ROOTFS_VERSION" "$ROOT/scripts/build-uml-image.sh" "$OUT_DIR"
 
 echo "==> done"
 cat "$OUT_DIR/debian-trixie-arm64.sizes.txt"

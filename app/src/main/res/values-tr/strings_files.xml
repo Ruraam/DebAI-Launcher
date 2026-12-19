@@ -8,6 +8,7 @@
     <string name="files_selected">%1$d seçili</string>
     <string name="files_filter_hint">bu klasörde filtrele</string>
     <string name="files_home">ana dizin</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">indirilenler</string>
     <string name="files_place_phone_folders">telefon klasörleri</string>

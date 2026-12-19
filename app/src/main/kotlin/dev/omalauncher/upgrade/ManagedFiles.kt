@@ -22,6 +22,7 @@ class Managed(
     val file: File,
     val policy: Policy,
     val executable: Boolean = false,
+    val legacyHashes: Set<String> = emptySet(),
     val content: () -> ByteArray,
 ) {
     companion object {
@@ -38,7 +39,8 @@ class Managed(
             file: File,
             policy: Policy,
             executable: Boolean = false,
-        ) = Managed(file, policy, executable) { context.assets.open(path).use { it.readBytes() } }
+            legacyHashes: Set<String> = emptySet(),
+        ) = Managed(file, policy, executable, legacyHashes) { context.assets.open(path).use { it.readBytes() } }
     }
 }
 
@@ -66,7 +68,7 @@ class ManagedFiles(
                 when (m.policy) {
                     Policy.Owned -> true
                     // Missing but recorded: the user deleted it.
-                    Policy.Seeded -> if (current == null) before == null else current == before
+                    Policy.Seeded -> if (current == null) before == null else current == before || current in m.legacyHashes
                 }
             if (!write) {
                 // Edited or deleted defaults keep what we last wrote on record, so they stay the user's, removal included.

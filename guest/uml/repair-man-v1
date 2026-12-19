@@ -1,0 +1,27 @@
+#!/usr/bin/perl
+# SPDX-License-Identifier: MIT
+use strict;
+use warnings;
+use Fcntl qw(O_RDONLY O_DIRECTORY O_NOFOLLOW);
+use Cwd qw(abs_path);
+
+my $mode = shift // '--audit';
+die "Use --audit or --apply on an offline working copy\n"
+    if @ARGV || ($mode ne '--audit' && $mode ne '--apply');
+my $path = '/var/cache/man';
+die "Unexpected path\n" unless (abs_path($path) // '') eq $path;
+sysopen(my $dir, $path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) or die "$path: $!";
+my ($uid, $gid) = (scalar getpwnam('man'), scalar getgrnam('man'));
+die "Missing man account\n" unless $uid && $gid;
+my @old = stat($dir);
+die "stat: $!" unless @old;
+exit 0 if $old[4] == $uid && $old[5] == $gid;
+die "Custom ownership or mode, manual review required\n"
+    if $old[4] || $old[5] || ($old[2] & 07777) != 0755;
+system('dpkg-statoverride', '--list', $path);
+die "Override or query failure\n" unless $? == 256;
+print "$path 0:0 -> $uid:$gid ($mode)\n";
+exit 0 if $mode eq '--audit';
+chown($uid, $gid, $dir) == 1 or die "chown: $!";
+my @new = stat($dir);
+die "Verification failed\n" unless @new && $new[4] == $uid && $new[5] == $gid && $new[2] == $old[2];
