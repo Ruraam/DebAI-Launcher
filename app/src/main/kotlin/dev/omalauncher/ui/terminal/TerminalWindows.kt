@@ -49,7 +49,7 @@ class TerminalWindows internal constructor(
         name: String,
         agent: Agent?,
         ownSize: Double?,
-    ): Window = Window("$process-${next++}", command, name, agent, ownSize, umlRuntime.onDemand && (command == null || agent != null)).also { open[it.id] = it }
+    ): Window = Window("$process-${next++}", command, name, agent, ownSize, umlRuntime.onDemand).also { open[it.id] = it }
 
     operator fun get(id: String?): Window? = open[id]
 

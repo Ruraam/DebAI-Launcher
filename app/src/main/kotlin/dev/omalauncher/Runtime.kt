@@ -792,7 +792,7 @@ class Runtime(
         builtIn: Boolean = builtInTerminal,
     ) {
         val runs = agent ?: AGENTS.firstOrNull { it.name == name }
-        val uml = umlSelected && (runs != null || command == null)
+        val uml = umlSelected
         if (uml && !TerminalLibrary.available) {
             openSettings(SettingsPage.Linux)
             return
@@ -819,7 +819,7 @@ class Runtime(
     val linuxWindowShown = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     fun opensBuiltInTerminal(app: LinuxApp) =
-        linux && if (app.exec == OMATERMINAL_COMMAND) TerminalLibrary.available else builtInTerminal && (app.terminal || app.exec == TERMINAL_COMMAND)
+        linux && if (umlSelected) true else if (app.exec == OMATERMINAL_COMMAND) TerminalLibrary.available else builtInTerminal && (app.terminal || app.exec == TERMINAL_COMMAND)
 
     private fun openOmaterminal() = terminal(null, OMATERMINAL_COMMAND, builtIn = TerminalLibrary.available)
 
@@ -843,6 +843,7 @@ class Runtime(
         if (app.exec == OMATERMINAL_COMMAND) return openOmaterminal()
         if (app.terminal) return terminal(app.exec, app.name)
         if (app.exec == TERMINAL_COMMAND && builtInTerminal) return terminal(null, app.name)
+        if (umlSelected) return terminal(app.exec, app.name)
         // Single-instance apps exit on a second launch, showing nothing. Quickshell apps (App Finder) all share the
         // app_id org.quickshell; their window title is their name.
         wm.appWindows
@@ -927,6 +928,11 @@ class Runtime(
             return
         }
         val name = LogText.command(command)
+        if (umlSelected) {
+            terminal(command, command.substringBefore(' ').substringAfterLast('/'))
+            onExit()
+            return
+        }
         Log.i(TAG, "launch: $name")
         thread(name = "guest-launch", isDaemon = true) {
             var lines = 0

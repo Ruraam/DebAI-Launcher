@@ -17,6 +17,8 @@ fun LinuxApp.matches(appId: String): Boolean {
 
 private val FIELD_CODE = Regex("%[fFuUdDnNickvm]")
 
+internal fun desktopExec(line: String): String = line.replace(FIELD_CODE, "").trim()
+
 private const val DESKTOP_LIMIT = 256L * 1024
 
 /** A user entry replaces the system one with the same file name (XDG), so a NoDisplay=true file in ~/.local/share/applications hides a package's entry. */
@@ -55,7 +57,7 @@ private fun parseDesktopEntry(
     if (fields["Type"] != "Application") return null
     if (fields["NoDisplay"] == "true" || fields["Hidden"] == "true") return null
     val name = fields["Name"] ?: return null
-    val exec = fields["Exec"]?.replace(FIELD_CODE, "")?.trim() ?: return null
+    val exec = fields["Exec"]?.let(::desktopExec) ?: return null
     return LinuxApp(name, exec, fields["Terminal"] == "true", id, fields["StartupWMClass"], fields["Icon"])
 }
 

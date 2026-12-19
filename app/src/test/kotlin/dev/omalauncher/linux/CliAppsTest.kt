@@ -51,6 +51,12 @@ class CliAppsTest {
     }
 
     @Test
+    fun execKeepsItsArgumentsAndDropsFieldCodes() {
+        entry("root/.local/share/applications/notes.desktop", "\"/opt/My App/notes\" --open %U")
+        assertEquals("\"/opt/My App/notes\" --open", apps().single().exec)
+    }
+
+    @Test
     fun anEntryReplacesTheMapping() {
         pkg("htop", "usr/bin/htop", "usr/share/applications/htop.desktop")
         entry("usr/share/applications/htop.desktop", "htop")

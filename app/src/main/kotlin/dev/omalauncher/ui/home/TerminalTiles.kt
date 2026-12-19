@@ -224,6 +224,11 @@ class TerminalTiles(
         term: EmbeddedTerminal,
         onExit: () -> Unit,
     ) {
+        if (runtime.umlSelected) {
+            runtime.terminal(term.command, term.appId)
+            onExit()
+            return
+        }
         val font = term.fontSize?.let { " -o " + shellQuote("main.font=${runtime.terminalFont.family}:size=${TerminalFont.format(it)}") }.orEmpty()
         val command = term.command?.let { " -e bash -c " + shellQuote(it) }.orEmpty()
         // foot's alpha applies to its default background, not to cells an app colors.
