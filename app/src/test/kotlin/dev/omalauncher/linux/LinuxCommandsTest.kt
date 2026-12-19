@@ -54,7 +54,15 @@ class LinuxCommandsTest {
         assertTrue(kill.contains("\"kill\"") && kill.contains("\"r1\""))
         assertTrue(client.accepting)
         client.disconnect()
-        assertTrue(runCatching { commands.run("true") }.isFailure)
+        assertEquals(1, commands.run("true").code)
+    }
+
+    @Test
+    fun aRuntimeThatCannotStartFailsTheCommandInsteadOfThrowing() = runBlocking {
+        val commands = UmlCommands { throw IllegalStateException("UML stopping") }
+        val result = commands.run("true")
+        assertEquals(1, result.code)
+        assertEquals("UML stopping", result.err)
     }
 
     @Test

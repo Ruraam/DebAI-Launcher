@@ -73,21 +73,33 @@ internal class UmlCommands(private val connect: suspend () -> UmlBackend) : Linu
 
     override suspend fun run(command: String, timeoutSeconds: Int, env: Map<String, String>, cwd: String?, stdin: String?, line: ((String) -> Unit)?): ShellResult {
         require(timeoutSeconds > 0)
-        val client = connect()
+        val client = try {
+            connect()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return ShellResult("", e.message ?: "UML unavailable", 1)
+        }
         val out = CommandOutput(line)
         val err = CommandOutput(line)
         val job = client.exec(script(command, stdin), env, cwd ?: "/root") { stream, bytes ->
             (if (stream == "out") out else err).accept(bytes)
         }
-        val result = withTimeoutOrNull(timeoutSeconds * 1000L) {
-            suspendCancellableCoroutine<BackendExecResult> { continuation ->
-                continuation.invokeOnCancellation { client.kill(job.id) }
-                job.future.whenComplete { value, error ->
-                    if (error != null) continuation.resumeWithException(error)
-                    else continuation.resume(value)
+        val result = try {
+            withTimeoutOrNull(timeoutSeconds * 1000L) {
+                suspendCancellableCoroutine<BackendExecResult> { continuation ->
+                    continuation.invokeOnCancellation { client.kill(job.id) }
+                    job.future.whenComplete { value, error ->
+                        if (error != null) continuation.resumeWithException(error)
+                        else continuation.resume(value)
+                    }
                 }
-            }
-        } ?: return ShellResult("", "UML timeout", 124)
+            } ?: return ShellResult("", "UML timeout", 124)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return ShellResult(out.text(), e.message ?: "UML stopped", 1)
+        }
         return ShellResult(out.text(), err.text(), result.exit)
     }
 }
