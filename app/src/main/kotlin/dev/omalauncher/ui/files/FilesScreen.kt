@@ -97,10 +97,10 @@ fun FilesScreen(
         value = withContext(Dispatchers.IO) { placeTargets.filter { runCatching { fs.isDir(it) }.getOrDefault(false) }.toSet() }
     }
 
-    val entries by produceState<List<GuestEntry>?>(null, path, showHidden, reload, runtime.phoneFolders.changes) {
-        value = withContext(Dispatchers.IO) { runCatching { fs.list(path, showHidden) }.getOrDefault(emptyList()) }
+    val entries by produceState<Result<List<GuestEntry>>?>(null, path, showHidden, reload, runtime.phoneFolders.changes) {
+        value = withContext(Dispatchers.IO) { runCatching { fs.list(path, showHidden) } }
     }
-    val shown = entries?.filter { e -> query.isNullOrBlank() || query!!.lowercase() in e.name.lowercase() }
+    val shown = entries?.getOrNull()?.filter { e -> query.isNullOrBlank() || query!!.lowercase() in e.name.lowercase() }
     val listState = rememberLazyListState()
     LaunchedEffect(path) { listState.scrollToItem(0) }
     var landing by remember { mutableStateOf<String?>(null) }
@@ -236,12 +236,13 @@ fun FilesScreen(
                     q != null -> PanelSearchField(q, { query = it }, stringResource(R.string.files_filter_hint))
                     else ->
                         PanelTitle(
-                            when (path) {
-                                "/" -> "/"
-                                "/root" -> stringResource(R.string.files_home)
-                                FilesFs.PHONE + "/" -> stringResource(R.string.files_place_phone_folders)
-                                else -> path.substringAfterLast('/')
-                            },
+                            (if (fs.isPhone(path)) stringResource(R.string.files_system_android) else stringResource(R.string.linux_title)) + " · " +
+                                when (path) {
+                                    "/" -> "/"
+                                    "/root" -> stringResource(R.string.files_home)
+                                    FilesFs.PHONE + "/" -> stringResource(R.string.files_place_phone_folders)
+                                    else -> path.substringAfterLast('/')
+                                },
                         )
                 }
             },
@@ -273,6 +274,11 @@ fun FilesScreen(
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
+                    entries?.isFailure == true ->
+                        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BasicText(entries!!.exceptionOrNull()?.message ?: stringResource(R.string.files_failed), style = Mono.copy(color = Palette.red))
+                            BracketAction(stringResource(R.string.home_retry), Palette.accent) { reload++ }
+                        }
                     shown == null -> {}
                     shown.isEmpty() ->
                         BasicText(

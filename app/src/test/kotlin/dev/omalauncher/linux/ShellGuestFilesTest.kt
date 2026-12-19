@@ -95,5 +95,16 @@ class ShellGuestFilesTest {
         }
     }
 
+    @Test(expected = IOException::class)
+    fun listingFailureCarriesTheGuestMessage() {
+        runBlocking {
+            val fake =
+                FakeCommands {
+                    if ("realpath" in it) ShellResult("/root\n", "", 0) else ShellResult("", "guest is stopping", 1)
+                }
+            files(fake).list("/root", showHidden = true)
+        }
+    }
+
     private fun encoded(text: String) = Base64.getEncoder().encodeToString(text.toByteArray())
 }

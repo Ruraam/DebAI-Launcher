@@ -34,11 +34,24 @@ se termine exceptionnellement, au lieu de propager l'exception.
 `CancellationException` continue de remonter pour que l'annulation garde son
 sens. Couvert par `LinuxCommandsTest`.
 
-## Lots suivants
+## Lot 2 — gestionnaire de fichiers sous UML
 
-- Gestionnaire de fichiers sous UML : `/root` vide quand le guest est arrêté
-  (l'erreur de liste devient une liste vide) et séparation claire des
-  systèmes de fichiers Android et Debian.
+Cause du `/root` et du « Système » vides : l'écran transformait toute erreur
+de liste en liste vide (`runCatching { ... }.getOrDefault(emptyList())`),
+donc un guest arrêté, un arrêt en cours ou une commande refusée
+ressemblaient à un dossier vide.
+
+Correctif : l'écran garde le `Result` de la liste, affiche le message
+d'erreur du guest en rouge avec une action « retry », et ne montre plus
+jamais une erreur comme un dossier vide. Le titre de la fenêtre distingue
+désormais les deux systèmes (« Android · … » pour `phone:`, « linux · … »
+pour Debian), sans nouveau repli vers PRoot : `Runtime.guestFiles` choisit
+`ShellGuestFiles` dès qu'UML est sélectionné.
+
+Couvert par `ShellGuestFilesTest` (échec de listing portant le message du
+guest).
+
+## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
 - btop adapté aux terminaux mobiles, avec une implémentation Debian
