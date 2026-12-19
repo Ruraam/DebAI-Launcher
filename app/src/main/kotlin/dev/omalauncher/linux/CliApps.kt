@@ -112,8 +112,8 @@ internal suspend fun withCliApps(
     files: GuestFiles,
 ): List<LinuxApp> {
     val wanted = (entries.map { it.command } + CLI_APPS).flatMapTo(LinkedHashSet()) { ownPrograms(it) + "$SYSTEM_BIN/$it" }
-    val existing = files.existing(wanted.toList())
-    fun hasCommand(command: String) = (ownPrograms(command) + "$SYSTEM_BIN/$command").any { it in existing }
+    val existing = files.existing(wanted.map { "/$it" })
+    fun hasCommand(command: String) = (ownPrograms(command) + "$SYSTEM_BIN/$command").any { "/$it" in existing }
     val installed = entries.filter { !it.isCli || hasCommand(it.command) }
     val commands = installed.mapTo(HashSet()) { it.command }
     val unlisted = CLI_APPS.filter { it !in entryIds && it !in commands && hasCommand(it) }

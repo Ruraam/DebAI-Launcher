@@ -101,7 +101,7 @@ class LinuxAppsShellTest {
     @Test
     fun theUserEntryWinsByFileNameAndCliAppsComeFromExistingPrograms() =
         runBlocking {
-            val terminalIcon = "root/.local/share/icons/hicolor/256x256/apps/omalauncher-cli.png"
+            val terminalIcon = "/root/.local/share/icons/hicolor/256x256/apps/omalauncher-cli.png"
             val fs =
                 FakeFs(
                     entries =
@@ -116,10 +116,10 @@ class LinuxAppsShellTest {
                             "$systemDir/bar.desktop" to "[Desktop Entry]\nType=Application\nName=Bar\nExec=bar\nNoDisplay=true\n",
                             "$systemDir/baz.desktop" to "[Desktop Entry]\nType=Link\nName=Baz\n",
                         ),
-                    present = setOf("usr/bin/htop", terminalIcon),
+                    present = setOf("/usr/bin/htop", terminalIcon),
                 )
             val apps = loadLinuxApps(fs, userDir)
             assertEquals(listOf("htop", "User Foo"), apps.map { it.name })
-            assertEquals(terminalIcon.removePrefix("/"), iconFile(fs, apps.first()))
+            assertEquals(terminalIcon, iconFile(fs, apps.first()))
         }
 }
