@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -117,7 +118,7 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                 (info.availMem - info.threshold).coerceAtLeast(0) / 1048576
             }
             BasicText(stringResource(R.string.uml_memory) + " · " + stringResource(R.string.uml_memory_configured) + " $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (mib in dev.omalauncher.linux.UML_MEMORY_CHOICES) {
                     val label = if (mib >= 1024) "${mib / 1024}G" else "${mib}M"
                     BracketAction(label, if (mib == memory) Palette.accent else Palette.muted, keys) {

@@ -1121,14 +1121,23 @@ class WidgetEngine(
             path: String,
             target: File,
             policy: Policy,
-        ) = Managed.asset(context, path, target, policy)
+            legacyHashes: Set<String> = emptySet(),
+        ) = Managed.asset(context, path, target, policy, legacyHashes = legacyHashes)
 
         val assets = context.assets
+        val legacy = runCatching {
+            assets.open("widgets/legacy-hashes.txt").bufferedReader().useLines { lines ->
+                lines.mapNotNull { line ->
+                    line.trim().takeIf { it.isNotEmpty() && !it.startsWith('#') }
+                        ?.split(Regex("\\s+"), limit = 2)?.takeIf { it.size == 2 }?.let { it[1] to it[0] }
+                }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+            }
+        }.getOrDefault(emptyMap())
         return buildList {
             add(asset("widgets/README.md", File(dir, "README.md"), Policy.Owned))
             for (name in assets.list("widgets/docs").orEmpty()) add(asset("widgets/docs/$name", File(dir, "docs/$name"), Policy.Owned))
             for (name in assets.list("widgets/examples").orEmpty()) add(asset("widgets/examples/$name", File(dir, "examples/$name"), Policy.Seeded))
-            for (name in assets.list("widgets").orEmpty().filter { it.endsWith(".owl") }) add(asset("widgets/$name", File(dir, name), Policy.Seeded))
+            for (name in assets.list("widgets").orEmpty().filter { it.endsWith(".owl") }) add(asset("widgets/$name", File(dir, name), Policy.Seeded, legacy[name].orEmpty()))
             add(asset("widgets/$DRAWER", File(dir, STOCK_DRAWER), Policy.Owned))
             add(asset("widgets/$KEYBAR", File(dir, STOCK_KEYBAR), Policy.Owned))
             add(asset("widgets/$STRIP", File(dir, STOCK_STRIP), Policy.Owned))

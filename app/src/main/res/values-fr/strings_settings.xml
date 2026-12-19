@@ -128,7 +128,7 @@
     <string name="uml_storage_failed">Échec de la croissance</string>
     <string name="uml_ready">Opérationnel</string>
     <string name="uml_stopping">Arrêt en cours</string>
-    <string name="uml_proot_only">PRoot uniquement · widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">PRoot uniquement · Wayland, GPU</string>
     <string name="uml_probe_stop">Arrêter</string>
     <string name="uml_probe_share">Partager le journal</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

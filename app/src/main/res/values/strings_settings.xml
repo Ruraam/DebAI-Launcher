@@ -143,7 +143,7 @@
     <string name="uml_storage_failed">Growth failed</string>
     <string name="uml_ready">Ready</string>
     <string name="uml_stopping">Stopping</string>
-    <string name="uml_proot_only">PRoot only · widgets, Wayland, GPU</string>
+    <string name="uml_proot_only">PRoot only · Wayland, GPU</string>
     <string name="uml_probe_stop">Stop</string>
     <string name="uml_probe_share">Share log</string>
     <string name="uml_probe_rootfs_busybox">BusyBox minimal</string>

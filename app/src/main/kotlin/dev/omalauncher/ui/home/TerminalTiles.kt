@@ -223,16 +223,13 @@ class TerminalTiles(
     internal fun launch(
         term: EmbeddedTerminal,
         onExit: () -> Unit,
-    ) {
-        if (runtime.umlSelected) {
-            runtime.terminal(term.command, term.appId)
-            onExit()
-            return
-        }
+    ): Boolean {
+        if (runtime.umlSelected) return false
         val font = term.fontSize?.let { " -o " + shellQuote("main.font=${runtime.terminalFont.family}:size=${TerminalFont.format(it)}") }.orEmpty()
         val command = term.command?.let { " -e bash -c " + shellQuote(it) }.orEmpty()
         // foot's alpha applies to its default background, not to cells an app colors.
         runtime.launch("foot --app-id=${term.appId} -o colors.alpha=0$font$command", onExit)
+        return true
     }
 
     internal fun close(window: XdgToplevel) = wm.close(window)
@@ -324,12 +321,16 @@ class EmbeddedTerminal internal constructor(
         if (running || closed) return
         started = true
         running = true
-        tiles.launch(this) {
-            main.post {
-                running = false
-                window = null
-                if (closed) tiles.forget(this)
+        if (!tiles.launch(this) {
+                main.post {
+                    running = false
+                    window = null
+                    if (closed) tiles.forget(this)
+                }
             }
+        ) {
+            started = false
+            running = false
         }
     }
 

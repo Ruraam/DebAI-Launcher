@@ -200,17 +200,21 @@ class WidgetServices(
         command: String,
         timeoutSeconds: Int,
     ): ShellResult {
-        if (runtime.umlSelected) {
-            if (runtime.umlRuntime.shell() == null) return ShellResult("", "UML not running", 1)
-            return runCatching { runtime.commands.run(command, timeoutSeconds) }
-                .getOrElse { ShellResult("", it.message ?: "UML", 1) }
-        }
         val now = SystemClock.elapsedRealtime()
         val job =
             synchronized(recent) {
                 if (recent.size > 64) recent.entries.removeAll { now - it.value.first > 1000 }
                 recent[command]?.takeIf { now - it.first < 1000 }?.second
-                    ?: scope.async(Dispatchers.IO) { shells.run(command, timeoutSeconds) }.also { recent[command] = now to it }
+                    ?: scope.async(Dispatchers.IO) {
+                        if (!runtime.umlSelected) {
+                            shells.run(command, timeoutSeconds)
+                        } else if (runtime.umlRuntime.shell() == null) {
+                            ShellResult("", "UML not running", 1)
+                        } else {
+                            runCatching { runtime.commands.run(command, timeoutSeconds) }
+                                .getOrElse { ShellResult("", it.message ?: "UML", 1) }
+                        }
+                    }.also { recent[command] = now to it }
             }
         return job.await()
     }
