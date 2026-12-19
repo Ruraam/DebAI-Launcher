@@ -102,7 +102,8 @@ fun FilesScreen(
     val entries by produceState<Result<List<GuestEntry>>?>(null, path, showHidden, reload, runtime.phoneFolders.changes) {
         value = withContext(Dispatchers.IO) { runCatching { fs.list(path, showHidden) } }
     }
-    val shown = entries?.getOrNull()?.filter { e -> query.isNullOrBlank() || query!!.lowercase() in e.name.lowercase() }
+    val listed = entries?.getOrNull()
+    val shown = listed?.filter { e -> query.isNullOrBlank() || query!!.lowercase() in e.name.lowercase() }
     val listState = rememberLazyListState()
     LaunchedEffect(path) { listState.scrollToItem(0) }
     var landing by remember { mutableStateOf<String?>(null) }
