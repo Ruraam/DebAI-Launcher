@@ -200,6 +200,11 @@ class WidgetServices(
         command: String,
         timeoutSeconds: Int,
     ): ShellResult {
+        if (runtime.umlSelected) {
+            if (runtime.umlRuntime.shell() == null) return ShellResult("", "UML not running", 1)
+            return runCatching { runtime.commands.run(command, timeoutSeconds) }
+                .getOrElse { ShellResult("", it.message ?: "UML", 1) }
+        }
         val now = SystemClock.elapsedRealtime()
         val job =
             synchronized(recent) {

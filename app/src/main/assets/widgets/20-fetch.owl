@@ -3,7 +3,7 @@ widget "fetch" {
   order: 2
   size: 3x3
   minSize: 2x2
-  meta { description: "Votre téléphone en un coup d'œil, style fastfetch, avec ou sans Linux : CPU, mémoire, stockage, batterie et thème, plus les paquets Debian une fois Linux installé. Touchez pour tous les détails"; version: "1.12-debai1"; license: "MIT"; category: "system"; owl: 27 }
+  meta { description: "Votre téléphone en un coup d'œil, style fastfetch, avec ou sans Linux : CPU, mémoire, stockage, batterie et thème, plus les paquets Debian une fois Linux installé. Touchez pour tous les détails"; version: "1.13-debai1"; license: "MIT"; category: "system"; owl: 27 }
 
   fps: startedAt != null || finishAt != null ? 30 : 0
 
@@ -316,13 +316,16 @@ widget "fetch" {
   // Where the launcher is itself Linux, android.system already has these facts, and this never runs.
   source lxCmd = cmd("""
     . /etc/os-release
-    printf '{"os":"%s","pkgs":%s,"explicit":%s,"shell":"%s","upgraded":"%s","arch":"%s"}' \
+    printf '{"os":"%s","pkgs":%s,"explicit":%s,"shell":"%s","upgraded":"%s","arch":"%s","kernel":"%s","mem":%s,"memFree":%s,"diskFree":%s,"cores":%s,"up":%s}' \
       "$PRETTY_NAME" "$(dpkg -l 2>/dev/null | grep -c '^ii')" "$(apt-mark showmanual 2>/dev/null | wc -l)" \
       "${SHELL##*/}" \
-      "$(grep -E ' (install|upgrade) ' /var/log/dpkg.log 2>/dev/null | tail -1 | cut -c1-10)" "$(uname -m)"
+      "$(grep -E ' (install|upgrade) ' /var/log/dpkg.log 2>/dev/null | tail -1 | cut -c1-10)" "$(uname -m)" \
+      "$(uname -r)" "$(awk '/MemTotal/{printf "%d", $2/1024}' /proc/meminfo)" \
+      "$(awk '/MemAvailable/{printf "%d", $2/1024}' /proc/meminfo)" "$(df -Pm / | awk 'END{print $4}')" \
+      "$(nproc)" "$(cut -d. -f1 /proc/uptime)"
   """) every 5m json optional
 
-  let lx = sys.linux ?? lxCmd
+  let lx = lxCmd ?? sys.linux
   // A desktop host knows who and where you are; the phone's guest is root.
   let host = lx.host ?? lower(replace(dev.model ?? "phone", " ", "-"))
   let user = lx.user ?? (linux ? "root" : "user")
@@ -333,6 +336,7 @@ widget "fetch" {
   let disk = sys.storage
   let shown = sys.display
   let kernel = split(sys.kernel ?? "", "-")[0]
+  let guestKernel = lx.kernel == null || lx.kernel == sys.kernel ? null : lx.kernel
   let batColor = bat.level <= 15 ? red : bat.level <= 30 ? yellow : green
   // A short tile (the landscape home screen, or 3x2) has room for 8 lines:
   // shell or display, theme and cpu give way to memory, disk and battery.
@@ -380,7 +384,8 @@ widget "fetch" {
     displayInfo != null ? "Écran · ${displayInfo}" : null,
     mem.total > 0 ? "RAM · ${fmtBytes(mem.total)}" : null,
     disk.total > 0 ? "Stockage · ${fmtBytes(disk.total)}" : null,
-    linux && lx.os != null ? "Linux · ${lx.os}${lx.arch != null ? " · " + lx.arch : ""}" : null,
+    linux && lx.os != null ? "Linux · ${lx.os}${lx.arch != null ? " · " + lx.arch : ""}${guestKernel != null ? " · noyau " + guestKernel : ""}" : null,
+    linux && lx.mem != null ? "Debian · RAM ${lx.mem} Mo · ${lx.memFree} Mo libres · disque ${lx.diskFree} Mo libres" : null,
     sys.launcher != null ? "Launcher · ${sys.launcher}" : null
   ].filter(x => x != null), "\n")
 
@@ -566,7 +571,7 @@ widget "fetch" {
       }
       if !low {
         Line { key: "host"; value: dev == null ? null : "${dev.maker} ${dev.model}" }
-        Line { key: "kernel"; value: kernel }
+        Line { key: "kernel"; value: guestKernel == null ? kernel : "${kernel} · ${guestKernel}" }
       }
       if !tiny {
         Line { key: str.uptime; value: sys.uptime == null ? null : fmtDuration(sys.uptime) }
@@ -750,6 +755,11 @@ widget "fetch" {
         CategoryTitle { kind: "linux"; label: "Debian 13 · PRoot" }
         if linux {
           Detail { label: "Distribution"; content: lx.os }
+          Detail { label: "Noyau Linux"; content: guestKernel }
+          Detail { label: "RAM Debian"; content: lx.mem == null ? null : "${lx.mem} Mo · ${lx.memFree} libres" }
+          Detail { label: "Stockage Debian"; content: lx.diskFree == null ? null : "${lx.diskFree} Mo libres" }
+          Detail { label: "Processeurs Debian"; content: lx.cores == null ? null : "${lx.cores}" }
+          Detail { label: "Uptime Debian"; content: lx.up == null ? null : fmtDuration(lx.up) }
           Detail { label: "Architecture"; content: lx.arch }
           Detail { label: str.packages; content: lx.pkgs == null ? null : "${lx.pkgs} · ${lx.explicit} ${str.explicit}" }
           Detail { label: "Shell"; content: lx.shell }
