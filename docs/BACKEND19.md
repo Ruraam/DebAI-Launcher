@@ -51,6 +51,37 @@ pour Debian), sans nouveau repli vers PRoot : `Runtime.guestFiles` choisit
 Couvert par `ShellGuestFilesTest` (échec de listing portant le message du
 guest).
 
+## Lot 3 - audit de performances UML
+
+Même banc dans la session PRoot et dans le guest UML (copie isolée, 2 Gio,
+64 Mio de données, même image de test) :
+
+| Mesure | PRoot | Guest UML | Rapport |
+|---|---|---|---|
+| CPU, sha256 de 64 Mio | 320 ms | 740 ms | 2,3x |
+| 100 fork+exec | 1254 ms | 4183 ms | 3,3x |
+| Écriture 64 Mio, fsync | 323 ms | 790 ms | 2,4x |
+| Lecture 64 Mio | 64 ms | 90 ms | 1,4x |
+| Réseau DNS/connexion/total | 0,16/0,26/0,55 s | 0,21/0,25/0,47 s | équivalent |
+
+Le coût dominant est la création de processus (12,5 ms à 41,8 ms par
+fork+exec), puis le CPU (un seul vCPU, UML interprété sur ARM64). Le réseau
+n'est pas en cause. Ces surcoûts viennent du noyau UML : aucun correctif de
+code ne les démontre sans changer le noyau ou le chantier multicœur, hors
+périmètre.
+
+Démarrage d'OpenCode : il n'est pas installé dans l'image de test. Les
+facteurs mesurés (3,3x sur les forks, 2,3x sur le CPU) expliquent un
+démarrage lent, mais « Restarting service… » demande les journaux
+d'OpenCode sur le disque réel du propriétaire. Aucune correction à
+l'aveugle.
+
+Widgets : les commandes périodiques sont dédupliquées à une seconde et
+coûtent au pire un processus invité toutes les 5 s, sous 1 % d'un vCPU.
+Aucun surcoût démontré.
+
+Aucun correctif de code n'est justifié par ces mesures.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
