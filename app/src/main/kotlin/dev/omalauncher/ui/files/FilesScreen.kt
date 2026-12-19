@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +58,7 @@ import dev.omalauncher.ui.PanelFrame
 import dev.omalauncher.ui.panelInsets
 import dev.omalauncher.ui.PanelIcon
 import dev.omalauncher.ui.PanelSearchField
+import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.PanelTitle
 import dev.omalauncher.ui.ReadingWidth
 import dev.omalauncher.ui.TextDialog
@@ -318,7 +320,7 @@ fun FilesScreen(
             val clip = FileClipboard.paths
             val paste = remember { FocusRequester() }
             if (selected.isNotEmpty()) {
-                val single = entries?.firstOrNull { it.path == selected.singleOrNull() }
+                val single = listed?.firstOrNull { it.path == selected.singleOrNull() }
                 val singleIsText by produceState(false, single?.path) {
                     value = single?.takeIf { !it.isDir && !fs.isPhone(it.path) }?.let { s -> withContext(Dispatchers.IO) { runCatching { isText(s.name, fs.localFile(s.path)) }.getOrDefault(false) } } == true
                 }
