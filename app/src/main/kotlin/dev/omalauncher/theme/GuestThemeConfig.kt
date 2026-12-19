@@ -282,7 +282,7 @@ internal fun footIniDebian(text: String): String {
  */
 internal fun guestFastfetch(config: String): String =
     config
-        .replaceFirst("\"type\": \"file\",", "\"type\": \"builtin\",\n    \"position\": \"top\",\n    \"source\": \"debian\",")
+        .replaceFirst("\"type\": \"file\",", "\"type\": \"builtin\",\n    \"position\": \"top\",\n    \"source\": \"debian_small\",")
         .replace(ABOUT_LOGO_SOURCE, "")
         .replace(OS_AGE_I18N, "echo \\\"\$days days\\\"")
         .replace(UPTIME_COMMAND, "\"type\": \"uptime\",$1")
@@ -291,3 +291,4 @@ internal fun guestFastfetch(config: String): String =
         .replace(CPU_COMMAND, "\"type\": \"cpu\",$1")
         .replace("\$(omarchy-theme-current)", "\$(cat ~/.local/state/omarchy/current/theme.name)")
         .replace(INSTALLED_BIRTH, INSTALLED_DPKG)
+        .replace("\"disableLinewrap\": true", "\"disableLinewrap\": true,\n    \"separator\": \" \"")

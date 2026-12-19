@@ -571,7 +571,8 @@ widget "fetch" {
       }
       if !low {
         Line { key: "host"; value: dev == null ? null : "${dev.maker} ${dev.model}" }
-        Line { key: "kernel"; value: guestKernel == null ? kernel : "${kernel} · ${guestKernel}" }
+        Line { key: "kernel"; value: kernel }
+        Line { key: "linux"; value: guestKernel }
       }
       if !tiny {
         Line { key: str.uptime; value: sys.uptime == null ? null : fmtDuration(sys.uptime) }
@@ -752,7 +753,7 @@ widget "fetch" {
         gap: 5
         radius: 14 * corners
         background: cardGlass
-        CategoryTitle { kind: "linux"; label: "Debian 13 · PRoot" }
+        CategoryTitle { kind: "linux"; label: "Debian 13 · ${guestKernel == null ? "PRoot" : "UML"}" }
         if linux {
           Detail { label: "Distribution"; content: lx.os }
           Detail { label: "Noyau Linux"; content: guestKernel }
