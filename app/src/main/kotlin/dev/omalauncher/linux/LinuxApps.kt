@@ -40,7 +40,7 @@ internal suspend fun loadLinuxApps(
         .sortedBy { it.name.lowercase() }
 }
 
-private fun parseDesktopEntry(
+internal fun parseDesktopEntry(
     text: String,
     id: String,
 ): LinuxApp? {

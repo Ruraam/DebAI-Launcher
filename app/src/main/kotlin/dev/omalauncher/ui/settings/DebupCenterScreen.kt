@@ -740,7 +740,7 @@ private fun UpdatesSection(
                                             applying = false
                                             planAll = null
                                             if (ok) {
-                                                if (apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
+                                                runtime.refreshApps()
                                                 recheck()
                                             }
                                         }
@@ -833,7 +833,7 @@ private fun UpdatesSection(
                                     applying = false
                                     planOne = null
                                     if (ok) {
-                                        if (apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
+                                        runtime.refreshApps()
                                         recheck()
                                     }
                                 }

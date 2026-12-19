@@ -193,7 +193,7 @@ internal fun ColumnScope.PackagesContent(
     }
 
     fun act(block: suspend () -> Boolean) {
-        scope.launch { if (block() && apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps() }
+        scope.launch { if (block()) runtime.refreshApps() }
     }
 
     if (showSearch) {
@@ -521,7 +521,7 @@ internal fun ColumnScope.PackagesContent(
                                     updating = false
                                     if (ok) {
                                         updates = currentUpdates.copy(apt = emptyList(), debup = emptyList(), checkedAt = System.currentTimeMillis())
-                                        if (apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
+                                        runtime.refreshApps()
                                     } else {
                                         blocked = apt.upgradeBlocked
                                     }
@@ -582,7 +582,7 @@ internal fun ColumnScope.PackagesContent(
                                     updating = false
                                     if (ok) {
                                         updates = currentUpdates.copy(apt = emptyList(), debup = emptyList(), checkedAt = System.currentTimeMillis())
-                                        if (apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
+                                        runtime.refreshApps()
                                     } else {
                                         blocked = apt.upgradeBlocked
                                     }
@@ -717,7 +717,7 @@ internal fun ColumnScope.PackagesContent(
                         plan,
                         if (plan.action == "remove") R.string.linux_job_removing else R.string.linux_job_installing,
                     )
-                if (ok && apt.backend == dev.omalauncher.linux.LinuxEngineId.PROOT) runtime.refreshApps()
+                if (ok) runtime.refreshApps()
                 ok
             },
             onInstall = { act { apt.install(pkg) } },

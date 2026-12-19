@@ -133,7 +133,7 @@ class Runtime(
     val terminalFont = TerminalFont(proot, style)
     val launcherFont = LauncherFont(proot, style, context.resources).also { it.restore() }
     val gestures = Gestures(context, style)
-    internal val linuxApps = LinuxAppCatalog(context, proot) { guestFiles }
+    internal val linuxApps = LinuxAppCatalog(context, proot, { guestFiles }, TerminalLibrary.available)
     val androidApps = AndroidAppCatalog(context)
     val usage = AppUsage(context)
     val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = ::syncGuest)
@@ -612,7 +612,7 @@ class Runtime(
         scope.launch {
             if (selected !== updates) return@launch
             selected.updateAll()
-            if (selected === prootUpdates) refreshApps()
+            refreshApps()
         }
     }
 

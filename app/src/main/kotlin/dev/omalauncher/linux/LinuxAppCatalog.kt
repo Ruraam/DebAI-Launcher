@@ -24,6 +24,7 @@ internal class LinuxAppCatalog(
     private val context: Context,
     private val proot: Proot,
     private val guestFiles: () -> GuestFiles,
+    private val omaterminal: Boolean,
 ) {
     val apps = mutableStateListOf<LinuxApp>()
 
@@ -38,7 +39,13 @@ internal class LinuxAppCatalog(
 
     private val appRemovals = AppRemovals(proot.rootfs, proot.applications)
 
-    private val iconPaths = HashMap<String, String>()
+    private sealed interface IconSource {
+        data class Guest(val path: String) : IconSource
+
+        data class Asset(val name: String) : IconSource
+    }
+
+    private val iconSources = HashMap<String, IconSource>()
 
     var listed by mutableStateOf(false)
 
@@ -50,7 +57,7 @@ internal class LinuxAppCatalog(
         val files = guestFiles()
         val (loaded, removable) =
             withContext(Dispatchers.IO) {
-                val found = loadLinuxApps(files, applications)
+                val found = loadLinuxApps(files, applications).let { if (files is ShellGuestFiles) curatedApps(it, omaterminal) else it }
                 found to if (files is HostGuestFiles) appRemovals.of(found) else emptyMap()
             }
         removals = removable
@@ -60,24 +67,37 @@ internal class LinuxAppCatalog(
         }
         listed = true
         val ids = loaded.mapTo(HashSet()) { it.id }
-        val paths = withContext(Dispatchers.IO) { loaded.mapNotNull { app -> iconFile(files, app)?.let { app.id to it } }.toMap() }
-        for (id in iconPaths.filter { (id, path) -> paths[id] != path }.keys) {
+        val sources = withContext(Dispatchers.IO) {
+            loaded.mapNotNull { app ->
+                val path = iconFile(files, app)
+                when {
+                    path != null -> app.id to IconSource.Guest(path)
+                    app.icon?.startsWith(BUNDLED_PREFIX) == true -> app.id to IconSource.Asset(app.icon.removePrefix(BUNDLED_PREFIX))
+                    else -> null
+                }
+            }.toMap()
+        }
+        for (id in iconSources.filter { (id, source) -> sources[id] != source }.keys) {
             icons -= id
             masks -= id
-            iconPaths -= id
+            iconSources -= id
         }
         icons.keys.retainAll(ids)
         masks.keys.retainAll(ids)
         val size = (52 * context.resources.displayMetrics.density).toInt()
-        for ((id, path) in paths) {
+        for ((id, source) in sources) {
             if (id in icons) continue
             val (icon, mask) =
                 withContext(Dispatchers.IO) {
-                    decodeIcon(files.readBytes(path, ICON_LIMIT), path, size)?.let { it.asImageBitmap() to bitmapMask(it).asImageBitmap() }
+                    val (bytes, name) = when (source) {
+                        is IconSource.Guest -> files.readBytes(source.path, ICON_LIMIT) to source.path
+                        is IconSource.Asset -> context.assets.open("icons/${source.name}.png").readBytes() to "${source.name}.png"
+                    }
+                    decodeIcon(bytes, name, size)?.let { it.asImageBitmap() to bitmapMask(it).asImageBitmap() }
                 } ?: continue
             icons[id] = icon
             masks[id] = mask
-            iconPaths[id] = path
+            iconSources[id] = source
         }
     }
 
@@ -86,10 +106,11 @@ internal class LinuxAppCatalog(
         removals = emptyMap()
         icons.clear()
         masks.clear()
-        iconPaths.clear()
+        iconSources.clear()
     }
 
     private companion object {
         const val ICON_LIMIT = 4L shl 20
+        const val BUNDLED_PREFIX = "omalauncher-"
     }
 }
