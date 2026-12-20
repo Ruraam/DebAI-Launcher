@@ -136,7 +136,7 @@ jobs:
             echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             patch=cpu-accounting.patch
-            [ "$VARIANT" = K1bis ] && patch=cpu-accounting-k1bis.patch
+            case "$VARIANT" in K1bis|K2|K3|K4) patch=cpu-accounting-k1bis.patch ;; esac
             echo "patch: $(sha256sum ../launcher/patches/uml/$patch)"
             echo "kernel: $(sha256sum linux)"
             echo "kernel size: $(stat -c %s linux)"
