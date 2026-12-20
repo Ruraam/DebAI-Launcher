@@ -7,15 +7,22 @@ on:
         description: K0, K1, K2, K3 or K4
         required: true
         default: K1
+  push:
+    branches:
+      - feat/linux-runtime-experimental
+    paths:
+      - .github/workflows/uml-kernel-variant.yml
 
 permissions:
   contents: read
 
 jobs:
   kernel:
-    name: Build UML kernel ${{ inputs.variant }}
+    name: Build UML kernel variant
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    env:
+      VARIANT: ${{ inputs.variant || 'K1' }}
     steps:
       - name: Checkout pinned linux-um-arm64
         uses: actions/checkout@v4
@@ -67,21 +74,21 @@ jobs:
           grep -q "CONFIG_UML_NET_VECTOR=y" .config
           grep -q "CONFIG_IPV6=y" .config
 
-      - name: Apply variant ${{ inputs.variant }}
-        if: inputs.variant != 'K0'
+      - name: Apply variant $VARIANT
+        if: env.VARIANT != 'K0'
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
           CC: ${{ runner.temp }}/clang-no-pie
           CLANG_TARGET_FLAGS_arm64: aarch64-linux-android30
-        run: ../launcher/scripts/uml-kernel-variant.sh "${{ inputs.variant }}" .
+        run: ../launcher/scripts/uml-kernel-variant.sh "$VARIANT" .
 
       - name: Assert the variant survived olddefconfig
         working-directory: kernel
         run: |
-          cp .config ../${{ inputs.variant }}.config
+          cp .config ../$VARIANT.config
           check() { grep -q "^CONFIG_$1=y" .config || { echo "CONFIG_$1 did not survive olddefconfig"; exit 1; }; }
-          case "${{ inputs.variant }}" in
+          case "$VARIANT" in
             K0) ;;
             K1)
               diff -u ../K0.config ../K1.config > ../config-K0-K1.diff || true
@@ -92,12 +99,12 @@ jobs:
               for o in NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS CGROUPS SECCOMP SECCOMP_FILTER FUSE_FS SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB SQUASHFS_ZSTD SQUASHFS_XZ SQUASHFS_LZ4 SQUASHFS_LZO OVERLAY_FS BLK_DEV_LOOP; do check "$o"; done
               ;;
           esac
-          case "${{ inputs.variant }}" in
+          case "$VARIANT" in
             K3) check SMP; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; } ;;
             K4) check PREEMPT ;;
           esac
           grep -q "^CONFIG_HZ=100$" .config || { echo "HZ is not 100"; exit 1; }
-          case "${{ inputs.variant }}" in
+          case "$VARIANT" in
             K1|K2) grep -q "^CONFIG_NR_CPUS=1$" .config || { echo "SMP changed"; exit 1; } ;;
           esac
           for o in STATIC_LINK LD_SCRIPT_STATIC UML_NET_VECTOR IPV6; do check "$o"; done
@@ -117,13 +124,13 @@ jobs:
           if readelf -l linux | grep -q INTERP; then echo "kernel has PT_INTERP"; exit 1; fi
           if readelf -d linux 2>/dev/null | grep -q NEEDED; then echo "kernel has dynamic dependencies"; exit 1; fi
           {
-            echo "variant: ${{ inputs.variant }}"
+            echo "variant: $VARIANT"
             echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "patch: $(sha256sum ../launcher/patches/uml/cpu-accounting.patch)"
             echo "kernel: $(sha256sum linux)"
             echo "kernel size: $(stat -c %s linux)"
-            echo "config: $(sha256sum ../${{ inputs.variant }}.config)"
+            echo "config: $(sha256sum ../$VARIANT.config)"
             echo "--- toolchain"
             clang --version | head -1
             ld.lld --version | head -1
@@ -131,18 +138,18 @@ jobs:
             "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang" --version | head -1
             echo "--- build parameters"
             echo "make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 KBUILD_LDFLAGS=-z norelro"
-          } > ../provenance-${{ inputs.variant }}.txt
-          cat ../provenance-${{ inputs.variant }}.txt
-          cp .config ../uml-build-${{ inputs.variant }}.config
+          } > ../provenance-$VARIANT.txt
+          cat ../provenance-$VARIANT.txt
+          cp .config ../uml-build-$VARIANT.config
 
       - name: Upload kernel variant
         uses: actions/upload-artifact@v4
         with:
-          name: uml-kernel-${{ inputs.variant }}
+          name: uml-kernel-${{ env.VARIANT }}
           path: |
             kernel/linux
-            ${{ inputs.variant }}.config
-            uml-build-${{ inputs.variant }}.config
-            provenance-${{ inputs.variant }}.txt
+            $VARIANT.config
+            uml-build-$VARIANT.config
+            provenance-$VARIANT.txt
             config-K0-K1.diff
           if-no-files-found: error
