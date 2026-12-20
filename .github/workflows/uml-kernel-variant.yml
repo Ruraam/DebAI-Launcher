@@ -99,7 +99,8 @@ jobs:
               diff -u ../K0.config ../K1bis.config > ../config-K0-K1bis.diff || true
               test ! -s ../config-K0-K1bis.diff || { echo "K1bis changed the configuration"; cat ../config-K0-K1bis.diff; exit 1; }
               grep -q "regs->regs.is_user = get_current()->thread.in_guest_user" arch/um/kernel/time.c
-              grep -q "in_guest_user = 1" arch/um/os-Linux/skas/process.c
+              grep -q "set_in_guest_user(1)" arch/um/os-Linux/skas/process.c
+              grep -q "void set_in_guest_user" arch/um/kernel/skas/process.c
               ;;
             K2|K3|K4)
               for o in NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS CGROUPS SECCOMP SECCOMP_FILTER FUSE_FS SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB SQUASHFS_ZSTD SQUASHFS_XZ SQUASHFS_LZ4 SQUASHFS_LZO OVERLAY_FS BLK_DEV_LOOP; do check "$o"; done
