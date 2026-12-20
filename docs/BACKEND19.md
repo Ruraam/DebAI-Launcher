@@ -92,6 +92,75 @@ Aucun surcoût démontré.
 
 Aucun correctif de code n'est justifié par ces mesures.
 
+## Audit approfondi des performances UML (S24+, Exynos 2400)
+
+### Carte des cœurs et ordonnancement
+
+| CPU | Fréquence max | Capacité | Cœur présumé |
+|---|---|---|---|
+| cpu0-3 | 1,96 GHz | 253 | Cortex-A520 |
+| cpu4-6 | 2,59 GHz | 653 | Cortex-A720 |
+| cpu7-8 | 2,90 GHz | 730 | Cortex-A720 |
+| cpu9 | 3,20 GHz | 1024 | Cortex-X4 |
+
+Affinité réelle : `0-9` (aucun épinglage). Une tâche CPU en PRoot et le processus
+`libuml` sont toutefois servis par cpu9 (Cortex-X4) : 40 échantillons sur 40
+pour libuml. En charge, cpu9 mesuré à 2,2-2,3 GHz (pas 3,2). Zones thermiques
+non lisibles depuis le shell Android : température non mesurable ainsi.
+
+### Mesures PRoot détaillées (3 tours, stables)
+
+| Bench | real | user | sys |
+|---|---|---|---|
+| CPU sha256 64 Mio | 0,11 s | 0,05 s | 0,08 s |
+| 100 fork+exec | 0,29 s | 0,08 s | 0,09 s |
+| Écriture 64 Mio fsync | 0,08 s | 0 | 0,07 s |
+| Lecture 64 Mio | 0,017 s | 0 | 0,015 s |
+
+110 changements de contexte volontaires. Les mesures précédentes (CPU 320 ms,
+100 forks 1254 ms) diffèrent de 3 à 4 fois : la variance selon la charge et le
+cœur attribué domine, d'où l'exigence de répétitions alternées.
+
+### UML
+
+Instructions ARM64 natives : les écarts ne sont pas une interprétation CPU.
+Chaque appel système de l'invité passe par le noyau UML (processus hôte), sur
+un seul vCPU. Les ratios précédents (2,3x CPU, 3,3x forks, 2,4x écriture,
+réseau comparable) n'ont pas pu être reproduits aujourd'hui : le harnais de
+test `app_process` a été tué au démarrage de façon répétée (aucun OOM dans
+logcat, même symptôme intermittent qu'ailleurs). Aucune conclusion chiffrée
+n'a été extrapolée à sa place.
+
+### Classification
+
+- Limitation intrinsèque d'UML : un seul vCPU (hors chantier SMP), coût de
+  transition invité vers noyau UML pour chaque appel système, mémoire de
+  l'invité servie depuis le processus hôte.
+- Optimisable dans notre implémentation : le nombre de processus invités par
+  opération. `UmlCommands` lance un `exec` complet par commande, sans session
+  réutilisable ; le catalogue lit un fichier `.desktop` par commande et une
+  icône par commande.
+
+### Optimisations proposées, classées
+
+1. Session shell persistante dans le superviseur - gain élevé (une commande
+   coûte un fork+exec d'invité, ~42 ms mesurés), complexité moyenne, risque
+   moyen (isolation entre commandes à préserver).
+2. Regrouper les lectures du catalogue : une commande qui liste et concatène
+   les `.desktop`, une pour toutes les icônes - gain élevé pour le tiroir,
+   complexité faible, risque faible.
+3. Regrouper les commandes de l'écran Fichiers (liste + lieux + icône) -
+   gain moyen, complexité faible, risque faible.
+4. Réduire les allers-retours protocolaires (trames de 1536 octets
+   acquittées une à une) - gain sur les gros transferts, complexité moyenne,
+   risque moyen.
+5. Ne rien changer à l'affinité ni aux fréquences : non demandé, non démontré
+   utile, et la limitation est le mono-vCPU.
+
+OpenCode : non installé dans l'image de test ; « Restarting service… » exige
+ses journaux sur le disque réel. Les coûts mesurés (fork+exec dominant)
+expliquent un démarrage lent mais ne prouvent pas la cause du message.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
