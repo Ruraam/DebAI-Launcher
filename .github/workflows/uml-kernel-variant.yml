@@ -1,0 +1,148 @@
+name: UML kernel variant
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: K0, K1, K2, K3 or K4
+        required: true
+        default: K1
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    name: Build UML kernel ${{ inputs.variant }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout pinned linux-um-arm64
+        uses: actions/checkout@v4
+        with:
+          repository: zalexdev/linux-um-arm64
+          ref: 32e5e10b81d8882bdaf77b71e4106a941840c750
+          path: kernel
+
+      - name: Checkout variant tooling
+        uses: actions/checkout@v4
+        with:
+          path: launcher
+          sparse-checkout: |
+            patches/uml
+            scripts/uml-kernel-variant.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Install build tools and NDK
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y clang lld llvm flex bison bc libssl-dev libelf-dev dwarves cpio patch gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" >/dev/null
+          echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Create no-pie clang wrapper
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          cat > "$RUNNER_TEMP/clang-no-pie" <<EOF
+          #!/bin/sh
+          REAL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          for a in "\$@"; do case "\$a" in -c|-E|-S|-M|-MM) exec "\$REAL" "\$@";; esac; done
+          exec "\$REAL" "\$@" -no-pie
+          EOF
+          chmod +x "$RUNNER_TEMP/clang-no-pie"
+
+      - name: Configure bionic reference (K0)
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ defconfig
+          scripts/config --enable STATIC_LINK --enable UML_NET_VECTOR --enable IPV6
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ olddefconfig
+          cp .config ../K0.config
+          grep -q "CONFIG_STATIC_LINK=y" .config
+          grep -q "CONFIG_LD_SCRIPT_STATIC=y" .config
+          grep -q "CONFIG_UML_NET_VECTOR=y" .config
+          grep -q "CONFIG_IPV6=y" .config
+
+      - name: Apply variant ${{ inputs.variant }}
+        if: inputs.variant != 'K0'
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+          CC: ${{ runner.temp }}/clang-no-pie
+          CLANG_TARGET_FLAGS_arm64: aarch64-linux-android30
+        run: ../launcher/scripts/uml-kernel-variant.sh "${{ inputs.variant }}" .
+
+      - name: Assert the variant survived olddefconfig
+        working-directory: kernel
+        run: |
+          cp .config ../${{ inputs.variant }}.config
+          check() { grep -q "^CONFIG_$1=y" .config || { echo "CONFIG_$1 did not survive olddefconfig"; exit 1; }; }
+          case "${{ inputs.variant }}" in
+            K0) ;;
+            K1)
+              diff -u ../K0.config ../K1.config > ../config-K0-K1.diff || true
+              test ! -s ../config-K0-K1.diff || { echo "K1 changed the configuration"; cat ../config-K0-K1.diff; exit 1; }
+              grep -q "regs->regs.is_user = true" arch/um/kernel/time.c
+              ;;
+            K2|K3|K4)
+              for o in NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS CGROUPS SECCOMP SECCOMP_FILTER FUSE_FS SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB SQUASHFS_ZSTD SQUASHFS_XZ SQUASHFS_LZ4 SQUASHFS_LZO OVERLAY_FS BLK_DEV_LOOP; do check "$o"; done
+              ;;
+          esac
+          case "${{ inputs.variant }}" in
+            K3) check SMP; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; } ;;
+            K4) check PREEMPT ;;
+          esac
+          grep -q "^CONFIG_HZ=100$" .config || { echo "HZ is not 100"; exit 1; }
+          case "${{ inputs.variant }}" in
+            K1|K2) grep -q "^CONFIG_NR_CPUS=1$" .config || { echo "SMP changed"; exit 1; } ;;
+          esac
+          for o in STATIC_LINK LD_SCRIPT_STATIC UML_NET_VECTOR IPV6; do check "$o"; done
+
+      - name: Build bionic kernel
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
+
+      - name: Record provenance
+        working-directory: kernel
+        run: |
+          file linux
+          llvm-strip linux || strip linux || true
+          readelf -h linux | grep -q "Type:.*EXEC" || { echo "kernel is not ET_EXEC"; exit 1; }
+          if readelf -l linux | grep -q INTERP; then echo "kernel has PT_INTERP"; exit 1; fi
+          if readelf -d linux 2>/dev/null | grep -q NEEDED; then echo "kernel has dynamic dependencies"; exit 1; fi
+          {
+            echo "variant: ${{ inputs.variant }}"
+            echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "patch: $(sha256sum ../launcher/patches/uml/cpu-accounting.patch)"
+            echo "kernel: $(sha256sum linux)"
+            echo "kernel size: $(stat -c %s linux)"
+            echo "config: $(sha256sum ../${{ inputs.variant }}.config)"
+            echo "--- toolchain"
+            clang --version | head -1
+            ld.lld --version | head -1
+            make --version | head -1
+            "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang" --version | head -1
+            echo "--- build parameters"
+            echo "make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 KBUILD_LDFLAGS=-z norelro"
+          } > ../provenance-${{ inputs.variant }}.txt
+          cat ../provenance-${{ inputs.variant }}.txt
+          cp .config ../uml-build-${{ inputs.variant }}.config
+
+      - name: Upload kernel variant
+        uses: actions/upload-artifact@v4
+        with:
+          name: uml-kernel-${{ inputs.variant }}
+          path: |
+            kernel/linux
+            ${{ inputs.variant }}.config
+            uml-build-${{ inputs.variant }}.config
+            provenance-${{ inputs.variant }}.txt
+            config-K0-K1.diff
+          if-no-files-found: error
