@@ -148,8 +148,8 @@ jobs:
           name: uml-kernel-${{ env.VARIANT }}
           path: |
             kernel/linux
-            $VARIANT.config
-            uml-build-$VARIANT.config
-            provenance-$VARIANT.txt
+            ${{ env.VARIANT }}.config
+            uml-build-${{ env.VARIANT }}.config
+            provenance-${{ env.VARIANT }}.txt
             config-K0-K1.diff
           if-no-files-found: error
