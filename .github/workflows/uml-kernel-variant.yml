@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      VARIANT: ${{ inputs.variant || 'K1bis' }}
+      VARIANT: ${{ inputs.variant || 'K2' }}
     steps:
       - name: Checkout pinned linux-um-arm64
         uses: actions/checkout@v4
