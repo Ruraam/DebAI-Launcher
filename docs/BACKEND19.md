@@ -236,6 +236,40 @@ Reste à faire : constructions CI des variantes, puis tests progressifs sur
 copie isolée (comptage CPU, ULPM/LPK, SMP à 1/2/4 vCPU, PREEMPT) avant toute
 intégration à l'APK.
 
+## Protocole de validation matérielle de K1
+
+Même copie isolée du disque pour K0 et K1 (jamais l'original), même APK,
+même harnais, mêmes conditions. Chaque test donne PASS, FAIL ou NA.
+
+1. Selftests POSIX timers : `tools/testing/selftests/timers/posix_timers`,
+   en particulier le cas ITIMER_VIRTUAL/SIGVTALRM (il se bloque quand
+   CPUCLOCK_VIRT n'avance pas).
+2. ITIMER_VIRTUAL/SIGVTALRM : armer un timer virtuel court sur une boucle
+   CPU et vérifier que le signal arrive après le temps virtuel demandé,
+   ni immédiatement ni jamais.
+3. CLOCK_PROCESS_CPUTIME_ID : `clock_gettime` avant/après une boucle CPU
+   doit progresser d'un ordre égal au temps réel de la boucle.
+4. Horloges invité/hôte : comparer CLOCK_MONOTONIC du guest à la durée
+   murale mesurée côté Android sur la même fenêtre (tolérance de quelques %).
+5. /proc/stat et getrusage sous charge étalonnée : une boucle utilisateur
+   doit donner user dominant, une boucle d'appels système (lectures
+   /dev/zero) doit donner sys dominant.
+6. CPU au repos : delta de /proc/stat sur 60 s sans tâche, user quasi nul.
+7. Performances K0/K1 : banc identique (sha256 64 Mio, 100 forks,
+   écriture/lecture), trois tours alternés, comparer l'enveloppe de variance.
+
+Critères de justesse (au-delà de la disparition du zéro) :
+
+- user progresse et approche le temps CPU réel de la tâche utilisateur
+  (±20 % du temps réel pour une tâche purement CPU) ;
+- SIGVTALRM se déclenche au temps virtuel demandé ;
+- CLOCK_PROCESS_CPUTIME_ID progresse ;
+- réserve « tick pendant un appel système » : sur une charge d'appels
+  système, user ne doit pas dépasser ~20 % du temps CPU total ;
+- réserve `get_irq_regs()` NULL : aucun panic ni oops au boot et pendant
+  les tests (contrôle dmesg), le garde-fou du patch devant suffire ;
+- aucune régression de performance hors enveloppe K0.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
