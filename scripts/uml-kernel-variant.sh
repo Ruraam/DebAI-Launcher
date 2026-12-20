@@ -6,6 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$tree"
 case "$variant" in
   K1|K2|K3|K4) patch -p1 < "$here/../patches/uml/cpu-accounting.patch" ;;
+  K1bis) patch -p1 < "$here/../patches/uml/cpu-accounting-k1bis.patch" ;;
 esac
 case "$variant" in
   K2|K3|K4)
