@@ -152,7 +152,7 @@ internal class HostGuestFiles(private val guest: GuestFs) : GuestFiles {
         paths.mapNotNull { path ->
             runCatching {
                 val file = guest.host(path)
-                path to file.readBytes().takeIf { file.length() <= limit }
+                if (file.length() > limit) null else path to file.readBytes()
             }.getOrNull()
         }.toMap()
 
