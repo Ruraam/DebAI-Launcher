@@ -111,7 +111,7 @@ jobs:
           esac
           case "$VARIANT" in
             K3) check SMP; check CPUSETS; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; }; ! grep -q "^CONFIG_UML_TIME_TRAVEL_SUPPORT=y" .config || { echo "time travel must be off under SMP"; exit 1; } ;;
-            K4) check PREEMPT ;;
+            K4) check SMP; check CPUSETS; check PREEMPT; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; }; ! grep -q "^CONFIG_PREEMPT_VOLUNTARY=y" .config || { echo "PREEMPT_VOLUNTARY survived"; exit 1; }; ! grep -q "^CONFIG_UML_TIME_TRAVEL_SUPPORT=y" .config || { echo "time travel must be off under SMP"; exit 1; } ;;
           esac
           grep -q "^CONFIG_HZ=100$" .config || { echo "HZ is not 100"; exit 1; }
           case "$VARIANT" in

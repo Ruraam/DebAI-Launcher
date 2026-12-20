@@ -17,7 +17,9 @@ case "$variant" in
     ;;
 esac
 case "$variant" in
-  K3) scripts/config --enable SMP --set-val NR_CPUS 4 ;;
+  K3|K4) scripts/config --enable SMP --set-val NR_CPUS 4 ;;
+esac
+case "$variant" in
   K4) scripts/config --disable PREEMPT_VOLUNTARY --enable PREEMPT ;;
 esac
 make ARCH=um SUBARCH=arm64 LLVM=1 olddefconfig
