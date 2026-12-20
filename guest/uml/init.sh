@@ -38,6 +38,9 @@ link_device /proc/self/fd/1 /dev/stdout
 link_device /proc/self/fd/2 /dev/stderr
 if command -v ip >/dev/null 2>&1; then
     ip link set lo up
+if [ -e /dev/fuse ]; then
+    chmod 666 /dev/fuse
+fi
 else
     perl -MSocket -e '
         socket(my $s, AF_INET, SOCK_DGRAM, 0) or die $!;

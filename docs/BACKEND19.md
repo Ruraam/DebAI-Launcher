@@ -500,6 +500,40 @@ ne déclenche plus de build (condition `[kernel-build]` dans le message).
 
 Décision au propriétaire ; aucune suite n'a été lancée.
 
+## K2 - compatibilité ULPM/LPK
+
+Base K1bis (patch `56f5393b…fc40`), source `32e5e10b`, HZ=100,
+PREEMPT_VOLUNTARY, SMP désactivé. Diff complet K1bis -> K2 publié dans
+`docs/BACKEND19-K2-config.diff` : toutes les options demandées résolvent en
+`=y` (namespaces, seccomp et filtre, cgroups, FUSE, SquashFS et ses
+compresseurs, OverlayFS, loop). `CGROUP_NS` n'existe plus dans ce noyau.
+Les seules différences entre la config calculée localement et celle du run
+sont des métadonnées d'outils (clang 19 local contre 18 en CI).
+
+Provenance : noyau `e6fc971b81ae33150c4cf56c3918e37c0de52d33dfbf70e23bfec561c43f25d9`,
+8 496 064 octets, config `784aa0d4…ccf2e`, run 50638508046, installé et vérifié
+sur l'appareil. Le champ « patch » de la provenance citait encore le patch K1
+pour K2 ; corrigé ensuite (`f2ea11d0`), métadonnées historiques conservées.
+
+Qualification matérielle (copie isolée, 2048 Mio) :
+
+| Test | Statut |
+|---|---|
+| unshare U/m/p/n/i/u en root | PASS |
+| unshare U, U-m, U-p, U-n, U-i, U-u non privilégié | PASS |
+| bubblewrap rootless (--unshare-all) et uid 1000 | PASS |
+| seccomp avec un filtre valide | PASS |
+| cgroups : contrôleurs cpu et io, mkdir | PASS (memory, pids, cpuset absents) |
+| SquashFS + loop : montage, lecture, lecture seule, démontage, aucun loop résiduel | PASS |
+| OverlayFS root (lower intacte, upper modifiée) | PASS |
+| /dev/fuse présent | PASS (mode 600 -> chmod 666 : ouverture non privilégiée PASS) |
+| squashfuse / fuse-overlayfs non privilégiés | FAIL (hors permission fuse : helper à investiguer) |
+| Isolation pid/net de bubblewrap | À RETESTER (ordre d'arguments du test incorrect) |
+| ULPM | Présent, v6.0.0 (LPK format 5) ; aucun LPK connu à tester |
+
+Correction intégrée : `init.sh` met `/dev/fuse` en 666 (validé par le test).
+Arrêt propre, ext4 valide, `EXIT=0`, aucun montage ni loop résiduel.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
