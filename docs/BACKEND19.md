@@ -411,6 +411,78 @@ K1bis n'est donc pas définitivement validé. Piste suivante (déjà proposée) 
 comptabilisation aux frontières d'entrée/sortie des appels système avec
 horodatage par tâche, qui ne dépend pas de l'échantillonnage par signal.
 
+## K1bis - diagnostic complémentaire (vérité terrain)
+
+### Série de blocs /dev/zero (K1bis, 2 s par taille, tampon préalloué et touché)
+
+| Bloc | Appels | Volume | rusage user/sys | /proc/stat Δ user/sys | VTIMER 300 ms |
+|---|---|---|---|---|---|
+| 4 Kio | 11 190 | 43 Mo | 1,870 / 0,100 | 1,900 / 0,100 | 0,310 s (user 0,300) |
+| 64 Kio | 10 198 | 637 Mo | 1,840 / 0,130 | 1,870 / 0,130 | 0,333 s (user 0,310) |
+| 1 Mio | 6 288 | 6 288 Mo | 1,910 / 0,070 | 1,940 / 0,070 | 0,318 s (user 0,319) |
+| 8 Mio | 2 184 | 17 472 Mo | 1,930 / 0,060 | 1 940 / 0,060 | 0,317 s (user 0,310) |
+
+Le temps système ne croît pas avec le volume alors que le noyau copie des pages
+entières : l'imputation reste portée par user. Côté Android, les processus UML
+(libuml et ses enfants) ont consommé 1 715 ticks (17,15 s CPU hôte) sur une
+fenêtre de 160 s incluant les quatre charges. Le CPU du stub côté Android ne
+correspond donc pas au temps utilisateur du point de vue du noyau invité.
+
+### Biais de livraison des ticks
+
+Le tick UML est un signal hôte (SIGALRM). `arch/um/os-Linux/signal.c` :
+`timer_alarm_handler()` ne traite le signal que si `signals_enabled`,
+sinon il pose `signals_pending |= SIGALRM_MASK` ; le code noyau bloque les
+signaux autour de ses sections critiques (`block_signals()`/`unblock_signals()`,
+`block_signals_trace()`). Le tick accumulé pendant le travail noyau est donc
+livré au prochain déblocage, souvent la reprise de l'attente du stub, où
+`in_guest_user` vaut 1 : il est crédité à user. Hypothèse confirmée par
+l'analyse des chemins et cohérente avec les mesures (sys plafonné ~5-8 %).
+
+### Conséquences fonctionnelles des timers
+
+`ITIMER_VIRTUAL` de 300 ms s'est déclenché dans tous les cas à 0,31-0,33 s de
+CPU crédité user (jamais au temps mural seul). Si le crédit user est gonflé par
+du travail noyau, le timer peut se déclencher un peu tôt par rapport au temps
+utilisateur réel ; l'écart reste borné par la fraction mal imputée (~5-8 %),
+donc quelques dizaines de ms au maximum. Aucun déclenchement prématuré au sens
+« avant 300 ms de temps mural » n'a été observé.
+
+### Repos 60 s
+
+idle 93,3 %, user 5,2 %, sys 1,6 % ; superviseur 2,7 %, total des tâches
+1,56 s. Les 5,2 % se répartissent entre le superviseur, bash et les outils de
+mesure eux-mêmes (ps ~86 %, head ~42 % sur leurs courtes durées) ; le total
+/proc/stat étant par système et le relevé par tâches instantané, la différence
+restante (≈1,9 s) relève d'une résolution et d'un échantillonnage différents,
+non d'une preuve de mauvaise imputation.
+
+### Pertinence du seuil de 20 %
+
+En UML, les appels système de l'invité sont exécutés par le noyau UML et
+partiellement par le stub hôte : la frontière user/sys du noyau invité ne
+recouvre pas la même réalité que sur un Linux natif. Le seuil de 20 % est
+donc un objectif utile mais pas une vérité architecturale.
+
+### Provenance
+
+Le fichier de provenance du run 50632935308 cite le hash du patch K1
+(`87afbb30…`) alors que K1bis a utilisé `56f5393b6628cd5aebb4b05641380181f27245fce028c0fe202841adf5d2fc40`.
+Métadonnées historiques conservées telles quelles ; le workflow a été corrigé
+pour les prochains builds (patch choisi selon la variante), et un push ordinaire
+ne déclenche plus de build (condition `[kernel-build]` dans le message).
+
+### Recommandation
+
+- C (limitation documentée) est défendable : conséquence fonctionnelle bornée
+  (timers fonctionnels, écart inférieur à ~10 %), statistiques imparfaites.
+- B (K1ter, comptabilisation aux frontières) serait nécessaire pour une
+  attribution exacte user/sys ; surcoût à mesurer.
+- A (validation de K1bis) supposerait d'acter que le critère de 20 % ne
+  s'applique pas à l'architecture UML.
+
+Décision au propriétaire ; aucune suite n'a été lancée.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).

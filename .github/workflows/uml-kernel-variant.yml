@@ -19,6 +19,7 @@ permissions:
 jobs:
   kernel:
     name: Build UML kernel variant
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[kernel-build]')
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
@@ -134,7 +135,9 @@ jobs:
             echo "variant: $VARIANT"
             echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            echo "patch: $(sha256sum ../launcher/patches/uml/cpu-accounting.patch)"
+            patch=cpu-accounting.patch
+            [ "$VARIANT" = K1bis ] && patch=cpu-accounting-k1bis.patch
+            echo "patch: $(sha256sum ../launcher/patches/uml/$patch)"
             echo "kernel: $(sha256sum linux)"
             echo "kernel size: $(stat -c %s linux)"
             echo "config: $(sha256sum ../$VARIANT.config)"
