@@ -553,6 +553,28 @@ ULPM n'utilise pas les contrôleurs cgroups (`sandbox.sh` n'emploie que
 `--unshare-cgroup-try`), donc l'absence de `cpuset` n'est pas un blocage.
 Arrêt propre, ext4 valide, `EXIT=0`, aucun montage ni loop résiduel.
 
+## K3 - SMP (qualification)
+
+Base K2 reconstruit (`a86117a0…`, config `3f427187…`, run 50645294221), même
+patch K1bis (`56f5393b…fc40`), même source `32e5e10b`, même disque de test.
+Seules options ajoutées : `SMP`, `NR_CPUS=4`, `CPUSETS`. Diff complet K2 -> K3
+publié dans `docs/BACKEND19-K3-config.diff` (46 entrées, toutes conséquences
+automatiques de Kconfig) : `TREE_RCU`/`TREE_SRCU` remplacent
+`TINY_RCU`/`TINY_SRCU`, `QUEUED_SPINLOCKS`, `QUEUED_RWLOCKS`, spin-on-owner,
+`CONTEXT_TRACKING`, `CPU_ISOLATION`, `UNION_FIND`, `RPS`/`XPS`/`RFS_ACCEL`/
+`NET_FLOW_LIMIT`, `CPUSETS` ; retrait de `SUSPEND`, `SUSPEND_FREEZER`,
+`PM_SLEEP` et `ARCH_SUSPEND_POSSIBLE` (la suspension UML est impossible sous
+SMP), de `FORCE_NR_CPUS`, `FW_CACHE` et `NEED_PER_CPU_KM`. `UML_TIME_TRAVEL_SUPPORT`
+dépend de `!SMP` : déjà désactivé sous K2, il ne peut pas être activé sous K3.
+HZ=100 et PREEMPT_VOLUNTARY inchangés.
+
+Provenance : noyau `63a154068fb11a29bbea075607f76191a0372485bb6b55bb7f7f9faad7f8a0c9`,
+9 169 320 octets, config `6cb0aed89b78af279abef1319d5accac525c68b74d5daaa6e0dbedf7be881ddb`,
+run 50672677900 (commit `6382f826`). Le nombre de vCPU se choisit à l'exécution
+avec le paramètre UML `ncpus=` (transmis par le harnais privé via `UML_NCPUS`) :
+un seul noyau sert pour K3-1, K3-2 et K3-4.
+
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
