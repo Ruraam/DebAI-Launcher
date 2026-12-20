@@ -91,6 +91,7 @@ internal class UmlRuntime(
 
     @Synchronized
     fun stop() {
+        Log.i(TAG, "UML stop requested in phase $phase mem=${activeMemoryMib}M configured=${bootMemoryMib}M")
         if (phase == Phase.Starting || phase == Phase.Ready) {
             phase = Phase.Stopping
             pending?.completeExceptionally(IllegalStateException("UML stopping"))
