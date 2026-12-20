@@ -575,6 +575,89 @@ avec le paramètre UML `ncpus=` (transmis par le harnais privé via `UML_NCPUS`)
 un seul noyau sert pour K3-1, K3-2 et K3-4.
 
 
+Résultats matériels (copie isolée, 2048 Mio, un seul noyau K3, `ncpus=` à
+l'exécution). `seccomp=on` est indispensable : en mode ptrace, UML plafonne à
+1 vCPU (« SMP is not supported with ptrace userspace »), et `seccomp=` est
+désactivé par défaut. Le harnais privé transmet `ncpus=` et `seccomp=`
+(`UML_NCPUS`, `UML_SECCOMP`) sans modification de l'APK.
+
+| vCPU demandés | nproc | /proc/cpuinfo | /proc/stat | dmesg |
+|---|---|---|---|---|
+| 1 | 1 | 1 | cpu0 | Brought up 1 node, 1 CPU |
+| 2 | 2 | 2 | cpu0-1 | Brought up 1 node, 2 CPUs |
+| 4 | 4 | 4 | cpu0-3 | Brought up 1 node, 4 CPUs |
+
+Stabilité : trois cycles complets de démarrage et d'arrêt par configuration, tous
+terminés par `UML_BACKEND_POWERDOWN_OK`, `EXIT=0`, ext4 valide sans récupération,
+aucun processus UML ni montage résiduel. Démarrage mesuré ~8 s, arrêt < 1 s.
+Aucun panic ni oops. Les incidents rencontrés en marge (coupures adb, redémarrages
+du serveur, un `ConcurrentModificationException` du harnais, un disque sale après
+session tuée puis réparé en laissant ext4 rejouer son journal) sont des
+défaillances harnais/adb, pas du noyau SMP.
+
+Charges (60 s, 4 workers CPU) : K2 ~51-54 k itérations par worker, K3-2 ~48-49 k,
+K3-4 ~52-55 k ; 300 fork+exec sans échec dans chaque cas ; flux mémoire parallèles
+et charge mixte CPU/E-S terminés. Les compteurs d'itérations ne montrent pas de
+gain net : la boucle bash est dominée par le surcoût de scheduling UML, pas par
+le CPU brut.
+
+Bancs (médianes des rounds chauds, plage entre parenthèses, en secondes) :
+
+| Test | K2 (UP) | K3-1 | K3-2 | K3-4 |
+|---|---|---|---|---|
+| sha256 64 Mio | 0,233 (0,231-0,235) | 0,325 (0,303-0,347) | 0,239 (0,206-0,285) | 0,238 (0,212-0,285) |
+| 100 fork+exec | 0,667 (0,662-0,672) | 1,092 (0,976-1,208) | 0,978 (0,805-1,134) | 0,861 (0,722-1,000) |
+| écriture 64 Mio + fsync | 0,184 (0,176-0,193) | 0,375 (0,327-0,423) | 0,306 (0,225-0,341) | 0,224 (0,189-0,285) |
+| lecture 64 Mio | 0,042 (0,041-0,043) | 0,080 (0,068-0,092) | 0,060 (0,042-0,093) | 0,052 (0,048-0,064) |
+| 4 x sha256 16 Mio en parallèle | 0,366 (0,361-0,372) | 0,488 (0,482-0,495) | 0,308 (0,247-0,379) | 0,234 (0,128-0,366) |
+
+Lecture : le noyau SMP à 1 vCPU est plus lent que K2 partout (+33 % à +104 %),
+c'est le surcoût propre à SMP. Avec 2 vCPU le mono-thread revient au niveau K2
+mais fork+exec reste +47 % ; avec 4 vCPU fork+exec reste +29 %. Le gain sur la
+charge parallèle est de 1,58x (2 vCPU) et 2,08x (4 vCPU) par rapport à K3-1, et
+de 16 % et 36 % par rapport à K2. La variance du banc parallèle à 4 vCPU est
+élevée. Les mesures ont été faites dans l'ordre K3-1 (ptrace, écarté), K3-2,
+K3-4, K3-1 (seccomp), K2 : l'alternance n'était donc que partielle, et seul le
+dernier K3-1 est comparable (mode userspace identique).
+
+Repos (60 s, mêmes conditions) :
+
+| Config | CPU invité occupé | Ticks CPU Android des processus UML | RSS |
+|---|---|---|---|
+| K2 | 110/6278 = 1,75 % | 0 | 648 Ko + 61,5 Mo |
+| K3-1 | 87/6274 = 1,4 % | 0 | 612 Ko + 147 Mo |
+| K3-2 | 92/6289 = 1,5 % | 0 | 684 Ko + 61,8 Mo |
+| K3-4 | 80/6288 = 1,3 % | non mesuré (serveur redémarré) | - |
+
+La température n'est pas lisible depuis adb shell, et le load average de l'hôte
+était de 17 à 19 pendant les mesures (autres apps et sessions PRoot), ce qui
+limite leur portée. Un pourcentage d'idle élevé n'est pas une preuve d'économie
+de batterie.
+
+ULPM/LPK : PASS sur K3-1, K3-2 et K3-4 (installation en UID 1000, exécution
+`--no-gui --no-audio` avec montage squashfuse et bubblewrap, code de sortie 7,
+désinstallation). Anomalies identiques à celles déjà connues sous K2.
+
+CPUSETS : `CONFIG_CPUSETS=y` (assertion CI) et `SMP=y`, mais le contrôleur est
+absent de `cgroup.controllers` de la hiérarchie unifiée, `+cpuset` renvoie
+EINVAL, `/proc/cgroups` ne liste que des contrôleurs v1 (le noyau le dit
+lui-même) et dmesg ne montre aucune erreur d'initialisation. Cause non
+déterminée dans le périmètre K3 ; sans impact, ULPM n'utilisant que
+`--unshare-cgroup-try`. `memory` et `pids` sont disponibles (activation vérifiée
+sous K2 ; sous K3, l'écriture combinée avec `cpuset` échoue en EINVAL à cause de
+ce seul contrôleur).
+
+Verdicts séparés :
+- K3-1 : stable, fonctionnalités K2 conservées, mais plus lent que K2 sur tous
+  les postes - No-Go en performance, et référence du surcoût SMP.
+- K3-2 : stable, ULPM OK, mono-thread au niveau K2, fork+exec +47 %, gain
+  parallèle de 1,58x vs K3-1 et 16 % vs K2 - candidat.
+- K3-4 : stable, ULPM OK, gain parallèle de 2,08x vs K3-1 (36 % vs K2),
+  fork+exec +29 %, variance élevée - candidat.
+Aucune sélection définitive sans arbitrage du propriétaire ; K2 reste la
+solution de secours.
+
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
