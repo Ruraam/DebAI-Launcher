@@ -492,7 +492,8 @@ ne déclenche plus de build (condition `[kernel-build]` dans le message).
 ### Recommandation
 
 - C (limitation documentée) est défendable : conséquence fonctionnelle bornée
-  (timers fonctionnels, écart inférieur à ~10 %), statistiques imparfaites.
+  mais non quantifiée précisément (timers fonctionnels), statistiques
+  imparfaites. Aucun écart chiffré n'a été démontré.
 - B (K1ter, comptabilisation aux frontières) serait nécessaire pour une
   attribution exacte user/sys ; surcoût à mesurer.
 - A (validation de K1bis) supposerait d'acter que le critère de 20 % ne
@@ -511,9 +512,19 @@ Les seules différences entre la config calculée localement et celle du run
 sont des métadonnées d'outils (clang 19 local contre 18 en CI).
 
 Provenance : noyau `e6fc971b81ae33150c4cf56c3918e37c0de52d33dfbf70e23bfec561c43f25d9`,
-8 496 064 octets, config `784aa0d4…ccf2e`, run 50638508046, installé et vérifié
-sur l'appareil. Le champ « patch » de la provenance citait encore le patch K1
-pour K2 ; corrigé ensuite (`f2ea11d0`), métadonnées historiques conservées.
+8 496 064 octets, config `784aa0d4…ccf2e`, run 50638508046. Le champ
+« patch » de la provenance citait encore le patch K1 pour K2 ; corrigé ensuite
+(`f2ea11d0`), métadonnées historiques conservées.
+
+Après diagnostic, les contrôleurs cgroups `memory`, `pids` et `cpuset`
+manquaient (options non auto-sélectionnées). Rebuild K2 ciblé, base K1bis
+inchangée, seules options ajoutées : `MEMCG`, `CGROUP_PIDS`, `CPUSETS` :
+noyau `a86117a02cf3a4b0075bb64ebb1d51fe8fd6650a80887e080e24eca2514921ca`,
+8 561 600 octets, config
+`3f427187990c31f8babfa096dccf9abbf67e5822176adace9481f8f4ff6abe51`, run
+50645294221 (commit `5a9ab9d5`). Le noyau K2 est chargé par le harnais privé
+depuis `cache/b18test/k1-native` ; il n'est pas installé à la place du noyau de
+l'APK.
 
 Qualification matérielle (copie isolée, 2048 Mio) :
 
@@ -521,17 +532,22 @@ Qualification matérielle (copie isolée, 2048 Mio) :
 |---|---|
 | unshare U/m/p/n/i/u en root | PASS |
 | unshare U, U-m, U-p, U-n, U-i, U-u non privilégié | PASS |
-| bubblewrap rootless (--unshare-all) et uid 1000 | PASS |
+| bubblewrap rootless (--unshare-all), uid 1000 | PASS |
+| Identité bubblewrap : `id`, `uid_map`, `gid_map` avant/après | PASS : 1000 avant ; 1000 dedans, mapping identité `1000 1000 1` lu depuis le namespace initial, `CapEff` vide. `unshare -r` donne `0 1000 1` (root interne) par comparaison. La ligne `1000 0 1` n'apparaît qu'avec `--dev` : vue d'un userns de montage interne à bwrap, pas un privilège sur l'hôte |
+| Isolation pid/net de bubblewrap | PASS : 5 processus visibles, seules interfaces `lo` et `sit0`, aucune route externe, code de sortie 0 |
 | seccomp avec un filtre valide | PASS |
-| cgroups : contrôleurs cpu et io, mkdir | PASS (memory, pids, cpuset absents) |
+| cgroups | cpu, io, memory, pids disponibles ; `memory` et `pids` activables dans `subtree_control` ; `cpuset` impossible : `CPUSETS` dépend de `SMP`, désactivé par politique K2 |
 | SquashFS + loop : montage, lecture, lecture seule, démontage, aucun loop résiduel | PASS |
 | OverlayFS root (lower intacte, upper modifiée) | PASS |
-| /dev/fuse présent | PASS (mode 600 -> chmod 666 : ouverture non privilégiée PASS) |
-| squashfuse / fuse-overlayfs non privilégiés | FAIL (hors permission fuse : helper à investiguer) |
-| Isolation pid/net de bubblewrap | À RETESTER (ordre d'arguments du test incorrect) |
-| ULPM | Présent, v6.0.0 (LPK format 5) ; aucun LPK connu à tester |
+| OverlayFS natif rootless (`unshare -r -m`) : montage, copy-up, lower intacte, démontage | PASS |
+| /dev/fuse | PASS après chmod 666 (il est en 600 root par défaut) |
+| squashfuse non privilégié : montage, lecture, lecture seule, démontage | PASS |
+| fuse-overlayfs non privilégié : lecture lower, écriture upper, copy-up, lower intacte, démontage | PASS |
+| ULPM | v6.0.0 (LPK format 5) ; outils de packaging présents (jq, gcc, mksquashfs, openssl) ; cycle LPK complet en cours de test |
 
 Correction intégrée : `init.sh` met `/dev/fuse` en 666 (validé par le test).
+ULPM n'utilise pas les contrôleurs cgroups (`sandbox.sh` n'emploie que
+`--unshare-cgroup-try`), donc l'absence de `cpuset` n'est pas un blocage.
 Arrêt propre, ext4 valide, `EXIT=0`, aucun montage ni loop résiduel.
 
 ## Lots suivants
