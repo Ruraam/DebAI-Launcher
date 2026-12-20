@@ -13,7 +13,7 @@ case "$variant" in
     scripts/config --enable NAMESPACES --enable USER_NS --enable PID_NS --enable NET_NS --enable IPC_NS --enable UTS_NS \
       --enable CGROUPS --enable SECCOMP --enable SECCOMP_FILTER --enable FUSE_FS --enable SQUASHFS --enable SQUASHFS_XATTR \
       --enable SQUASHFS_ZLIB --enable SQUASHFS_ZSTD --enable SQUASHFS_XZ --enable SQUASHFS_LZ4 --enable SQUASHFS_LZO \
-      --enable OVERLAY_FS --enable BLK_DEV_LOOP
+      --enable OVERLAY_FS --enable BLK_DEV_LOOP --enable MEMCG --enable CGROUP_PIDS --enable CPUSETS
     ;;
 esac
 case "$variant" in
