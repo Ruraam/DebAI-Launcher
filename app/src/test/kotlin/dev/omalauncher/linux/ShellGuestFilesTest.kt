@@ -122,5 +122,14 @@ class ShellGuestFilesTest {
         }
     }
 
+    @Test
+    fun checksManyDirectoriesInOneCommand() =
+        runBlocking {
+            val fake = FakeCommands { if ("/a" in it) ShellResult("/a\n/c\n", "", 0) else ShellResult("", "", 0) }
+            val got = files(fake).existingDirs(listOf("/a", "/b", "/c"))
+            assertEquals(setOf("/a", "/c"), got)
+            assertEquals(1, fake.scripts.size)
+        }
+
     private fun encoded(text: String) = Base64.getEncoder().encodeToString(text.toByteArray())
 }

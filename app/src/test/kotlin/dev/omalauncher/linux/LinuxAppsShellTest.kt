@@ -95,6 +95,8 @@ class LinuxAppsShellTest {
         ) = error("download")
 
         override suspend fun existing(paths: List<String>): Set<String> = paths.filterTo(HashSet()) { it in present }
+
+        override suspend fun existingDirs(paths: List<String>): Set<String> = paths.filterTo(HashSet()) { it in entries }
     }
 
     private fun entry(dir: String, name: String) = GuestEntry(name, "$dir/$name", isDir = false, isLink = false, size = 1, modified = 0, children = null)

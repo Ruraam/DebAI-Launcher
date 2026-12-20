@@ -96,7 +96,7 @@ fun FilesScreen(
     val atPhoneFolders = path == FilesFs.PHONE + "/"
     val placeTargets = remember { listOf("/root", "/root/.config", "/root/Downloads", dev.omalauncher.storage.PhoneStorage.GUEST, "/") }
     val placesExist by produceState(emptySet<String>(), path, fs) {
-        value = withContext(Dispatchers.IO) { placeTargets.filter { runCatching { fs.isDir(it) }.getOrDefault(false) }.toSet() }
+        value = withContext(Dispatchers.IO) { runCatching { fs.existingDirs(placeTargets) }.getOrDefault(emptySet()) }
     }
 
     val entries by produceState<Result<List<GuestEntry>>?>(null, path, showHidden, reload, runtime.phoneFolders.changes) {

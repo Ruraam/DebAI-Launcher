@@ -24,6 +24,11 @@ internal class FilesFs(
 
     suspend fun isDir(path: String) = if (isPhone(path)) inPhone(path).isEmpty() || doc(path).isDir else guest.isDir(path)
 
+    suspend fun existingDirs(paths: List<String>): Set<String> {
+        val phoneDirs = paths.filter { isPhone(it) && (inPhone(it).isEmpty() || runCatching { doc(it).isDir }.getOrDefault(false)) }
+        return phoneDirs.toSet() + guest.existingDirs(paths.filterNot(::isPhone))
+    }
+
     fun uri(path: String): Uri? = if (isPhone(path) && inPhone(path).isNotEmpty()) doc(path).uri else null
 
     fun isPhoneFolder(path: String) = isPhone(path) && inPhone(path).let { it.isNotEmpty() && '/' !in it }

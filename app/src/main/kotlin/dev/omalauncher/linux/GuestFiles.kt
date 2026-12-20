@@ -80,6 +80,8 @@ internal interface GuestFiles {
     )
 
     suspend fun existing(paths: List<String>): Set<String>
+
+    suspend fun existingDirs(paths: List<String>): Set<String>
 }
 
 internal suspend fun GuestFiles.firstExisting(candidates: List<String>): String? {
@@ -186,6 +188,9 @@ internal class HostGuestFiles(private val guest: GuestFs) : GuestFiles {
             val file = guest.host(it, followLast = false)
             Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
         }
+
+    override suspend fun existingDirs(paths: List<String>): Set<String> =
+        paths.filterTo(LinkedHashSet()) { runCatching { guest.host(it).isDirectory }.getOrDefault(false) }
 }
 
 internal class ShellGuestFiles(
@@ -376,6 +381,14 @@ internal class ShellGuestFiles(
     override suspend fun existing(paths: List<String>): Set<String> {
         if (paths.isEmpty()) return emptySet()
         val script = paths.joinToString("\n") { p -> "if [ -e ${q(p)} ] || [ -L ${q(p)} ]; then echo ${q(p)}; fi" }
+        val result = run(script)
+        if (result.code != 0) throw IOException(result.err.trim().ifEmpty { "cannot check paths" })
+        return result.out.lineSequence().filter { it.isNotBlank() }.toSet()
+    }
+
+    override suspend fun existingDirs(paths: List<String>): Set<String> {
+        if (paths.isEmpty()) return emptySet()
+        val script = paths.joinToString("\n") { p -> "if [ -d ${q(p)} ]; then echo ${q(p)}; fi" }
         val result = run(script)
         if (result.code != 0) throw IOException(result.err.trim().ifEmpty { "cannot check paths" })
         return result.out.lineSequence().filter { it.isNotBlank() }.toSet()
