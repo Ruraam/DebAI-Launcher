@@ -270,6 +270,48 @@ Critères de justesse (au-delà de la disparition du zéro) :
   les tests (contrôle dmesg), le garde-fou du patch devant suffire ;
 - aucune régression de performance hors enveloppe K0.
 
+## Validation matérielle K1 complémentaire
+
+### Imputation par charge (K1, même copie isolée, CLK_TCK=100)
+
+| Charge (2,5 s murale) | CPU_CLOCK | rusage user/sys | /proc/stat delta user/sys | VTIMER 300 ms |
+|---|---|---|---|---|
+| boucle utilisateur volatile | 2,490 | 2,490 / 0,000 | 2,500 / 0,000 | FIRED à 0,305 s (user 0,310) |
+| `syscall(SYS_getpid)` | 2,510 | 2,510 / 0,000 | 2,520 / 0,000 | FIRED à 0,334 s (user 0,330) |
+| lectures /dev/zero | 2,510 | 2,520 / 0,000 | 2,520 / 0,000 | FIRED à 0,312 s (user 0,310) |
+
+Conclusion : K1 réconcilie exactement /proc/stat, getrusage et CLOCK_PROCESS_CPUTIME_ID
+et le timer virtuel suit le temps CPU consommé, mais il **ne distingue pas** les
+charges utilisateur et système : les trois charges sont créditées à user avec
+sys=0. La réserve documentée (« un tick pendant un appel système est crédité à
+l'utilisateur ») est donc **confirmée par la mesure**, et K1 n'est pas
+définitivement validé au sens du critère du propriétaire. Le patch doit être
+affiné (déterminer `is_user` depuis le contexte interrompu, pas seulement
+l'existence d'un mm) avant K2.
+
+### Réconciliation des anciens deltas
+
+Les deltas précédents (12 182 puis 12 377 ticks) venaient de /proc/stat lu
+autour de la boucle, où K0 créditait au système **tous** les ticks, y compris
+l'activité du noyau UML et l'inactivité non arrêtée, alors que getrusage
+donnait 0,49 s pour la boucle. Dans K1, le même type de relevé donne des
+deltas égaux à getrusage (2,5 s), donc la comparaison est cohérente.
+
+### Provenance du noyau K1 chargé
+
+- Binaire : SHA-256 `756cfec0582c30a999ff9249e93f99992a6eddaa921a138aa6a7fa0067c39f4b`, 8 166 296 octets, vérifié sur l'appareil.
+- Run : https://github.com/Ruraam/DebAI-Launcher/actions/runs/50617815790
+- Patch cpu-accounting : SHA-256 `87afbb30c9dc83cbc13ddac1c4e1017649eac70412fc251dafa4b601e1c07648`.
+- Diff de configuration K0/K1 : vide (0 octet).
+- `uname -a` K0 : `Linux (none) 7.2.0-rc4-g32e5e10b81d8 #1 Sun Dec 20 03:22:24 UTC 2026 aarch64 GNU/Linux` (relevé du binaire installé).
+- `uname -a` K1 : `Linux (none) 7.2.0-rc4-g32e5e10b81d8-dirty #1 Sun Dec 20 11:18:23 UTC 2026 aarch64 GNU/Linux`.
+- `-dirty` : arbre source avec modification non commitée (le patch appliqué) au moment du build, suffixe ajouté par scripts/setlocalversion.
+- Deux builds K1 de même taille mais d'empreinte différente : l'horodatage de compilation est intégré au noyau (`#1 Sun Dec 20 ...`), donc les bits diffèrent entre runs ; la provenance (source, patch, config, outils) est identique.
+
+### Code de sortie 1 après l'arrêt
+
+Le `1` venait de la dernière commande de ma chaîne shell (`ps -A | grep libuml`, qui sort en 1 quand aucun processus ne correspond, ce qui est l'état attendu après l'arrêt), pas d'un échec du guest : `UML_BACKEND_POWERDOWN_OK`, `EXIT=0` et ext4 valide sont dans le journal, et le processus pilote s'est terminé avec le code 0.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
