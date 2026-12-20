@@ -238,9 +238,11 @@ class Runtime(
         dev.omalauncher.ui.settings.startUmlTerminal(context.applicationContext, runtime)
     }.apply {
         onDemand = context.getSharedPreferences("uml", Context.MODE_PRIVATE).getBoolean("onDemand", false)
-        bootMemoryMib = context.getSharedPreferences("uml", Context.MODE_PRIVATE)
+        val memoryPreference = context.getSharedPreferences("uml", Context.MODE_PRIVATE)
             .getInt("memoryMib", dev.omalauncher.linux.UML_MEMORY_DEFAULT)
+        bootMemoryMib = memoryPreference
             .takeIf { it in dev.omalauncher.linux.UML_MEMORY_CHOICES } ?: dev.omalauncher.linux.UML_MEMORY_DEFAULT
+        Log.i(TAG, "UML memory preference memoryMib=$memoryPreference applied mem=${bootMemoryMib}M")
     }
     internal var umlSelected by mutableStateOf(umlRuntime.onDemand)
         private set
@@ -296,6 +298,7 @@ class Runtime(
         if (mib !in dev.omalauncher.linux.UML_MEMORY_CHOICES) return false
         umlRuntime.bootMemoryMib = mib
         context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putInt("memoryMib", mib).apply()
+        Log.i(TAG, "UML memory preference saved memoryMib=$mib for next boot mem=${mib}M active=${umlRuntime.activeMemoryMib}M phase=${umlRuntime.phase}")
         return true
     }
 

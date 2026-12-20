@@ -1,5 +1,6 @@
 package dev.omalauncher.linux
 
+import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +19,13 @@ internal class UmlRuntime(
     val state = current.asStateFlow()
     var phase: Phase
         get() = current.value
-        private set(value) { current.value = value }
+        private set(value) {
+            val previous = current.value
+            current.value = value
+            if (previous != value) {
+                Log.i(TAG, "UML phase $previous -> $value mem=${activeMemoryMib}M configured=${bootMemoryMib}M")
+            }
+        }
     @Volatile var onDemand = false
     val configuredMemory = MutableStateFlow(UML_MEMORY_DEFAULT)
     var bootMemoryMib: Int
@@ -49,6 +56,7 @@ internal class UmlRuntime(
         try {
             start(this)
         } catch (e: Exception) {
+            Log.w(TAG, "UML start failed mem=${activeMemoryMib}M configured=${bootMemoryMib}M", e)
             finish(failed = true)
             throw e
         }
@@ -97,5 +105,9 @@ internal class UmlRuntime(
         pending = null
         phase = if (failed) Phase.Error else Phase.Idle
         ticket?.completeExceptionally(IllegalStateException("UML startup failed"))
+    }
+
+    private companion object {
+        const val TAG = "uml"
     }
 }
