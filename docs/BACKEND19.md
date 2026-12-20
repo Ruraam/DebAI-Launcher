@@ -442,11 +442,14 @@ l'analyse des chemins et cohérente avec les mesures (sys plafonné ~5-8 %).
 ### Conséquences fonctionnelles des timers
 
 `ITIMER_VIRTUAL` de 300 ms s'est déclenché dans tous les cas à 0,31-0,33 s de
-CPU crédité user (jamais au temps mural seul). Si le crédit user est gonflé par
-du travail noyau, le timer peut se déclencher un peu tôt par rapport au temps
-utilisateur réel ; l'écart reste borné par la fraction mal imputée (~5-8 %),
-donc quelques dizaines de ms au maximum. Aucun déclenchement prématuré au sens
-« avant 300 ms de temps mural » n'a été observé.
+CPU crédité user (jamais au temps mural seul). En revanche la sémantique du
+temps utilisateur n'est pas garantie : la fraction mal imputée à user n'est
+pas quantifiée et peut être nettement supérieure à la part observée en sys
+(5-8 %), puisque tout le travail noyau livré tardivement est crédité user.
+L'écart de déclenchement du timer n'est donc pas borné à quelques dizaines de
+millisecondes. Aucun déclenchement prématuré au sens « avant 300 ms de temps
+mural » n'a été observé dans les conditions testées, ce qui n'est pas une
+garantie universelle.
 
 ### Repos 60 s
 
@@ -471,6 +474,20 @@ Le fichier de provenance du run 50632935308 cite le hash du patch K1
 Métadonnées historiques conservées telles quelles ; le workflow a été corrigé
 pour les prochains builds (patch choisi selon la variante), et un push ordinaire
 ne déclenche plus de build (condition `[kernel-build]` dans le message).
+
+### Acté (clôture provisoire)
+
+- Temps CPU total, idle et échelle /proc/stat : cohérents dans les conditions testées.
+- Répartition user/sys : incorrecte sur les charges système.
+- ITIMER_VIRTUAL : déclenchement observé, sémantique du temps utilisateur non garantie.
+- Biais de livraison des ticks-signal : étayé par l'analyse du code et les mesures.
+- Critère d'imputation système : non satisfait.
+- K1ter : différé ; étudier plus tard le coût et la faisabilité d'une
+  comptabilisation aux frontières.
+- Les futures mesures K2/K3/K4 de performance utiliseront le temps CPU total et
+  le temps mural, jamais la répartition user/sys comme preuve de performance.
+- K0, K1 et K1bis sont conservés avec leurs artefacts, patches, configurations
+  et résultats.
 
 ### Recommandation
 
