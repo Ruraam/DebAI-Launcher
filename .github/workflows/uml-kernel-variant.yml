@@ -106,11 +106,11 @@ jobs:
               grep -q "void set_in_guest_user" arch/um/kernel/skas/process.c
               ;;
             K2|K3|K4)
-              for o in NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS CGROUPS SECCOMP SECCOMP_FILTER FUSE_FS SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB SQUASHFS_ZSTD SQUASHFS_XZ SQUASHFS_LZ4 SQUASHFS_LZO OVERLAY_FS BLK_DEV_LOOP; do check "$o"; done
+              for o in NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS CGROUPS SECCOMP SECCOMP_FILTER FUSE_FS SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB SQUASHFS_ZSTD SQUASHFS_XZ SQUASHFS_LZ4 SQUASHFS_LZO OVERLAY_FS BLK_DEV_LOOP MEMCG CGROUP_PIDS; do check "$o"; done
               ;;
           esac
           case "$VARIANT" in
-            K3) check SMP; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; } ;;
+            K3) check SMP; check CPUSETS; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; }; ! grep -q "^CONFIG_UML_TIME_TRAVEL_SUPPORT=y" .config || { echo "time travel must be off under SMP"; exit 1; } ;;
             K4) check PREEMPT ;;
           esac
           grep -q "^CONFIG_HZ=100$" .config || { echo "HZ is not 100"; exit 1; }
