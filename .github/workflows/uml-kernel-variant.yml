@@ -12,6 +12,8 @@ on:
       - feat/linux-runtime-experimental
     paths:
       - .github/workflows/uml-kernel-variant.yml
+      - scripts/uml-kernel-variant.sh
+      - patches/uml/**
 
 permissions:
   contents: read
