@@ -161,6 +161,50 @@ OpenCode : non installé dans l'image de test ; « Restarting service… » exig
 ses journaux sur le disque réel. Les coûts mesurés (fork+exec dominant)
 expliquent un démarrage lent mais ne prouvent pas la cause du message.
 
+## Audit du compte de temps CPU UML ARM64
+
+Symptôme matériel : `time bash -c 'for ((i=0;i<500000;i++)); do :; done'`
+donne real 19,010 s, user 0,000 s, sys 4,470 s, et les compteurs user/nice
+de /proc/stat restent à zéro.
+
+Chaîne du défaut (décrite par le patch upstream de Thomas Weißschuh,
+[PATCH RFC] um: time: fix userspace detection during tick accounting, 17 juin
+2025) : `um_timer()` -> handler du tick -> `tick_periodic()` ->
+`update_process_times(user_mode(get_irq_regs()))` ->
+`account_process_tick(task, user_tick=false)` : le contexte interrompu n'est
+jamais marqué utilisateur, donc tout le temps est crédité au système.
+
+Vérification dans notre arbre (`kernel-study/uml`, commit 32e5e10b,
+Linux 7.2.0-rc4) :
+
+- `arch/um/kernel/time.c` : `um_timer()` ne positionne pas
+  `get_irq_regs()->regs.is_user`. Le correctif upstream est **absent**.
+- `arch/um/os-Linux/signal.c` : `sig_handler_common()` met `r.is_user = 0`,
+  et le chemin du timer (`deliver_alarm()` -> `timer_alarm_handler(NULL)`
+  -> `memset(&regs, 0, sizeof(regs))`) laisse `is_user` à 0.
+- `struct pt_regs` contient `struct uml_pt_regs regs` (ptrace-generic.h) :
+  c'est bien `regs->regs.is_user` que le patch viserait.
+- `account_process_tick()` est déclarée dans `include/linux/kernel_stat.h`
+  (code générique, non présent en entier dans cet arbre partiel).
+
+Conséquences : CPUCLOCK_VIRT ne progresse pas, ITIMER_VIRTUAL/SIGVTALRM ne
+se déclenchent pas (le selftest `tools/testing/selftests/timers/posix_timers.c`
+s'y bloque, absent de cet arbre partiel), et les outils qui lisent le temps
+user (`ps`, `top`) affichent 0. `get_irq_regs()` ne servait ici qu'au
+mconsole, faute de l'infrastructure générique dans l'arbre partiel.
+
+Peut-il expliquer les problèmes de temporisation d'OpenCode ? Ce n'est pas
+démontré : la boucle de readiness (/api/info 503) et les 174 s de
+« Location services » viennent de l'initialisation du serveur. Le compte de
+temps cassé peut fausser des timeouts basés sur ITIMER_VIRTUAL ou des
+mesures de CPU, à vérifier par trace avant toute conclusion. La mesure du
+bash loop (19 s) n'était pas isolée (OpenCode redémarrait) : à refaire au
+calme.
+
+Recommandation (audit seulement) : évaluer le patch upstream sur une copie,
+avec le selftest posix_timers, avant toute application. Ne toucher ni HZ, ni
+PREEMPT, ni SMP pour ce défaut.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
