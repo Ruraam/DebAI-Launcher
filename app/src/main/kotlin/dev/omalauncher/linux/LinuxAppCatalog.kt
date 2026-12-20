@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dev.omalauncher.linux.LinuxApp
 import dev.omalauncher.linux.Proot
-import dev.omalauncher.linux.iconFile
+import dev.omalauncher.linux.iconPaths
 import dev.omalauncher.linux.loadLinuxApps
 import dev.omalauncher.ui.bitmapMask
 import dev.omalauncher.ui.decodeIcon
@@ -77,13 +77,11 @@ internal class LinuxAppCatalog(
         val ids = loaded.mapTo(HashSet()) { it.id }
         val sources = withContext(Dispatchers.IO) {
             runCatching {
+                val wanted = loaded.associate { it.id to iconPaths(it) }
+                val found = files.existing(wanted.values.flatten())
                 loaded.mapNotNull { app ->
-                    val path = iconFile(files, app)
-                    when {
-                        path != null -> app.id to IconSource.Guest(path)
-                        app.icon?.startsWith(BUNDLED_PREFIX) == true -> app.id to IconSource.Asset(app.icon.removePrefix(BUNDLED_PREFIX))
-                        else -> null
-                    }
+                    wanted[app.id]?.firstOrNull { it in found }?.let { return@mapNotNull app.id to IconSource.Guest(it) }
+                    app.icon?.takeIf { it.startsWith(BUNDLED_PREFIX) }?.let { app.id to IconSource.Asset(it.removePrefix(BUNDLED_PREFIX)) }
                 }.toMap()
             }.getOrElseUnlessCancelled { emptyMap() }
         }

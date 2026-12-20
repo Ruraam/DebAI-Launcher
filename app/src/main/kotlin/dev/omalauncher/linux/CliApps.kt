@@ -90,10 +90,7 @@ private val LinuxApp.isCli get() = id in CLI_APPS && command == id
 
 private val ICONS_IN_PACKAGES = mapOf("neomutt" to "/usr/share/neomutt/logo/neomutt-256.png")
 
-internal suspend fun iconFile(
-    files: GuestFiles,
-    app: LinuxApp,
-): String? {
+internal fun iconPaths(app: LinuxApp): List<String> {
     val known = app.command.takeIf { it in CLI_APPS }
     val names =
         listOfNotNull(
@@ -103,7 +100,7 @@ internal suspend fun iconFile(
             known?.let { bundledIcon("cli-$it") },
             bundledIcon("cli").takeIf { app.terminal || known != null },
         )
-    return resolveLinuxIcon(files, names)
+    return names.flatMap(::iconPaths)
 }
 
 internal suspend fun withCliApps(

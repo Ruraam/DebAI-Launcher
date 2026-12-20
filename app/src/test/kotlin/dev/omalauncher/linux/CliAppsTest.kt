@@ -126,7 +126,7 @@ class CliAppsTest {
     }
 
     private fun icon(id: String) =
-        runBlocking { iconFile(guestFiles, loadLinuxApps(guestFiles, "/root/.local/share/applications").single { it.id == id }) }?.removePrefix("/")
+        runBlocking { resolveLinuxIcon(guestFiles, iconPaths(loadLinuxApps(guestFiles, "/root/.local/share/applications").single { it.id == id })) }?.removePrefix("/")
 
     private fun bundled(name: String) = "root/.local/share/icons/hicolor/256x256/apps/omalauncher-$name.png".also { write(it) }
 

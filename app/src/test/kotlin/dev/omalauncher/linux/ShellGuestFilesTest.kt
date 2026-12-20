@@ -74,6 +74,22 @@ class ShellGuestFilesTest {
         }
 
     @Test
+    fun readsManyFilesInOneCommand() =
+        runBlocking {
+            val fake =
+                FakeCommands { script ->
+                    if ("@@" in script) {
+                        ShellResult("@@0@@\n" + Base64.getEncoder().encodeToString("un".toByteArray()) + "\n@@2@@\n" + Base64.getEncoder().encodeToString("trois".toByteArray()) + "\n", "", 0)
+                    } else {
+                        ShellResult("", "", 0)
+                    }
+                }
+            val got = files(fake).readAll(listOf("/a", "/b", "/c"), 1024)
+            assertEquals(mapOf("/a" to "un", "/c" to "trois"), got.mapValues { String(it.value) })
+            assertEquals(1, fake.scripts.size)
+        }
+
+    @Test
     fun writesBytesInChunksThroughBase64() =
         runBlocking {
             val fake = FakeCommands()

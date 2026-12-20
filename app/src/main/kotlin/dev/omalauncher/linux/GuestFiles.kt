@@ -59,6 +59,11 @@ internal interface GuestFiles {
         limit: Long,
     ): ByteArray
 
+    suspend fun readAll(
+        paths: List<String>,
+        limit: Long,
+    ): Map<String, ByteArray>
+
     suspend fun writeBytes(
         path: String,
         bytes: ByteArray,
@@ -139,6 +144,17 @@ internal class HostGuestFiles(private val guest: GuestFs) : GuestFiles {
         if (file.length() > limit) throw IOException("too big: $path")
         return file.readBytes()
     }
+
+    override suspend fun readAll(
+        paths: List<String>,
+        limit: Long,
+    ): Map<String, ByteArray> =
+        paths.mapNotNull { path ->
+            runCatching {
+                val file = guest.host(path)
+                path to file.readBytes().takeIf { file.length() <= limit }
+            }.getOrNull()
+        }.toMap()
 
     override suspend fun writeBytes(
         path: String,
@@ -375,6 +391,41 @@ internal class ShellGuestFiles(
         val result = run("base64 -w0 -- ${q(path)}", timeout = 120)
         if (result.code != 0) throw IOException(result.err.trim().ifEmpty { "cannot read $path" })
         return Base64.getDecoder().decode(result.out.trim())
+    }
+
+    override suspend fun readAll(
+        paths: List<String>,
+        limit: Long,
+    ): Map<String, ByteArray> {
+        if (paths.isEmpty()) return emptyMap()
+        val script =
+            buildString {
+                appendLine("limit=$limit")
+                for ((index, path) in paths.withIndex()) {
+                    val p = q(path)
+                    appendLine("if [ -f $p ] && [ \"\$(stat -c %s -- $p)\" -le \"\$limit\" ]; then echo \"@@$index@@\"; base64 -w0 -- $p; echo; fi")
+                }
+            }
+        val result = run(script.trimEnd(), timeout = 120)
+        if (result.code != 0) throw IOException(result.err.trim().ifEmpty { "cannot read files" })
+        val out = LinkedHashMap<String, ByteArray>()
+        var index = -1
+        val data = StringBuilder()
+        fun flush() {
+            if (index in paths.indices) out[paths[index]] = Base64.getDecoder().decode(data.toString())
+            data.clear()
+        }
+        for (line in result.out.lineSequence()) {
+            val marker = Regex("^@@(\\d+)@@$").find(line.trim())
+            if (marker != null) {
+                flush()
+                index = marker.groupValues[1].toInt()
+            } else if (index >= 0) {
+                data.append(line.trim())
+            }
+        }
+        flush()
+        return out
     }
 
     override suspend fun writeBytes(

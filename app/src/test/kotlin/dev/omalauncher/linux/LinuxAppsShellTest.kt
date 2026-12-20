@@ -74,6 +74,11 @@ class LinuxAppsShellTest {
             limit: Long,
         ): ByteArray = texts[path]?.toByteArray() ?: throw IOException("missing $path")
 
+        override suspend fun readAll(
+            paths: List<String>,
+            limit: Long,
+        ): Map<String, ByteArray> = paths.mapNotNull { p -> texts[p]?.toByteArray()?.let { p to it } }.toMap()
+
         override suspend fun writeBytes(
             path: String,
             bytes: ByteArray,
@@ -120,6 +125,6 @@ class LinuxAppsShellTest {
                 )
             val apps = loadLinuxApps(fs, userDir)
             assertEquals(listOf("htop", "User Foo"), apps.map { it.name })
-            assertEquals(terminalIcon, iconFile(fs, apps.first()))
+            assertEquals(terminalIcon, resolveLinuxIcon(fs, iconPaths(apps.first())))
         }
 }

@@ -29,10 +29,10 @@ internal suspend fun loadLinuxApps(
     val entries = LinkedHashMap<String, String>()
     for (dir in listOf(applications, "/usr/share/applications")) {
         // An entry may be a link to an absolute guest path (AUR packages link from /opt).
-        for (entry in runCatching { files.list(dir, showHidden = true) }.getOrDefault(emptyList())) {
-            if (!entry.name.endsWith(".desktop") || entry.name in entries) continue
-            entries[entry.name] = runCatching { String(files.readBytes(entry.path, DESKTOP_LIMIT), Charsets.UTF_8) }.getOrDefault("")
-        }
+        val wanted = runCatching { files.list(dir, showHidden = true) }.getOrDefault(emptyList())
+            .filter { it.name.endsWith(".desktop") && it.name !in entries }
+        val texts = runCatching { files.readAll(wanted.map { it.path }, DESKTOP_LIMIT) }.getOrDefault(emptyMap())
+        for (entry in wanted) entries[entry.name] = texts[entry.path]?.toString(Charsets.UTF_8) ?: ""
     }
     val apps = entries.mapNotNull { (file, text) -> parseDesktopEntry(text, file.removeSuffix(".desktop")) }
     return withCliApps(apps, entries.keys.mapTo(HashSet()) { it.removeSuffix(".desktop") }, files)
@@ -65,7 +65,7 @@ private val ICON_SIZES = listOf("256x256", "192x192", "128x128", "96x96", "72x72
 
 private val ICON_TYPES = setOf("png", "svg")
 
-private fun iconCandidates(icon: String): List<String> =
+internal fun iconPaths(icon: String): List<String> =
     if (icon.startsWith("/")) {
         listOf(icon).filter { it.substringAfterLast('.', "") in ICON_TYPES }
     } else {
@@ -80,9 +80,9 @@ private fun iconCandidates(icon: String): List<String> =
 internal suspend fun resolveLinuxIcon(
     files: GuestFiles,
     icon: String,
-): String? = files.firstExisting(iconCandidates(icon))
+): String? = files.firstExisting(iconPaths(icon))
 
 internal suspend fun resolveLinuxIcon(
     files: GuestFiles,
     icons: List<String>,
-): String? = files.firstExisting(icons.flatMap(::iconCandidates))
+): String? = files.firstExisting(icons.flatMap(::iconPaths))
