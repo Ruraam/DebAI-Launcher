@@ -357,6 +357,60 @@ Arrêt au diagnostic : aucun patch approximatif n'est produit pour passer les
 tests. La compilation K1bis et la validation des quatre charges attendent un
 correctif dérivé de ce mécanisme.
 
+## K1bis - état par tâche et résultats matériels
+
+### Mécanisme
+
+Nouveau champ `in_guest_user` dans `struct thread_struct`
+(`arch/um/include/asm/processor-generic.h`), à 1 pendant que le stub exécute
+le code utilisateur de l'invité et à 0 pendant le traitement d'un piège.
+`set_in_guest_user()` (défini dans `arch/um/kernel/skas/process.c`, déclaré
+dans `shared/skas/skas.h`, même motif que `current_mm_id()`) est appelé dans
+`userspace()` autour des deux attentes du stub (seccomp et ptrace).
+`um_timer()` lit `get_current()->thread.in_guest_user` pour `is_user`, avec
+garde sur `get_irq_regs()`.
+
+Cycle de vie : `copy_thread()` repart de `INIT_THREAD`, donc un enfant ne
+peut pas hériter du drapeau ; la boucle `userspace()` est unique par tâche
+et par CPU, sans réentrance ; un appel système bloquant dort avec le
+drapeau à 0 et le retrouve à 0 après reprise ; les gestionnaires de signaux
+invités s'exécutent dans le stub, drapeau à 1 ; idle et threads noyau ont
+`mm == NULL` et ne passent jamais par le stub.
+
+### Provenance
+
+- Noyau K1bis : SHA-256 `b104905c5c711055d3427f8afea274a8eee81ed5a76775fbb0efa416865dc692`, 8 166 296 octets, vérifié sur l'appareil.
+- Run : https://github.com/Ruraam/DebAI-Launcher/actions/runs/50632935308
+- Patch K1bis : SHA-256 `56f5393b6628cd5aebb4b05641380181f27245fce028c0fe202841adf5d2fc40` ; patch K1 : `87afbb30…7648`.
+- Configuration : `6ba1aed9e2a156fbdfbc2bccd40e4e2e22d28244b71da7065735002055eec478`, identique à K0/K1 (diff vide).
+- `uname -a` : `Linux (none) 7.2.0-rc4-g32e5e10b81d8-dirty #1 Sun Dec 20 13:49:38 UTC 2026 aarch64 GNU/Linux`.
+- Défaut relevé : le fichier de provenance du workflow cite le hash du patch K1 même pour K1bis ; à corriger dans le workflow.
+
+### Résultats matériels (même copie isolée, 2048 Mio, CLK_TCK=100)
+
+| Charge (2,5 s) | WALL | CPU_CLOCK | rusage user/sys | /proc/stat Δ user/sys | VTIMER 300 ms |
+|---|---|---|---|---|---|
+| boucle volatile | 2,500 | 2,480 | 2,440 / 0,040 | 2,460 / 0,040 | FIRED 0,304 s |
+| `syscall(SYS_getpid)` | 2,505 | 2,470 | 2,270 / 0,200 | 2,300 / 0,200 | FIRED 0,328 s |
+| lectures /dev/zero | 2,507 | 2,490 | 2,270 / 0,220 | 2,290 / 0,220 | FIRED 0,336 s |
+| repos 60 s | - | - | - | idle 93,3 %, user 5,2 %, sys 1,6 % | superviseur 2,7 %, tâches 1,56 s |
+
+### Verdict
+
+K1bis progresse : le temps système n'est plus nul, idle est correctement
+séparé, le timer virtuel se déclenche à environ 300 ms de CPU accumulé, les
+compteurs par processus et globaux se réconcilient à quelques dizaines de
+millisecondes, et l'arrêt reste propre (ext4 valide, EXIT=0, aucun panic).
+Mais l'imputation des charges d'appels système reste dominée par user
+(~90 %), loin de l'objectif de 20 % : le tick UML est un signal hôte, livré
+quand les signaux sont débloqués, et le code noyau qui les bloque reporte
+le tick dans le contexte utilisateur suivant. Cette limite est structurelle
+pour un tick par signal.
+
+K1bis n'est donc pas définitivement validé. Piste suivante (déjà proposée) :
+comptabilisation aux frontières d'entrée/sortie des appels système avec
+horodatage par tâche, qui ne dépend pas de l'échantillonnage par signal.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
