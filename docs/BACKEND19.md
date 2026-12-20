@@ -543,7 +543,10 @@ Qualification matérielle (copie isolée, 2048 Mio) :
 | /dev/fuse | PASS après chmod 666 (il est en 600 root par défaut) |
 | squashfuse non privilégié : montage, lecture, lecture seule, démontage | PASS |
 | fuse-overlayfs non privilégié : lecture lower, écriture upper, copy-up, lower intacte, démontage | PASS |
-| ULPM | v6.0.0 (LPK format 5) ; outils de packaging présents (jq, gcc, mksquashfs, openssl) ; cycle LPK complet en cours de test |
+| ULPM v6.0.0 (LPK format 5) | Cycle complet PASS en UID 1000 : clé Ed25519 dédiée, `pack` (LPK signé, trailer de 104 octets), `inspect` (manifeste lu, signature valide et approuvée), `install`, `run`, `list`, `remove` |
+| Exécution ULPM | PASS avec `--no-gui --no-audio` : bwrap effectif (uid 1000, namespaces PID et mount distincts, 2 processus visibles), LPK monté par squashfuse en FUSE (`/app`, `user_id=1000`), code de retour de l'application (7) propagé |
+| Test négatif de signature | PASS : un octet altéré dans le payload fait refuser le paquet par `inspect` et `install` |
+| Limites ULPM | `run` par défaut échoue sur les sockets de root (`/run/user/0/pulse`, `/run/user/0/wayland-0`) : ULPM suppose l'uid 0 ; contourné par `--no-gui --no-audio`. Sans `/dev/fuse` accessible, ULPM se rabat sur une extraction unsquashfs (message explicite). Des processus `squashfuse`/`bwrap` restent zombies (`defunct`, parent PID 1) après le run |
 
 Correction intégrée : `init.sh` met `/dev/fuse` en 666 (validé par le test).
 ULPM n'utilise pas les contrôleurs cgroups (`sandbox.sh` n'emploie que
