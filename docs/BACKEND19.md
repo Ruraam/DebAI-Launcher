@@ -205,6 +205,37 @@ Recommandation (audit seulement) : évaluer le patch upstream sur une copie,
 avec le selftest posix_timers, avant toute application. Ne toucher ni HZ, ni
 PREEMPT, ni SMP pour ce défaut.
 
+## Préparation des variantes de noyau K0 à K4
+
+Source épinglée récupérée : `zalexdev/linux-um-arm64` à
+`32e5e10b81d8882bdaf77b71e4106a941840c750`, exactement la révision que le
+launcher utilise (2,1 Go, arbre complet local).
+
+Vérifications Kconfig hors ligne (defconfig ARM64 UML puis options, sans
+aucune compilation) :
+
+- Base : `CONFIG_HZ=100`, `PREEMPT_VOLUNTARY`, `UML_SUBARCH_SUPPORTS_SMP=y`,
+  SMP désactivé (`NR_CPUS=1`).
+- K2 (ULPM) : toutes les options demandées passent en `=y` (NAMESPACES,
+  USER_NS, PID_NS, NET_NS, IPC_NS, UTS_NS, CGROUPS, SECCOMP,
+  SECCOMP_FILTER, FUSE_FS, SQUASHFS et ses 6 variantes, OVERLAY_FS,
+  BLK_DEV_LOOP). `CGROUP_NS` n'existe plus dans ce noyau et est ignorée.
+- K3 (K2 + SMP) : `CONFIG_SMP=y`, `CONFIG_NR_CPUS=4`. Incompatibilités
+  automatiques : le time-travel UML et la suspension sont désactivés
+  (`depends on !SMP`).
+- K4 (K2 + préemption complète) : `CONFIG_PREEMPT=y`, HZ reste 100, options
+  ULPM intactes.
+
+Artefacts : `patches/uml/cpu-accounting.patch` (correctif upstream adapté à
+`um_timer`, à valider par le selftest POSIX timers ; reserves : `get_irq_regs()`
+peut être NULL, un tick pendant un appel système serait crédité à
+l'utilisateur) et `scripts/uml-kernel-variant.sh` (applique une variante à un
+arbre configuré).
+
+Reste à faire : constructions CI des variantes, puis tests progressifs sur
+copie isolée (comptage CPU, ULPM/LPK, SMP à 1/2/4 vCPU, PREEMPT) avant toute
+intégration à l'APK.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
