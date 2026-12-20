@@ -4,12 +4,32 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UmlRuntimeTest {
+    @Test
+    fun restartAfterAnUncleanUmlStopSelectsProot() {
+        assertFalse(umlSelectedAfterRestart(onDemand = true, cleanStop = false))
+        assertTrue(umlSelectedAfterRestart(onDemand = true, cleanStop = true))
+        assertFalse(umlSelectedAfterRestart(onDemand = false, cleanStop = false))
+        assertFalse(umlSelectedAfterRestart(onDemand = false, cleanStop = true))
+    }
+
+    @Test
+    fun phaseChangesAreReportedForTheCleanStopMarker() {
+        val phases = mutableListOf<UmlRuntime.Phase>()
+        val runtime = UmlRuntime(onPhase = phases::add)
+        runtime.begin()
+        runtime.stop()
+        assertEquals(listOf(UmlRuntime.Phase.Starting, UmlRuntime.Phase.Stopping), phases)
+        runtime.finish()
+        assertEquals(UmlRuntime.Phase.Idle, phases.last())
+    }
+
     @Test
     fun memoryChangesApplyOnlyToTheNextBoot() {
         val runtime = UmlRuntime()

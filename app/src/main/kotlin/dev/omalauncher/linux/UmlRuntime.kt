@@ -9,8 +9,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal val UML_MEMORY_CHOICES = listOf(256, 512, 1024, 2048, 4096)
 internal const val UML_MEMORY_DEFAULT = 256
 
+internal fun umlSelectedAfterRestart(onDemand: Boolean, cleanStop: Boolean): Boolean = onDemand && cleanStop
+
 internal class UmlRuntime(
     private val timeoutMs: Long = 180_000,
+    private val onPhase: (Phase) -> Unit = {},
     private val start: (UmlRuntime) -> Unit = { error("No UML boot driver") },
 ) {
     enum class Phase { Idle, Starting, Ready, Stopping, Error }
@@ -24,6 +27,7 @@ internal class UmlRuntime(
             current.value = value
             if (previous != value) {
                 Log.i(TAG, "UML phase $previous -> $value mem=${activeMemoryMib}M configured=${bootMemoryMib}M")
+                onPhase(value)
             }
         }
     @Volatile var onDemand = false

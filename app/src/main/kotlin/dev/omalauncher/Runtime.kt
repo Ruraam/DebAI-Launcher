@@ -234,11 +234,29 @@ class Runtime(
     private val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
 
-    internal val umlRuntime = UmlRuntime { runtime ->
+    private val umlPrefs = context.getSharedPreferences("uml", Context.MODE_PRIVATE)
+
+    internal val umlRuntime = UmlRuntime(
+        onPhase = { phase ->
+            when (phase) {
+                dev.omalauncher.linux.UmlRuntime.Phase.Starting ->
+                    umlPrefs.edit().putBoolean("cleanStop", false).commit()
+                dev.omalauncher.linux.UmlRuntime.Phase.Idle ->
+                    umlPrefs.edit().putBoolean("cleanStop", true).commit()
+                else -> Unit
+            }
+        },
+    ) { runtime ->
         dev.omalauncher.ui.settings.startUmlTerminal(context.applicationContext, runtime)
     }.apply {
-        onDemand = context.getSharedPreferences("uml", Context.MODE_PRIVATE).getBoolean("onDemand", false)
-        val memoryPreference = context.getSharedPreferences("uml", Context.MODE_PRIVATE)
+        val savedOnDemand = umlPrefs.getBoolean("onDemand", false)
+        val cleanStop = umlPrefs.getBoolean("cleanStop", true)
+        onDemand = dev.omalauncher.linux.umlSelectedAfterRestart(savedOnDemand, cleanStop)
+        if (savedOnDemand && !onDemand) {
+            umlPrefs.edit().putBoolean("onDemand", false).putBoolean("cleanStop", true).commit()
+            Log.w(TAG, "UML did not stop cleanly last time; starting on PRoot, UML stays on explicit demand")
+        }
+        val memoryPreference = umlPrefs
             .getInt("memoryMib", dev.omalauncher.linux.UML_MEMORY_DEFAULT)
         bootMemoryMib = memoryPreference
             .takeIf { it in dev.omalauncher.linux.UML_MEMORY_CHOICES } ?: dev.omalauncher.linux.UML_MEMORY_DEFAULT
