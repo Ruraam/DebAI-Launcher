@@ -14,6 +14,7 @@ import dev.omalauncher.linux.iconFile
 import dev.omalauncher.linux.loadLinuxApps
 import dev.omalauncher.ui.bitmapMask
 import dev.omalauncher.ui.decodeIcon
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,7 +64,7 @@ internal class LinuxAppCatalog(
                 }
             }
         val (loaded, removable) =
-            outcome.getOrElse {
+            outcome.getOrElseUnlessCancelled {
                 listed = true
                 return
             }
@@ -84,7 +85,7 @@ internal class LinuxAppCatalog(
                         else -> null
                     }
                 }.toMap()
-            }.getOrDefault(emptyMap())
+            }.getOrElseUnlessCancelled { emptyMap() }
         }
         for (id in iconSources.filter { (id, source) -> sources[id] != source }.keys) {
             icons -= id
@@ -104,7 +105,7 @@ internal class LinuxAppCatalog(
                             is IconSource.Asset -> context.assets.open("icons/${source.name}.png").readBytes() to "${source.name}.png"
                         }
                         decodeIcon(bytes, name, size)?.let { it.asImageBitmap() to bitmapMask(it).asImageBitmap() }
-                    }.getOrNull()
+                    }.getOrElseUnlessCancelled { null }
                 } ?: continue
             icons[id] = icon
             masks[id] = mask
@@ -125,3 +126,6 @@ internal class LinuxAppCatalog(
         const val BUNDLED_PREFIX = "omalauncher-"
     }
 }
+
+internal inline fun <T> Result<T>.getOrElseUnlessCancelled(fallback: (Throwable) -> T): T =
+    getOrElse { if (it is CancellationException) throw it else fallback(it) }
