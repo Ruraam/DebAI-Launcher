@@ -312,6 +312,51 @@ deltas égaux à getrusage (2,5 s), donc la comparaison est cohérente.
 
 Le `1` venait de la dernière commande de ma chaîne shell (`ps -A | grep libuml`, qui sort en 1 quand aucun processus ne correspond, ce qui est l'état attendu après l'arrêt), pas d'un échec du guest : `UML_BACKEND_POWERDOWN_OK`, `EXIT=0` et ext4 valide sont dans le journal, et le processus pilote s'est terminé avec le code 0.
 
+## K1bis - diagnostic de l'imputation (avant compilation)
+
+### Chemins concernés dans le portage UML ARM64
+
+- `arch/um/os-Linux/skas/process.c`, `userspace()` : boucle qui exécute
+  l'invité et reçoit les pièges. Le chemin seccomp y pose
+  `regs->is_user = 1` quand le piège vient du stub (appel système entré
+  depuis l'utilisateur), puis le noyau traite l'appel. Rien ne remet
+  `is_user` à 0 à la sortie, et ce drapeau décrit le point d'entrée, pas le
+  contexte présent.
+- `arch/um/kernel/time.c`, `um_timer()` : le tick appelle le handler du
+  clock event. `update_process_times(user_mode(get_irq_regs()))` lit les
+  `regs` du signal d'alarme, construits par
+  `arch/um/os-Linux/signal.c` (`timer_alarm_handler()` ->
+  `timer_real_alarm_handler()` -> `memset(&regs, 0, ...)` quand la
+  mcontext manque) : `is_user` y vaut toujours 0.
+- `arch/um/os-Linux/signal.c`, `sig_handler_common()` : initialise aussi
+  `r.is_user = 0` pour tous les signaux.
+- `arch/um/kernel/process.c` : `fork_handler()` et `new_thread_handler()`
+  entrent dans `userspace()`, où l'invité exécute son code utilisateur.
+- `arch/um/include/asm/processor-generic.h` : `struct thread_struct`
+  contient `struct pt_regs regs` (donc `regs.regs.is_user`) mais aucun état
+  « en appel système ».
+
+### Mécanisme retenu pour K1bis
+
+Le contexte interrompu ne peut pas être déduit du seul `mcontext` (adresse
+PC du code hôte interrompu) de façon portable. Le mécanisme fiable est une
+frontière explicite : un drapeau par tâche (`thread_struct.in_syscall`)
+positionné juste avant le traitement de l'appel système et levé juste après,
+dans `userspace()` ; `um_timer()` fixe alors
+`is_user = current->mm != NULL && !current->thread.in_syscall`.
+La tâche idle et les threads noyau ont `mm == NULL` : exclus. Si
+`get_irq_regs()` est NULL, aucun `is_user` n'est modifié (aucun déréférencement).
+
+Alternatives si le drapeau s'avère insuffisant : comptabilisation aux
+frontières entrée/sortie d'appel système avec horodatage par tâche
+(delta CPU entre entrée et sortie), au prix d'une mesure par appel.
+
+### Décision
+
+Arrêt au diagnostic : aucun patch approximatif n'est produit pour passer les
+tests. La compilation K1bis et la validation des quatre charges attendent un
+correctif dérivé de ce mécanisme.
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
