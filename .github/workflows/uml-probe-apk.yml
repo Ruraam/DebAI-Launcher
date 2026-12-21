@@ -2,6 +2,11 @@ name: UML probe APK
 
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: "UML kernel variant (K3, K5, ...)"
+        required: false
+        default: "K3"
   push:
     branches:
       - feat/linux-runtime-experimental
@@ -79,13 +84,13 @@ jobs:
             scripts/uml-kernel-variant.sh
           sparse-checkout-cone-mode: false
 
-      - name: Apply the K3 variant
+      - name: Apply the kernel variant
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
           CC: ${{ runner.temp }}/clang-no-pie
           CLANG_TARGET_FLAGS_arm64: aarch64-linux-android30
-        run: ../launcher/scripts/uml-kernel-variant.sh K3 .
+        run: ../launcher/scripts/uml-kernel-variant.sh ${{ inputs.variant || 'K3' }} .
 
       - name: Build bionic kernel
         working-directory: kernel
@@ -318,6 +323,11 @@ jobs:
           EOF
           chmod +x /tmp/aarch64-gcc
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=/tmp/aarch64-gcc scripts/fetch-waypipe.sh
+
+      - name: Build the vhost backend and the guest test
+        run: |
+          scripts/fetch-vhost.sh
+          scripts/fetch-debai-wl-test.sh
 
       - name: Build proot into the app's jniLibs
         run: scripts/fetch-proot.sh

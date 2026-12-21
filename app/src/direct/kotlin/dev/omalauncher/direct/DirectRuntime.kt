@@ -105,6 +105,7 @@ internal class DirectRuntime private constructor(
 
     val waylandHost by lazy { DirectWayland(context, File(context.filesDir, "direct/graphics")) }
     private val waypipe = DirectWaypipe(context, dir, { boot?.backend() }, ::log)
+    private val vhost = DirectVhost(context, dir, ::log)
 
     init {
         dir.mkdirs()
@@ -210,6 +211,7 @@ internal class DirectRuntime private constructor(
                     return@launch
                 }
                 File(dir, "hostfs").listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+                val vhostSocket = withContext(Dispatchers.IO) { vhost.start() }
                 _state.update {
                     it.copy(
                         screen = Screen.Boot,
@@ -228,10 +230,11 @@ internal class DirectRuntime private constructor(
                 umlRuntime.bootSeccomp = DIRECT_SECCOMP
                 umlRuntime.begin(terminal = true)
                 _state.update { it.copy(activeMemoryMib = umlRuntime.activeMemoryMib, activeCpus = umlRuntime.activeCpus) }
-                val session = DirectBoot(context, umlRuntime, dir, ::log)
+                val session = DirectBoot(context, umlRuntime, dir, ::log, vhostSocket)
                 boot = session
                 withContext(Dispatchers.IO) { session.boot() }
                 _state.update { it.copy(screen = Screen.Terminal, phase = Phase.Ready, effective = session.effective) }
+                installTestBinary()
                 watch(session)
                 if (_state.value.graphics) startGraphics()
             } catch (e: CancellationException) {
@@ -242,6 +245,7 @@ internal class DirectRuntime private constructor(
                 val clean = if (session == null) true else runCatching { session.shutdown() }.getOrDefault(false)
                 umlRuntime.finish(failed = !clean)
                 boot = null
+                vhost.stop()
                 _state.update { it.copy(screen = Screen.Error, phase = if (clean) Phase.Idle else Phase.Error, error = e.message) }
                 DirectService.stop(context)
             }
@@ -253,6 +257,18 @@ internal class DirectRuntime private constructor(
         startNow(manual = true)
     }
 
+    private fun installTestBinary() {
+        val target = File(dir, "hostfs/debai-wl-test")
+        val copied = runCatching {
+            context.assets.open("debai-wl/debai-wl-test").use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }.isSuccess
+        if (!copied) return
+        target.setExecutable(true)
+        log("debai-wl-test installed in hostfs")
+    }
+
     private fun watch(session: DirectBoot) {
         scope.launch {
             while (boot === session && session.alive()) kotlinx.coroutines.delay(2000)
@@ -262,6 +278,7 @@ internal class DirectRuntime private constructor(
                 terminal = null
                 boot = null
                 umlRuntime.finish(failed = true)
+                vhost.stop()
                 _state.update { it.copy(screen = Screen.Recovery, phase = Phase.Recovery, terminalExited = true) }
                 DirectService.stop(context)
             }
@@ -282,6 +299,7 @@ internal class DirectRuntime private constructor(
             }
             umlRuntime.finish(failed = !clean)
             boot = null
+            vhost.stop()
             if (clean) {
                 prefs.edit().putBoolean(RUNNING, false).commit()
                 _state.update { it.copy(screen = Screen.Boot, phase = Phase.Idle, terminalExited = false) }
@@ -303,6 +321,7 @@ internal class DirectRuntime private constructor(
         scope.launch(Dispatchers.IO) {
             log("disk reset requested")
             if (_state.value.graphicsOn) stopGraphics()
+            vhost.stop()
             prefs.edit().putBoolean(RUNNING, false).commit()
             runCatching { dir.deleteRecursively() }
             dir.mkdirs()

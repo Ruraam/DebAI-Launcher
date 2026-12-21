@@ -1,0 +1,413 @@
+use std::collections::HashMap;
+use std::io;
+use std::mem::size_of;
+use std::sync::{Arc, Mutex};
+
+use vhost::vhost_user::message::VhostUserProtocolFeatures;
+use vhost_user_backend::{VhostUserBackendMut, VhostUserDaemon, VringRwLock, VringT};
+use virtio_queue::QueueT;
+use vm_memory::{Bytes, GuestAddress, GuestAddressSpace, GuestMemory, GuestMemoryAtomic, GuestMemoryMmap, GuestMemoryRegion};
+use vmm_sys_util::epoll::EventSet;
+
+const MAGIC: u32 = 0x314c_5742;
+const DONE_MAGIC: u32 = 0x314c_5744;
+const VERSION: u32 = 1;
+const MAX_SG: u32 = 16384;
+const MAX_MSG: usize = 512 * 1024;
+const VIRTIO_F_VERSION_1: u64 = 1 << 32;
+
+const STATUS_OK: u32 = 0;
+const STATUS_MAGIC: u32 = 1;
+const STATUS_VERSION: u32 = 2;
+const STATUS_RANGE: u32 = 3;
+const STATUS_SLOT: u32 = 4;
+const STATUS_SG: u32 = 5;
+const STATUS_CMD: u32 = 6;
+
+const CMD_READ: u32 = 0;
+const CMD_WRITE: u32 = 1;
+const CMD_DESTROY: u32 = 2;
+
+#[derive(Clone, Copy, Default)]
+struct Hdr {
+    magic: u32,
+    version: u32,
+    cmd: u32,
+    flags: u32,
+    slot: u32,
+    sg_count: u32,
+    generation: u32,
+    _pad: u32,
+    size: u64,
+    seed: u64,
+    seq: u64,
+}
+
+impl Hdr {
+    const SIZE: usize = 56;
+
+    fn parse(b: &[u8]) -> Option<Self> {
+        if b.len() < Self::SIZE {
+            return None;
+        }
+        Some(Hdr {
+            magic: u32::from_ne_bytes(b[0..4].try_into().ok()?),
+            version: u32::from_ne_bytes(b[4..8].try_into().ok()?),
+            cmd: u32::from_ne_bytes(b[8..12].try_into().ok()?),
+            flags: u32::from_ne_bytes(b[12..16].try_into().ok()?),
+            slot: u32::from_ne_bytes(b[16..20].try_into().ok()?),
+            sg_count: u32::from_ne_bytes(b[20..24].try_into().ok()?),
+            generation: u32::from_ne_bytes(b[24..28].try_into().ok()?),
+            _pad: 0,
+            size: u64::from_ne_bytes(b[32..40].try_into().ok()?),
+            seed: u64::from_ne_bytes(b[40..48].try_into().ok()?),
+            seq: u64::from_ne_bytes(b[48..56].try_into().ok()?),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Done {
+    magic: u32,
+    status: u32,
+    seq: u64,
+    hash: u64,
+    bytes: u64,
+}
+
+impl Done {
+    fn new(status: u32, seq: u64) -> Self {
+        Done {
+            magic: DONE_MAGIC,
+            status,
+            seq,
+            ..Default::default()
+        }
+    }
+
+    fn to_bytes(self) -> [u8; size_of::<Done>()] {
+        let mut b = [0u8; size_of::<Done>()];
+        b[0..4].copy_from_slice(&self.magic.to_ne_bytes());
+        b[4..8].copy_from_slice(&self.status.to_ne_bytes());
+        b[8..16].copy_from_slice(&self.seq.to_ne_bytes());
+        b[16..24].copy_from_slice(&self.hash.to_ne_bytes());
+        b[24..32].copy_from_slice(&self.bytes.to_ne_bytes());
+        b
+    }
+}
+
+#[derive(Default)]
+struct Stats {
+    msgs: u64,
+    bytes: u64,
+    rejects: u64,
+}
+
+struct Backend {
+    mem: GuestMemoryAtomic<GuestMemoryMmap>,
+    slots: HashMap<u32, (u32, bool)>,
+    stats: Stats,
+    acked: u64,
+    event_idx: bool,
+}
+
+fn fnv(data: &[u8], mut h: u64) -> u64 {
+    for b in data {
+        h ^= *b as u64;
+        h = h.wrapping_mul(1099511628211);
+    }
+    h
+}
+
+const FNV0: u64 = 1469598103934665603;
+
+fn pattern(seed: u64, off: u64) -> u8 {
+    (seed as u8)
+        .wrapping_add((off as u8).wrapping_mul(131))
+        .wrapping_add(((off >> 8) as u8).wrapping_mul(17))
+}
+
+impl Backend {
+    fn new() -> Self {
+        Backend {
+            mem: GuestMemoryAtomic::new(Default::default()),
+            slots: HashMap::new(),
+            stats: Stats::default(),
+            acked: 0,
+            event_idx: false,
+        }
+    }
+
+    fn read_range(&self, gpa: u64, len: u64, hash: u64) -> Result<u64, u32> {
+        let mem = self.mem.memory();
+        let mut h = hash;
+        let mut off = 0u64;
+        let mut buf = vec![0u8; 65536];
+        while off < len {
+            let n = std::cmp::min(65536, len - off) as usize;
+            let slice = mem
+                .get_slice(GuestAddress(gpa + off), n)
+                .map_err(|_| STATUS_RANGE)?;
+            slice.copy_to(&mut buf[..n]);
+            h = fnv(&buf[..n], h);
+            off += n as u64;
+        }
+        Ok(h)
+    }
+
+    fn write_range(&self, gpa: u64, len: u64, seed: u64, base: u64, hash: u64) -> Result<u64, u32> {
+        let mem = self.mem.memory();
+        let mut h = hash;
+        let mut off = 0u64;
+        let mut buf = vec![0u8; 65536];
+        while off < len {
+            let n = std::cmp::min(65536, len - off) as usize;
+            for i in 0..n {
+                buf[i] = pattern(seed, base + off + i as u64);
+            }
+            h = fnv(&buf[..n], h);
+            let slice = mem
+                .get_slice(GuestAddress(gpa + off), n)
+                .map_err(|_| STATUS_RANGE)?;
+            slice.write(&buf[..n], 0).map_err(|_| STATUS_RANGE)?;
+            off += n as u64;
+        }
+        Ok(h)
+    }
+
+    fn handle_msg(&mut self, buf: &[u8]) -> Done {
+        let hdr = match Hdr::parse(buf) {
+            Some(h) => h,
+            None => return Done::new(STATUS_MAGIC, 0),
+        };
+        if hdr.magic != MAGIC {
+            self.stats.rejects += 1;
+            return Done::new(STATUS_MAGIC, hdr.seq);
+        }
+        if hdr.version != VERSION {
+            self.stats.rejects += 1;
+            return Done::new(STATUS_VERSION, hdr.seq);
+        }
+        if hdr.sg_count > MAX_SG || buf.len() < Hdr::SIZE + hdr.sg_count as usize * 16 {
+            self.stats.rejects += 1;
+            return Done::new(STATUS_SG, hdr.seq);
+        }
+        match self.slots.get(&hdr.slot) {
+            Some(&(g, alive)) if hdr.generation < g || (hdr.generation == g && !alive) => {
+                self.stats.rejects += 1;
+                return Done::new(STATUS_SLOT, hdr.seq);
+            }
+            _ => {}
+        }
+        let mem = self.mem.memory();
+        let mut ranges = Vec::with_capacity(hdr.sg_count as usize);
+        let mut total = 0u64;
+        for i in 0..hdr.sg_count as usize {
+            let base = Hdr::SIZE + i * 16;
+            let gpa = u64::from_ne_bytes(buf[base..base + 8].try_into().unwrap());
+            let len = u64::from_ne_bytes(buf[base + 8..base + 16].try_into().unwrap());
+            if len == 0 || gpa.checked_add(len).is_none() || mem.get_slice(GuestAddress(gpa), len as usize).is_err() {
+                self.stats.rejects += 1;
+                return Done::new(STATUS_RANGE, hdr.seq);
+            }
+            ranges.push((gpa, len));
+            total += len;
+        }
+        let wanted = if hdr.size == 0 { total } else { hdr.size };
+        if wanted > total {
+            self.stats.rejects += 1;
+            return Done::new(STATUS_RANGE, hdr.seq);
+        }
+        if hdr.cmd == CMD_DESTROY {
+            if let Some(entry) = self.slots.get_mut(&hdr.slot) {
+                entry.1 = false;
+            }
+            return Done::new(STATUS_OK, hdr.seq);
+        }
+        if hdr.cmd != CMD_READ && hdr.cmd != CMD_WRITE {
+            self.stats.rejects += 1;
+            return Done::new(STATUS_CMD, hdr.seq);
+        }
+        let mut left = wanted;
+        let mut hash = FNV0;
+        let mut base = 0u64;
+        for (gpa, len) in ranges {
+            if left == 0 {
+                break;
+            }
+            let n = std::cmp::min(len, left);
+            let result = if hdr.cmd == CMD_READ {
+                self.read_range(gpa, n, hash)
+            } else {
+                self.write_range(gpa, n, hdr.seed, base, hash)
+            };
+            match result {
+                Ok(h) => hash = h,
+                Err(status) => {
+                    self.stats.rejects += 1;
+                    return Done::new(status, hdr.seq);
+                }
+            }
+            base += n;
+            left -= n;
+        }
+        self.slots.insert(hdr.slot, (hdr.generation, true));
+        self.stats.msgs += 1;
+        self.stats.bytes += wanted;
+        if self.stats.msgs % 1000 == 0 {
+            eprintln!(
+                "debai-wl: msgs={} bytes={} rejects={} slots={}",
+                self.stats.msgs,
+                self.stats.bytes,
+                self.stats.rejects,
+                self.slots.len()
+            );
+        }
+        Done {
+            magic: DONE_MAGIC,
+            status: STATUS_OK,
+            seq: hdr.seq,
+            hash,
+            bytes: wanted,
+        }
+    }
+
+    fn post_done(&self, event: &VringRwLock, done: &Done) -> io::Result<()> {
+        let chain = {
+            let mem = self.mem.memory();
+            let mut q = event.get_mut();
+            let chain = q.get_queue_mut().pop_descriptor_chain(mem);
+            (chain, self.mem.memory())
+        };
+        let (Some(chain), mem) = chain else {
+            return Ok(());
+        };
+        let head = chain.head_index();
+        let mut len = 0u32;
+        let raw = done.to_bytes();
+        for desc in chain.writable() {
+            let slice = mem
+                .get_slice(desc.addr(), desc.len() as usize)
+                .map_err(|e| io::Error::other(format!("{e:?}")))?;
+            if slice.len() >= raw.len() {
+                slice.write(&raw, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
+                len = raw.len() as u32;
+                break;
+            }
+        }
+        let mut q = event.get_mut();
+        q.add_used(head, len).map_err(|e| io::Error::other(format!("{e:?}")))?;
+        q.signal_used_queue()?;
+        Ok(())
+    }
+
+    fn process_ctrl(&mut self, ctrl: &VringRwLock, event: &VringRwLock) -> io::Result<()> {
+        loop {
+            let mem = self.mem.memory();
+            let chain = {
+                let mut q = ctrl.get_mut();
+                q.get_queue_mut().pop_descriptor_chain(mem.clone())
+            };
+            let Some(chain) = chain else {
+                break;
+            };
+            let head = chain.head_index();
+            let mut msg = Vec::new();
+            for desc in chain.readable() {
+                let len = desc.len() as usize;
+                if msg.len() + len > MAX_MSG {
+                    msg.clear();
+                    break;
+                }
+                let slice = match mem.get_slice(desc.addr(), len) {
+                    Ok(s) => s,
+                    Err(_) => {
+                        msg.clear();
+                        break;
+                    }
+                };
+                let mut tmp = vec![0u8; len];
+                let _ = slice.copy_to(&mut tmp);
+                msg.extend_from_slice(&tmp);
+            }
+            let done = if msg.is_empty() {
+                Done::new(STATUS_MAGIC, 0)
+            } else {
+                self.handle_msg(&msg)
+            };
+            self.post_done(event, &done)?;
+            let mut q = ctrl.get_mut();
+            q.add_used(head, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
+            q.signal_used_queue()?;
+        }
+        Ok(())
+    }
+}
+
+impl VhostUserBackendMut for Backend {
+    type Bitmap = ();
+    type Vring = VringRwLock;
+
+    fn num_queues(&self) -> usize {
+        2
+    }
+
+    fn max_queue_size(&self) -> usize {
+        256
+    }
+
+    fn features(&self) -> u64 {
+        VIRTIO_F_VERSION_1
+    }
+
+    fn acked_features(&mut self, features: u64) {
+        self.acked = features;
+    }
+
+    fn protocol_features(&self) -> VhostUserProtocolFeatures {
+        VhostUserProtocolFeatures::MQ
+            | VhostUserProtocolFeatures::CONFIG
+            | VhostUserProtocolFeatures::REPLY_ACK
+    }
+
+    fn set_event_idx(&mut self, enabled: bool) {
+        self.event_idx = enabled;
+    }
+
+    fn update_memory(&mut self, mem: GuestMemoryAtomic<GuestMemoryMmap>) -> io::Result<()> {
+        let memory = mem.memory();
+        for region in memory.iter() {
+            eprintln!(
+                "debai-wl: memory region gpa=0x{:x} size={} host=0x{:x}",
+                region.start_addr().0,
+                region.len(),
+                region.as_ptr() as usize
+            );
+        }
+        self.mem = mem;
+        Ok(())
+    }
+
+    fn handle_event(
+        &mut self,
+        device_event: u16,
+        _evset: EventSet,
+        vrings: &[VringRwLock],
+        _thread_id: usize,
+    ) -> io::Result<()> {
+        if device_event as usize == 0 && vrings.len() >= 2 {
+            self.process_ctrl(&vrings[0], &vrings[1])?;
+        }
+        Ok(())
+    }
+}
+
+fn main() -> io::Result<()> {
+    let path = std::env::args().nth(1).unwrap_or_else(|| "/data/local/tmp/debai-wl.sock".to_string());
+    let mem = GuestMemoryAtomic::new(Default::default());
+    let backend = Arc::new(Mutex::new(Backend::new()));
+    let mut daemon =
+        VhostUserDaemon::new("debai-wl".to_string(), backend, mem).map_err(|e| io::Error::other(e.to_string()))?;
+    eprintln!("debai-wl: listening on {path}");
+    daemon.serve(&path).map_err(|e| io::Error::other(e.to_string()))
+}

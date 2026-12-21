@@ -7,6 +7,7 @@ internal const val DIRECT_MEMORY_DEFAULT = 4096
 internal val DIRECT_MEMORY_CHOICES = listOf(2048, 4096)
 internal const val DIRECT_CPU_DEFAULT = 4
 internal val DIRECT_CPU_CHOICES = listOf(1, 2, 4)
+internal const val DEBAI_WL_VIRTIO_ID = 3736723457L
 
 internal const val DIRECT_SECCOMP = true
 

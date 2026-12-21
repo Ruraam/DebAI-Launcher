@@ -31,6 +31,7 @@ internal class DirectBoot(
     private val runtime: UmlRuntime,
     private val dir: File,
     private val log: (String) -> Unit,
+    private val vhostSocket: File? = null,
 ) {
     private val seenLines = Collections.synchronizedList(mutableListOf<String>())
     private val transport = AtomicReference<LocalSocket?>(null)
@@ -72,6 +73,8 @@ internal class DirectBoot(
         val seccomp = runtime.activeSeccomp
         log("kernel command: mem=${memory}M ncpus=$cpus seccomp=${if (seccomp) "on" else "off"}")
         check(seccomp) { "The direct app only boots in SECCOMP mode" }
+        val virtioDevice = vhostSocket?.let { "virtio_uml.device=${it.path}:$DEBAI_WL_VIRTIO_ID" }
+        if (virtioDevice != null) log("virtio: $virtioDevice")
 
         val proc = umlKernelCommand(
             native,
@@ -84,6 +87,7 @@ internal class DirectBoot(
             memoryMib = memory,
             cpus = cpus,
             seccomp = seccomp,
+            virtioDevice = virtioDevice,
         ).start()
         process = proc
 

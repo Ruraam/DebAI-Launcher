@@ -20,6 +20,7 @@ internal fun umlKernelCommand(
     memoryMib: Int = UML_MEMORY_DEFAULT,
     cpus: Int = 1,
     seccomp: Boolean = false,
+    virtioDevice: String? = null,
 ): ProcessBuilder {
     require(memoryMib in UML_MEMORY_CHOICES) { "unsupported UML memory size" }
     require(cpus in UML_CPU_CHOICES) { "unsupported UML CPU count" }
@@ -47,6 +48,7 @@ internal fun umlKernelCommand(
     )
     if (cpus > 1) kernel.add("ncpus=$cpus")
     if (seccomp) kernel.add("seccomp=on")
+    if (virtioDevice != null) kernel.add(virtioDevice)
     if (growthCopy != null) {
         kernel.add("rootflags=noload")
         kernel.add("ubd1=${growthCopy.absolutePath}")
