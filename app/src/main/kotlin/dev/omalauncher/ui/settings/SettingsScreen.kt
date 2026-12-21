@@ -86,6 +86,7 @@ fun SettingsScreen(
     onAgents: () -> Unit,
     onPackages: () -> Unit,
     onLinux: () -> Unit,
+    onUmlProbe: () -> Unit,
     onLicenses: () -> Unit,
     onGestures: () -> Unit,
     onPermissions: () -> Unit,
@@ -115,7 +116,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { runtime.announcements.check() }
     AnnouncementDialog(runtime)
     OverlayPanel(stringResource(R.string.settings_title), onDismiss, contentWidth = ReadingWidth, scrollsUnderBars = true) {
-        val linuxStatus =
+        val linuxStatus = if (runtime.umlSelected) umlStatus(runtime) else
             when (val l = linux) {
                 LinuxState.Installed -> stringResource(if (runtime.linuxStopped) R.string.settings_linux_stopped else R.string.settings_linux_installed)
                 is LinuxState.Installing ->
@@ -138,7 +139,12 @@ fun SettingsScreen(
                 ),
                 languageRow(),
                 SettingsRow(R.string.settings_linux, linuxStatus, onLinux),
-                if (installed) {
+                if (BuildConfig.DEBUG) {
+                    SettingsRow(R.string.uml_probe_title, stringResource(R.string.uml_probe_boot), onUmlProbe)
+                } else {
+                    null
+                },
+                if (installed || runtime.umlSelected) {
                     SettingsRow(
                         R.string.settings_agents,
                         runtime.agents.default?.let { stringResource(R.string.settings_agents_default, it.name) } ?: stringResource(R.string.settings_agents_install),
@@ -147,7 +153,7 @@ fun SettingsScreen(
                 } else {
                     SettingsRow(R.string.settings_agents, needsLinux, onLinux)
                 },
-                SettingsRow(R.string.settings_packages, if (installed) stringResource(R.string.settings_packages_subtitle) else needsLinux, if (installed) onPackages else onLinux),
+                SettingsRow(R.string.settings_packages, if (runtime.umlSelected) "UML · APT / Debup" else if (installed) stringResource(R.string.settings_packages_subtitle) else needsLinux, if (installed || runtime.umlSelected) onPackages else onLinux),
                 SettingsRow(R.string.link_computers_title, linkedComputersStatus(runtime), onComputers),
                 if (notHome) {
                     SettingsRow(R.string.settings_home_app, stringResource(R.string.settings_home_app_subtitle)) {
@@ -170,8 +176,8 @@ fun SettingsScreen(
                 SettingsRow(R.string.settings_licenses, stringResource(R.string.settings_licenses_subtitle), onLicenses),
             )
         Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalPanelScrollEnd.current)) {
-            UpdatesBox(runtime, installed)
-            if (installed) SetupUpdates(runtime)
+            UpdatesBox(runtime, installed || runtime.umlSelected)
+            if (installed && !runtime.umlSelected) SetupUpdates(runtime)
             SettingsRows(rows)
             CommunityChips(runtime, onHallOfFame)
         }
@@ -258,13 +264,13 @@ private fun UpdatesBox(
     val launcher = runtime.launcherUpdates
     // Out here: Play's screen answers after the launcher section may have gone.
     val playScreen = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { launcher.onResult(it.resultCode) }
-    if (linux) LaunchedEffect(Unit) { updates.check() }
+    if (linux && !runtime.umlSelected) LaunchedEffect(updates) { updates.check() }
     LaunchedEffect(Unit) { launcher.check() }
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { markets.forEach { it.load() } }
         markets.forEach { it.refreshIfStale() }
     }
-    val linuxPending = linux && (updates.pending?.count ?: 0) > 0
+    val linuxPending = linux && updates.pending?.let { it.complete && it.count > 0 } == true
     val pending = markets.flatMap { m -> m.updates.map { m to it } }
     val (held, ready) = pending.partition { (m, e) -> m.edited(e) }
     val busy = updates.job is JobState.Working || updates.checking || engine.updating || markets.any { it.loading } || launcher.checking
@@ -289,6 +295,7 @@ private fun UpdatesBox(
                         runtime.updateSystem()
                         engine.updateAll()
                     }
+                runtime.umlSelected -> BracketAction(stringResource(R.string.settings_check), Palette.muted) { runtime.checkUpdates() }
                 linuxPending || ready.isNotEmpty() || launcher.available -> {}
                 // A composition scope would cancel the check: this branch leaves composition as soon as checking starts.
                 else ->
@@ -336,15 +343,15 @@ private fun LinuxUpdatesRows(runtime: Runtime) {
                     out.add(pluralStringResource(R.plurals.settings_updates_debup_count, pending.debup.size, pending.debup.size))
                 }
                 if (pending.toolsError) out.add(stringResource(R.string.linux_updates_unreachable))
-                if (pending.complete && pending.count > 0) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
+                if (pending.checkedAt > 0 && (pending.count > 0 || !pending.complete)) out.add(stringResource(R.string.settings_checked_at, ago(pending.checkedAt)))
                 if (pending.complete && pending.count == 0) out.add(stringResource(R.string.settings_up_to_date, ago(pending.checkedAt)))
                 out.addAll(pending.tools.map { "${it.name} ${it.current} → ${it.latest}" })
-                out.addAll(pending.packages)
-                out.addAll(pending.debup.map { "${it.name} ${it.installed} → ${it.available}" })
+                if (!pending.aptError) out.addAll(pending.packages)
+                if (!pending.debupError) out.addAll(pending.debup.map { "${it.name} ${it.installed} → ${it.available}" })
                 out
             }
         }
-    val ready = (pending?.count ?: 0) > 0 && !working && !updates.checking
+    val ready = pending != null && pending.complete && pending.count > 0 && !working && !updates.checking
     UpdateLines(lines, ready) { runtime.updateSystem() }
     if (updates.updateBlocked) {
         BasicText(

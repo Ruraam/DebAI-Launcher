@@ -392,16 +392,7 @@ class Bootstrap(
 
     private fun sha256Matches(file: File, expected: String): Boolean {
         if (!Regex("^[0-9a-f]{64}$").matches(expected)) return false
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(1 shl 16)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                digest.update(buf, 0, n)
-            }
-        }
-        return digest.digest().hex() == expected
+        return rootfsSha256(file, ::checkCancelled) == expected
     }
 
     /** The server's "latest" moves: a download resumes only while If-Range says it's still the same file. */
@@ -445,39 +436,21 @@ class Bootstrap(
         partial: File,
         validator: File,
     ) {
-        val have = if (partial.exists() && validator.exists()) partial.length() else 0L
-        if (have > 0) {
-            conn.setRequestProperty("Range", "bytes=$have-")
-            conn.setRequestProperty("If-Range", validator.readText())
-        }
-        val resumed = conn.responseCode == HttpURLConnection.HTTP_PARTIAL
-        if (conn.responseCode !in 200..299) error(text(R.string.linux_error_http, conn.responseCode))
-        val start = if (resumed) have else 0L
-        val total = conn.contentLengthLong.let { if (it > 0) it + start else -1L }
-        (conn.getHeaderField("ETag") ?: conn.getHeaderField("Last-Modified"))?.let(validator::writeText) ?: validator.delete()
-        conn.inputStream.use { input ->
-            java.io.FileOutputStream(partial, resumed).use { out ->
-                val buf = ByteArray(1 shl 16)
-                var done = start
-                var lastReport = 0L
-                while (true) {
-                    checkCancelled()
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    done += n
-                    if (done - lastReport > 4 shl 20) {
-                        lastReport = done
-                        report(
-                            Stage.Download,
-                            if (total > 0) text(R.string.linux_step_downloaded, done shr 20, total shr 20) else text(R.string.linux_step_downloaded_unknown, done shr 20),
-                            if (total > 0) done.toFloat() / total else null,
-                        )
-                    }
-                }
+        var lastReport = 0L
+        receiveRootfs(
+            conn, partial, validator = validator, checkCancelled = ::checkCancelled,
+            httpError = { text(R.string.linux_error_http, it) },
+            incomplete = { text(R.string.linux_error_cut_short) },
+        ) { done, total ->
+            if (done - lastReport > 4 shl 20 || done == total) {
+                lastReport = done
+                report(
+                    Stage.Download,
+                    if (total > 0) text(R.string.linux_step_downloaded, done shr 20, total shr 20) else text(R.string.linux_step_downloaded_unknown, done shr 20),
+                    if (total > 0) done.toFloat() / total else null,
+                )
             }
         }
-        check(total <= 0 || partial.length() == total) { text(R.string.linux_error_cut_short) }
     }
 
     private fun extract(tarball: File) {

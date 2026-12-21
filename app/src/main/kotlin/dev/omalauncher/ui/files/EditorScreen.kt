@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
-import dev.omalauncher.linux.GuestFs
+import java.io.File
 import dev.omalauncher.linux.shellQuote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -130,9 +130,18 @@ fun EditorScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val fs = runtime.proot.guestFs
     val loaded by produceState<Result<EditorFile>?>(null, path) {
-        value = withContext(Dispatchers.IO) { runCatching { readEditorFile(fs.host(path)) } }
+        value =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (runtime.umlSelected) {
+                        val size = runtime.guestFiles.length(path)
+                        if (size > EDITOR_MAX_BYTES) EditorFile.TooBig else readEditorBytes(runtime.guestFiles.readBytes(path, EDITOR_MAX_BYTES))
+                    } else {
+                        readEditorFile(runtime.proot.guestFs.host(path))
+                    }
+                }
+            }
     }
     LaunchedEffect(path) { EditorPrefs(context).opened(path) }
     when (val file = loaded?.getOrNull()) {
@@ -143,7 +152,7 @@ fun EditorScreen(
                     onExit()
                 }
             }
-        is EditorFile.Text -> EditorBody(runtime, fs, path, file, onExit)
+        is EditorFile.Text -> EditorBody(runtime, path, file, onExit)
         EditorFile.TooBig, EditorFile.Binary -> LaunchedEffect(file) { onFallback() }
     }
 }
@@ -152,7 +161,6 @@ fun EditorScreen(
 @Composable
 private fun EditorBody(
     runtime: Runtime,
-    fs: GuestFs,
     path: String,
     file: EditorFile.Text,
     onExit: () -> Unit,
@@ -184,10 +192,7 @@ private fun EditorBody(
         val error =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    // Written in place, so links, permissions and hard links stay as they were.
-                    val host = fs.host(path)
-                    host.parentFile?.mkdirs()
-                    host.writeBytes(encodeEditorText(text, file.crlf))
+                    runtime.guestFiles.writeBytes(path, encodeEditorText(text, file.crlf))
                 }.exceptionOrNull()
             }
         if (error != null) {
@@ -271,7 +276,7 @@ private fun EditorBody(
                                         wrap = !wrap
                                         prefs.wrap = wrap
                                     },
-                                    stringResource(R.string.editor_show_in_files) to { runtime.openFiles(fs.parent(path)) },
+                                    stringResource(R.string.editor_show_in_files) to { runtime.openFiles(runtime.guestFiles.parent(path)) },
                                     stringResource(R.string.editor_open_in_micro) to {
                                         scope.launch {
                                             if (!dirty || save()) {
@@ -500,9 +505,8 @@ fun EditorHome(
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
-    val fs = runtime.proot.guestFs
     val recent by produceState(emptyList<String>()) {
-        value = withContext(Dispatchers.IO) { EditorPrefs(context).recent.filter { runCatching { fs.host(it).isFile }.getOrDefault(false) } }
+        value = withContext(Dispatchers.IO) { EditorPrefs(context).recent.filter { runCatching { runtime.guestFiles.isFile(it) }.getOrDefault(false) } }
     }
     var newFile by remember { mutableStateOf(false) }
 
@@ -547,7 +551,7 @@ fun EditorHome(
                         Column(Modifier.weight(1f)) {
                             BasicText(path.substringAfterLast('/'), style = Mono.copy(fontSize = TextSize.Item), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                             BasicText(
-                                fs.parent(path)?.replaceFirst(Regex("^/root(?=/|$)"), "~").orEmpty(),
+                                runtime.guestFiles.parent(path)?.replaceFirst(Regex("^/root(?=/|$)"), "~").orEmpty(),
                                 style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                                 maxLines = 1,
                                 overflow = TextOverflow.MiddleEllipsis,
@@ -569,7 +573,7 @@ fun EditorHome(
         ) { path ->
             newFile = false
             if (path.endsWith('/')) return@TextDialog
-            open(fs.normalize(if (path.startsWith('/')) path else "/root/$path"))
+            open(runtime.guestFiles.normalize(if (path.startsWith('/')) path else "/root/$path"))
         }
     }
 }

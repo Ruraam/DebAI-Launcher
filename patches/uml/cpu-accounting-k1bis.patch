@@ -1,0 +1,93 @@
+diff --git a/arch/um/include/asm/processor-generic.h b/arch/um/include/asm/processor-generic.h
+index ee8e398f7..97cde17ef 100644
+--- a/arch/um/include/asm/processor-generic.h
++++ b/arch/um/include/asm/processor-generic.h
+@@ -35,6 +35,9 @@ struct thread_struct {
+ 
+ 	/* Contains variable sized FP registers */
+ 	struct pt_regs regs;
++
++	/* 1 while the stub runs the guest's own user code, 0 while a trap is handled in the kernel. */
++	int in_guest_user;
+ };
+ 
+ #define INIT_THREAD \
+diff --git a/arch/um/include/shared/skas/skas.h b/arch/um/include/shared/skas/skas.h
+index 0d00ea163..24bd3703b 100644
+--- a/arch/um/include/shared/skas/skas.h
++++ b/arch/um/include/shared/skas/skas.h
+@@ -24,6 +24,8 @@ extern void new_thread_handler(void);
+ extern void handle_syscall(struct uml_pt_regs *regs);
+ extern unsigned long current_stub_stack(void);
+ extern struct mm_id *current_mm_id(void);
++
++extern void set_in_guest_user(int on);
+ extern void current_mm_sync(void);
+ void initial_jmpbuf_lock(void);
+ void initial_jmpbuf_unlock(void);
+diff --git a/arch/um/kernel/skas/process.c b/arch/um/kernel/skas/process.c
+index 4a7673b02..aa5564e63 100644
+--- a/arch/um/kernel/skas/process.c
++++ b/arch/um/kernel/skas/process.c
+@@ -58,6 +58,11 @@ struct mm_id *current_mm_id(void)
+ 	return &current->mm->context.id;
+ }
+ 
++void set_in_guest_user(int on)
++{
++	current->thread.in_guest_user = on;
++}
++
+ void current_mm_sync(void)
+ {
+ 	if (current->mm == NULL)
+diff --git a/arch/um/kernel/time.c b/arch/um/kernel/time.c
+index b344a36b4..cd781c65d 100644
+--- a/arch/um/kernel/time.c
++++ b/arch/um/kernel/time.c
+@@ -863,6 +863,7 @@ static irqreturn_t um_timer(int irq, void *dev)
+ {
+ 	int cpu = raw_smp_processor_id();
+ 	struct clock_event_device *evt = &timer_clockevent[cpu];
++	struct pt_regs *regs;
+ 
+ 	/*
+ 	 * Interrupt the (possibly) running userspace process, technically this
+@@ -872,8 +873,12 @@ static irqreturn_t um_timer(int irq, void *dev)
+ 	 */
+ 	if (time_travel_mode != TT_MODE_INFCPU &&
+ 	    time_travel_mode != TT_MODE_EXTERNAL &&
+-	    get_current()->mm)
++	    get_current()->mm) {
+ 		os_alarm_process(get_current()->mm->context.id.pid);
++		regs = get_irq_regs();
++		if (regs)
++			regs->regs.is_user = get_current()->thread.in_guest_user;
++	}
+ 
+ 	evt->event_handler(evt);
+ 
+diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
+index 5a80cdc27..a1a4241e4 100644
+--- a/arch/um/os-Linux/skas/process.c
++++ b/arch/um/os-Linux/skas/process.c
+@@ -862,7 +862,9 @@ void userspace(struct uml_pt_regs *regs)
+ 			/* Mark pending syscalls for flushing */
+ 			proc_data->syscall_data_len = mm_id->syscall_data_len;
+ 
++			set_in_guest_user(1);
+ 			wait_stub_done_seccomp(mm_id, 0, 0);
++			set_in_guest_user(0);
+ 
+ 			sig = proc_data->signal;
+ 
+@@ -967,7 +969,9 @@ void userspace(struct uml_pt_regs *regs)
+ 				fatal_sigsegv();
+ 			}
+ 
++			set_in_guest_user(1);
+ 			CATCH_EINTR(err = waitpid(pid, &status, WUNTRACED | __WALL));
++			set_in_guest_user(0);
+ 			if (err < 0) {
+ 				printk(UM_KERN_ERR "%s - wait failed, errno = %d\n",
+ 				       __func__, errno);

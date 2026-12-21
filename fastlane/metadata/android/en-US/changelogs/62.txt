@@ -1,0 +1,1 @@
+Debup 5.0 arrives as a full software centre: search APT + GitHub with source tabs, browse the catalog with compatibility filters, manage installed packages, updates, history and diagnostics — every install, removal and update shows a plan preview you confirm first.

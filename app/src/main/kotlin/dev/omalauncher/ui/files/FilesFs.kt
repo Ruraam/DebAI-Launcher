@@ -4,14 +4,14 @@ import android.net.Uri
 import dev.omalauncher.storage.PhoneFolders
 import dev.omalauncher.storage.PhoneStorage
 import dev.omalauncher.linux.GuestEntry
-import dev.omalauncher.linux.GuestFs
+import dev.omalauncher.linux.GuestFiles
 import dev.omalauncher.linux.copyName
 import java.io.File
 import java.io.IOException
 
 /** The phone folders the user granted have no Linux path: "phone:/Camera/2026". */
 internal class FilesFs(
-    private val guest: GuestFs,
+    private val guest: GuestFiles,
     private val phone: PhoneFolders,
 ) {
     fun isPhone(path: String) = path.startsWith(PHONE)
@@ -20,17 +20,22 @@ internal class FilesFs(
 
     fun normalize(path: String) = if (isPhone(path)) PHONE + "/" + inPhone(path) else guest.normalize(path)
 
-    fun resolve(path: String) = if (isPhone(path)) normalize(path) else guest.resolve(path)
+    suspend fun resolve(path: String) = if (isPhone(path)) normalize(path) else guest.resolve(path)
 
-    fun isDir(path: String) = if (isPhone(path)) inPhone(path).isEmpty() || doc(path).isDir else guest.isDir(path)
+    suspend fun isDir(path: String) = if (isPhone(path)) inPhone(path).isEmpty() || doc(path).isDir else guest.isDir(path)
+
+    suspend fun existingDirs(paths: List<String>): Set<String> {
+        val phoneDirs = paths.filter { isPhone(it) && (inPhone(it).isEmpty() || runCatching { doc(it).isDir }.getOrDefault(false)) }
+        return phoneDirs.toSet() + guest.existingDirs(paths.filterNot(::isPhone))
+    }
 
     fun uri(path: String): Uri? = if (isPhone(path) && inPhone(path).isNotEmpty()) doc(path).uri else null
 
     fun isPhoneFolder(path: String) = isPhone(path) && inPhone(path).let { it.isNotEmpty() && '/' !in it }
 
-    fun host(path: String): File = guest.host(path)
+    suspend fun localFile(path: String): File = guest.localFile(path)
 
-    fun list(
+    suspend fun list(
         dir: String,
         showHidden: Boolean,
     ): List<GuestEntry> {
@@ -41,17 +46,17 @@ internal class FilesFs(
             .map { GuestEntry(it.name, "$PHONE/${it.path}", it.isDir, isLink = false, size = it.size, modified = it.modified, children = null) }
     }
 
-    fun mkdir(
+    suspend fun mkdir(
         dir: String,
         name: String,
     ): String = if (isPhone(dir)) phonePath(phone.mkdir(writable(dir), name)) else guest.mkdir(dir, name)
 
-    fun createFile(
+    suspend fun createFile(
         dir: String,
         name: String,
     ): String = if (isPhone(dir)) phonePath(phone.createFile(writable(dir), name)) else guest.createFile(dir, name)
 
-    fun rename(
+    suspend fun rename(
         path: String,
         name: String,
     ): String {
@@ -63,13 +68,13 @@ internal class FilesFs(
         return phonePath(phone.rename(doc, name))
     }
 
-    fun delete(path: String) {
+    suspend fun delete(path: String) {
         if (!isPhone(path)) return guest.delete(path)
         if (isPhoneFolder(path)) throw IOException(NOT_THE_FOLDER)
         phone.delete(doc(path))
     }
 
-    fun paste(
+    suspend fun paste(
         paths: List<String>,
         dir: String,
         move: Boolean,
@@ -88,12 +93,26 @@ internal class FilesFs(
                 }
                 isPhone(path) -> {
                     val src = doc(path)
-                    phone.copyIn(src, File(guest.host(dir), guest.freeName(guest.resolve(dir), src.name)))
+                    val name = guest.freeName(guest.resolve(dir), src.name)
+                    val tmp = File.createTempFile("phone-in", null)
+                    try {
+                        phone.copyIn(src, tmp)
+                        guest.upload(normalize("$dir/$name"), tmp)
+                    } finally {
+                        tmp.delete()
+                    }
                 }
                 else -> {
                     // A phone folder can't hold a link.
                     val target = writable(dir)
-                    phone.copyOut(guest.host(path), target, freeName(phone.list(target).map { it.name }, path.substringAfterLast('/')))
+                    val name = freeName(phone.list(target).map { it.name }, path.substringAfterLast('/'))
+                    val tmp = File.createTempFile("phone-out", null)
+                    try {
+                        guest.download(path, tmp)
+                        phone.copyOut(tmp, target, name)
+                    } finally {
+                        tmp.delete()
+                    }
                 }
             }
             if (move) delete(path)

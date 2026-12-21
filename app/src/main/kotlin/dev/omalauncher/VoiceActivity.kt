@@ -18,6 +18,11 @@ class VoiceActivity : InstantActivity() {
     private var shown by mutableStateOf(false)
 
     override fun create(savedInstanceState: Bundle?) {
+        if (runtime.umlSelected) {
+            android.widget.Toast.makeText(this, R.string.uml_proot_only, android.widget.Toast.LENGTH_LONG).show()
+            finishAndRemoveTask()
+            return
+        }
         if (!runtime.bootstrap.wanted) {
             finishAndRemoveTask()
             return
@@ -40,6 +45,7 @@ class VoiceActivity : InstantActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (runtime.umlSelected) return finishAndRemoveTask()
         opens++
         runtime.voice.openedAnew(about(intent))
     }
@@ -52,6 +58,7 @@ class VoiceActivity : InstantActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (runtime.umlSelected) return finishAndRemoveTask()
         if (isFinishing || shown) return
         shown = true
         runtime.voice.opened()

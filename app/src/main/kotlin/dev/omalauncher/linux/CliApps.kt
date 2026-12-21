@@ -90,10 +90,7 @@ private val LinuxApp.isCli get() = id in CLI_APPS && command == id
 
 private val ICONS_IN_PACKAGES = mapOf("neomutt" to "/usr/share/neomutt/logo/neomutt-256.png")
 
-internal fun iconFile(
-    rootfs: File,
-    app: LinuxApp,
-): File? {
+internal fun iconPaths(app: LinuxApp): List<String> {
     val known = app.command.takeIf { it in CLI_APPS }
     val names =
         listOfNotNull(
@@ -103,22 +100,20 @@ internal fun iconFile(
             known?.let { bundledIcon("cli-$it") },
             bundledIcon("cli").takeIf { app.terminal || known != null },
         )
-    return names.firstNotNullOfOrNull { resolveLinuxIcon(rootfs, it) }
+    return names.flatMap(::iconPaths)
 }
 
-private fun hasCommand(
-    rootfs: File,
-    command: String,
-) = (ownPrograms(command) + "$SYSTEM_BIN/$command").any { File(rootfs, it).existsOrIsLink() }
-
-internal fun withCliApps(
+internal suspend fun withCliApps(
     entries: List<LinuxApp>,
     entryIds: Set<String>,
-    rootfs: File,
+    files: GuestFiles,
 ): List<LinuxApp> {
-    val installed = entries.filter { !it.isCli || hasCommand(rootfs, it.command) }
+    val wanted = (entries.map { it.command } + CLI_APPS).flatMapTo(LinkedHashSet()) { ownPrograms(it) + "$SYSTEM_BIN/$it" }
+    val existing = files.existing(wanted.map { "/$it" })
+    fun hasCommand(command: String) = (ownPrograms(command) + "$SYSTEM_BIN/$command").any { "/$it" in existing }
+    val installed = entries.filter { !it.isCli || hasCommand(it.command) }
     val commands = installed.mapTo(HashSet()) { it.command }
-    val unlisted = CLI_APPS.filter { it !in entryIds && it !in commands && hasCommand(rootfs, it) }
+    val unlisted = CLI_APPS.filter { it !in entryIds && it !in commands && hasCommand(it) }
     return installed + unlisted.map { command -> LinuxApp(command, command, terminal = true, id = command, wmClass = null, icon = command) }
 }
 

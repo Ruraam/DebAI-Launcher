@@ -1,0 +1,227 @@
+--- a/umnet.c
++++ b/umnet.c
+@@ -75,6 +75,8 @@
+ #include <poll.h>
+ #include <sys/prctl.h>
+ #include <sys/socket.h>
++#include <sys/un.h>
++#include <pthread.h>
+ #include <sys/time.h>
+ #include <sys/wait.h>
+ #include <arpa/inet.h>
+@@ -465,6 +467,84 @@
+  * The -F descriptor is this process's end of the stream socket; the caller
+  * closes every other descriptor before calling this.
+  */
++
++static int sup_listen_fd = -1;
++static int sup_guest_fd = -1;
++static int sup_parent_fd = -1;
++static int sup_client_fd = -1;
++
++static void *supervise_thread(void *arg)
++{
++    (void)arg;
++    unsigned char buf[16384];
++    while (1) {
++        struct pollfd pfd[2];
++        int np = 0, li = -1, ci = -1, pi = -1;
++
++        if (sup_client_fd < 0) {
++            pfd[np].fd = sup_listen_fd;
++            pfd[np].events = POLLIN;
++            li = np++;
++        } else {
++            pfd[np].fd = sup_client_fd;
++            pfd[np].events = POLLIN;
++            ci = np++;
++            pfd[np].fd = sup_parent_fd;
++            pfd[np].events = POLLIN;
++            pi = np++;
++        }
++
++        if (poll(pfd, np, -1) < 0) {
++            if (errno == EINTR)
++                continue;
++            break;
++        }
++        if (li >= 0 && (pfd[li].revents & POLLIN)) {
++            int c = accept(sup_listen_fd, NULL, NULL);
++            if (c >= 0) {
++                sup_client_fd = c;
++                fprintf(stderr, "umnet: supervisor client connected\n");
++            }
++            continue;
++        }
++        if (ci >= 0 && (pfd[ci].revents & (POLLIN | POLLHUP | POLLERR))) {
++            ssize_t n = read(sup_client_fd, buf, sizeof(buf));
++            ssize_t off = 0;
++            if (n <= 0) {
++                close(sup_client_fd);
++                sup_client_fd = -1;
++                continue;
++            }
++            while (off < n) {
++                ssize_t w = write(sup_parent_fd, buf + off, n - off);
++                if (w <= 0)
++                    break;
++                off += w;
++            }
++            continue;
++        }
++        if (pi >= 0 && (pfd[pi].revents & (POLLIN | POLLHUP | POLLERR))) {
++            ssize_t n = read(sup_parent_fd, buf, sizeof(buf));
++            ssize_t off = 0;
++            if (n == 0) {
++                fprintf(stderr, "umnet: supervisor guest closed\n");
++                if (sup_client_fd >= 0)
++                    close(sup_client_fd);
++                return NULL;
++            }
++            if (n < 0)
++                continue;
++            while (off < n) {
++                ssize_t w = write(sup_client_fd, buf + off, n - off);
++                if (w <= 0)
++                    break;
++                off += w;
++            }
++        }
++    }
++    return NULL;
++}
++
+ static void exec_passt(const char *path, int fd, const char *const *extra)
+ {
+ 	char fdbuf[16];
+@@ -524,6 +604,12 @@
+ 
+ 		for (i = 0; i < n_close; i++)
+ 			close(close_fds[i]);
++		if (sup_listen_fd >= 0)
++			close(sup_listen_fd);
++		if (sup_guest_fd >= 0)
++			close(sup_guest_fd);
++		if (sup_parent_fd >= 0)
++			close(sup_parent_fd);
+ 		exec_passt(path, child_fd, extra);
+ 		_exit(127);
+ 	}
+@@ -578,6 +664,9 @@
+ 	int kernel_status;
+ 	bool kernel_reaped;
+ 	char vecarg[128];
++	char suparg[64];
++	const char *supervisor_sock = NULL;
++	int sup_sp[2] = { -1, -1 };
+ 	char **child;
+ 	pid_t uml_pid;
+ 	pid_t pid;
+@@ -589,6 +678,8 @@
+ 			passt_path = argv[++i];
+ 		else if (!strcmp(argv[i], "--passt-pid-file") && i + 1 < argc)
+ 			passt_pid_file = argv[++i];
++		else if (!strcmp(argv[i], "--supervisor-sock") && i + 1 < argc)
++			supervisor_sock = argv[++i];
+ 		else if (!strcmp(argv[i], "--mac") && i + 1 < argc)
+ 			mac = argv[++i];
+ 		else if (!strcmp(argv[i], "--iface") && i + 1 < argc)
+@@ -701,6 +792,34 @@
+ 		return 1;
+ 	}
+ 
++	if (supervisor_sock) {
++		struct sockaddr_un sun;
++
++		if (socketpair(AF_UNIX, SOCK_STREAM, 0, sup_sp)) {
++			perror("umnet: supervisor socketpair");
++			return 1;
++		}
++		sup_guest_fd = sup_sp[0];
++		sup_parent_fd = sup_sp[1];
++		memset(&sun, 0, sizeof(sun));
++		sun.sun_family = AF_UNIX;
++		if (strlen(supervisor_sock) >= sizeof(sun.sun_path)) {
++			fprintf(stderr, "umnet: supervisor sock path too long\n");
++			return 1;
++		}
++		strcpy(sun.sun_path, supervisor_sock);
++		unlink(supervisor_sock);
++		sup_listen_fd = socket(AF_UNIX, SOCK_STREAM, 0);
++		if (sup_listen_fd < 0 ||
++		    bind(sup_listen_fd, (struct sockaddr *)&sun, sizeof(sun)) ||
++		    listen(sup_listen_fd, 1)) {
++			perror("umnet: supervisor listen");
++			return 1;
++		}
++		fprintf(stderr, "umnet: supervisor socket %s ssl0=fd:%d\n",
++			supervisor_sock, sup_sp[0]);
++	}
++
+ 	/*
+ 	 * Give the guest side a generous socket buffer. The default is small
+ 	 * enough that a burst -- an apt download, say -- drops frames on the
+@@ -891,6 +1010,12 @@
+ 	}
+ 	if (uml_pid == 0) {
+ 		close(uml_sp[1]);
++		if (supervisor_sock) {
++			close(sup_sp[1]);
++			close(sup_listen_fd);
++			if (sup_client_fd >= 0)
++				close(sup_client_fd);
++		}
+ 		/*
+ 		 * The kernel must not hold the helpers' stream ends: a passt that
+ 		 * exits would then never look closed to the pump, because this
+@@ -933,6 +1058,10 @@
+ 				"umnet: --mac must not contain a comma or space\n");
+ 			_exit(1);
+ 		}
++		if (supervisor_sock && fcntl(sup_guest_fd, F_SETFD, 0) < 0) {
++			perror("umnet: fcntl supervisor");
++			_exit(1);
++		}
+ 		if (snprintf(vecarg, sizeof(vecarg),
+ 			     "vec0:transport=fd,fd=%d,mac=%s", uml_sp[0], mac) >=
+ 		    (int)sizeof(vecarg)) {
+@@ -940,12 +1069,20 @@
+ 			_exit(1);
+ 		}
+ 
+-		child = calloc(argc - umlarg + 2, sizeof(char *));
++		if (supervisor_sock &&
++		    snprintf(suparg, sizeof(suparg),
++			     "ssl0=fd:%d", sup_guest_fd) >= (int)sizeof(suparg)) {
++			dprintf(STDERR_FILENO, "umnet: supervisor arg too long\n");
++			_exit(1);
++		}
++		child = calloc(argc - umlarg + 3, sizeof(char *));
+ 		if (!child)
+ 			_exit(1);
+ 		for (i = umlarg; i < argc; i++)
+ 			child[i - umlarg] = argv[i];
+ 		child[argc - umlarg] = vecarg;
++		if (supervisor_sock)
++			child[argc - umlarg + 1] = suparg;
+ 
+ 		execvp(child[0], child);
+ 		perror("umnet: exec uml");
+@@ -954,6 +1091,17 @@
+ 
+ 	close(uml_sp[0]);
+ 
++	if (supervisor_sock) {
++		pthread_t sup_thread;
++		int terr = pthread_create(&sup_thread, NULL, supervise_thread, NULL);
++
++		if (terr) {
++			fprintf(stderr, "umnet: supervisor thread: %s\n", strerror(terr));
++			return 1;
++		}
++		pthread_detach(sup_thread);
++	}
++
+ 	/*
+ 	 * Pump frames until the guest goes away, not merely until the link
+ 	 * goes quiet.  When UML powers off it closes its end of the datagram

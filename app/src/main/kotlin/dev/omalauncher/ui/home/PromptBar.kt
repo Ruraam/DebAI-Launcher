@@ -118,7 +118,7 @@ internal fun PromptBar(
     var focused by remember { mutableStateOf(false) }
     val panelShown by remember(state) { derivedStateOf { state.drawer.value > 0.01f } }
     val agent = runtime.agents.default
-    val linux = linuxPhase(runtime) == LinuxPhase.Installed
+    val linux = runtime.umlSelected || linuxPhase(runtime) == LinuxPhase.Installed
     val opensVoice = rememberOpensVoice(runtime, agent, linux)
 
     fun offerLinux() {
@@ -188,7 +188,7 @@ internal fun PromptBar(
     }
 
     fun tapMic() {
-        val talker = agent?.takeIf { linux && runtime.voice.opensFor(it) } ?: return talk(hold = false)
+        val talker = agent?.takeIf { linux && !runtime.umlSelected && runtime.voice.opensFor(it) } ?: return talk(hold = false)
         runtime.voice.prefer(talker)
         runtime.openVoice()
     }
@@ -541,5 +541,5 @@ internal fun rememberOpensVoice(
         resumes++
         onPauseOrDispose {}
     }
-    return remember(agent, linux, resumes) { linux && runtime.voice.opensFor(agent) }
+    return remember(agent, linux, resumes, runtime.umlSelected) { linux && !runtime.umlSelected && runtime.voice.opensFor(agent) }
 }

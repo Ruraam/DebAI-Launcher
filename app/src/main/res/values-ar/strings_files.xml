@@ -17,6 +17,7 @@
     <string name="files_filter_hint">تصفية هذا المجلد</string>
     <!-- The home folder, /root: the title there and a quick jump. -->
     <string name="files_home">المجلد الرئيسي</string>
+    <string name="files_system_android">Android</string>
     <!-- Quick jumps to /root/.config, /root/Downloads and / -->
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">التنزيلات</string>

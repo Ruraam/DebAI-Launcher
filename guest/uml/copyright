@@ -1,0 +1,7 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: debai-uml-supervisor
+Source: https://github.com/Ruraam/DebAI-Launcher/tree/main/guest/uml
+
+Files: *
+Copyright: DebAI-Launcher contributors
+License: MIT

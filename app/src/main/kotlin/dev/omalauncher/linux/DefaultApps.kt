@@ -61,3 +61,19 @@ fun defaultApps(
     val curated = if (omaterminal) CURATED + OMATERMINAL else CURATED
     return (curated + hidden).map { (id, content) -> Managed.text(File(applications, "$id.desktop"), Policy.Seeded) { content } }
 }
+
+private val INTERNAL_COMMANDS = setOf(FILES_COMMAND, EDIT_COMMAND, VOICE_COMMAND, OMATERMINAL_COMMAND, TERMINAL_COMMAND)
+
+internal fun curatedApps(
+    apps: List<LinuxApp>,
+    omaterminal: Boolean,
+): List<LinuxApp> {
+    val curated = if (omaterminal) CURATED + OMATERMINAL else CURATED
+    val overrides = curated.mapNotNull { (id, text) -> parseDesktopEntry(text, id) }.associateBy { it.id }
+    val installed = apps.mapTo(HashSet()) { it.id }
+    val applied = overrides.filterValues { it.id in installed || it.exec in INTERNAL_COMMANDS }
+    val hidden = HIDDEN.toSet()
+    return (applied.values + apps.filter { it.id !in hidden && it.id !in applied })
+        .distinctBy { it.name }
+        .sortedBy { it.name.lowercase() }
+}

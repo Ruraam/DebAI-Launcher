@@ -8,6 +8,7 @@
     <string name="files_selected">выбрано: %1$d</string>
     <string name="files_filter_hint">фильтр по этой папке</string>
     <string name="files_home">домашняя папка</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">config</string>
     <string name="files_place_downloads">загрузки</string>
     <string name="files_place_phone_folders">папки телефона</string>

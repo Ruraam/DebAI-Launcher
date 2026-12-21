@@ -1,0 +1,10 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use Socket;
+my $url = shift // "";
+exit 2 unless length($url) <= 8192 && $url =~ m{\Ahttps?://[^\x00-\x20\x7f]+\z};
+socket(my $sock, AF_UNIX, SOCK_DGRAM, 0) or exit 3;
+alarm 3;
+my $n = send($sock, $url, 0, sockaddr_un("/run/user/0/debai-open.sock"));
+exit(defined $n && $n == length($url) ? 0 : 4);

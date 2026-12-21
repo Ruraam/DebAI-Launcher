@@ -8,6 +8,7 @@
     <string name="files_selected">%1$d kijelölve</string>
     <string name="files_filter_hint">szűrés ebben a mappában</string>
     <string name="files_home">saját mappa</string>
+    <string name="files_system_android">Android</string>
     <string name="files_place_config">konfiguráció</string>
     <string name="files_place_downloads">letöltések</string>
     <string name="files_place_phone_folders">a telefon mappái</string>

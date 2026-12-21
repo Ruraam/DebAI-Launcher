@@ -10,10 +10,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.omalauncher.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import java.io.File
 
 data class Package(
     val name: String,
@@ -49,10 +51,16 @@ data class LinuxUpdates(
     val all get() = apt + debup
 }
 
-class Apt(
+class Apt internal constructor(
     private val context: Context,
-    private val proot: Proot,
+    private val shell: LinuxCommands,
 ) {
+    constructor(context: Context, engine: LinuxEngine) : this(context, ProotCommands(engine))
+
+    val backend get() = shell.id
+    var error by mutableStateOf<String?>(null)
+        private set
+
     val lock = Mutex()
 
     val states = mutableStateMapOf<String, JobState>()
@@ -67,7 +75,42 @@ class Apt(
     var upgradeBlocked by mutableStateOf(false)
         private set
 
-    private val statusFile = File(proot.rootfs, "var/lib/dpkg/status")
+    private val reads = Mutex()
+
+    private suspend fun <T> read(block: suspend () -> T): T =
+        if (backend == LinuxEngineId.UML) reads.withLock { withContext(Dispatchers.IO) { block() } } else block()
+
+    private suspend fun dpkgStatus(): String = read {
+        if (backend == LinuxEngineId.UML) {
+            val result = shell.run("awk '/^(Package|Version|Description|Status|Essential|Protected): / || /^$/' /var/lib/dpkg/status")
+            check(result.code == 0 && result.out.isNotBlank()) { "dpkg status: ${result.code}" }
+            result.out
+        } else shell.dpkgStatus()
+    }
+
+    internal fun clearError() {
+        error = null
+    }
+
+    internal suspend fun upgradeUml(publish: (JobState) -> Unit): Boolean {
+        check(backend == LinuxEngineId.UML)
+        upgradeBlocked = false
+        return trackLinuxJob(R.string.linux_job_updating, lock, publish) { report ->
+            if (distUpgradeThreatensProtected()) {
+                upgradeBlocked = true
+                false to OutputTail().apply { add("UML: protected packages") }
+            } else {
+                withContext(NonCancellable) {
+                    shell.runJob("DEBIAN_FRONTEND=noninteractive dbp -u -y", report).also { revision.intValue++ }
+                }
+            }
+        }.first
+    }
+
+    private suspend fun trackedJob(action: Int, script: String, publish: (JobState) -> Unit) =
+        trackLinuxJob(action, lock, publish) { report ->
+            withContext(NonCancellable) { shell.runJob(script, report) }
+        }
 
     private val debupSearchCache = HashMap<String, List<Package>>()
 
@@ -88,7 +131,7 @@ class Apt(
 
     private suspend fun installedVersions(): Map<String, String> =
         withContext(Dispatchers.IO) {
-            runCatching { parseDpkgStatus(statusFile.readText()).associate { it.name to it.version } }.getOrDefault(emptyMap())
+            runCatching { parseDpkgStatus(dpkgStatus()).associate { it.name to it.version } }.getOrDefault(emptyMap())
         }
 
     suspend fun searchAptOnly(query: String): List<Package> {
@@ -180,8 +223,14 @@ class Apt(
         val versions = installedVersions()
         val tracked = debupTracked()
         val parsed =
-            DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 60))
-                ?: parseCatalogText(output("dbp catalog", timeoutSeconds = 60))
+            if (backend == LinuxEngineId.UML) {
+                val items = DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 300))
+                if (items == null) error = error ?: "dbp catalog"
+                items.orEmpty()
+            } else {
+                DebupJson.parseCatalog(output("dbp --json catalog", timeoutSeconds = 60))
+                    ?: parseCatalogText(output("dbp catalog", timeoutSeconds = 60))
+            }
         return parsed.map { c ->
             val inst = versions[c.name]
             c.copy(
@@ -204,6 +253,9 @@ class Apt(
     }
 
     suspend fun statsAptTotal(): Int? {
+        if (backend == LinuxEngineId.UML) {
+            return output("set -o pipefail; dpkg-query -W | wc -l").trim().toIntOrNull()
+        }
         DebupJson.parseAptTotal(output("dbp --json stats", timeoutSeconds = 60))?.let { return it }
         return output("dpkg-query -f '\\$\\{binary:Package\\}\\n' -W 2>/dev/null | wc -l").trim().toIntOrNull()
     }
@@ -256,30 +308,70 @@ class Apt(
         return fetched
     }
 
+    private val inventoryLock = Mutex()
+    private data class Inventory(val revision: Int, val stamp: String, val packages: List<Package>)
+    @Volatile private var inventory: Inventory? = null
+
+    fun cachedInstalled(): List<Package>? = inventory?.takeIf { it.revision == revision.intValue }?.packages
+
     suspend fun installed(): List<Package> {
+        if (backend == LinuxEngineId.UML) return inventoryLock.withLock {
+            withContext(Dispatchers.IO) {
+                val generation = revision.intValue
+                val previous = inventory?.takeIf { it.revision == generation }
+                val stamp = output("cat /proc/sys/kernel/random/boot_id && stat -c '%i %s %y %z' /var/lib/dpkg/status && for f in /var/lib/apt/extended_states /etc/debup/sources.list; do if test -e \"\$f\"; then stat -c '%i %s %y %z' \"\$f\"; else echo absent; fi; done")
+                if (stamp.isNotBlank() && previous?.stamp == stamp) return@withContext previous.packages
+                val raw = output("""
+                    set -e
+                    apt-mark showmanual
+                    echo __DEBUP_SOURCES__
+                    if test -f /etc/debup/sources.list; then cat /etc/debup/sources.list; fi
+                    echo
+                    echo __DPKG_STATUS__
+                    awk '/^(Package|Version|Description|Status|Essential|Protected): / || /^$/' /var/lib/dpkg/status
+                    echo __END_INVENTORY__
+                """.trimIndent())
+                val parts = raw.trimEnd().split("\n__DEBUP_SOURCES__\n", "\n__DPKG_STATUS__\n", limit = 3)
+                if (parts.size != 3 || !parts.last().endsWith("\n__END_INVENTORY__")) {
+                    error = "UML: dpkg"
+                    return@withContext previous?.packages.orEmpty()
+                }
+                val tracked = parseLocalSources(parts[1]) ?: debupTracked()
+                val packages = installedPackages(parts[0].lines().toSet(), tracked, parts[2].substringBeforeLast("\n__END_INVENTORY__"))
+                if (generation == revision.intValue && packages.isNotEmpty()) {
+                    inventory = Inventory(generation, stamp, packages)
+                    trackedCache = generation to tracked
+                }
+                packages
+            }
+        }
         val manual = output("apt-mark showmanual").lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         if (manual.isEmpty()) return emptyList()
         val tracked = debupTracked()
         return withContext(Dispatchers.IO) {
-            val status = runCatching { statusFile.readText() }.getOrDefault("")
-            protectedPkgs = protectedFromStatus(status, core)
-            parseDpkgStatus(status)
-                .filter { it.name in manual || it.name in tracked }
-                .sortedBy { it.name }
-                .map { pkg ->
-                    val repo = tracked[pkg.name]
-                    pkg.copy(
-                        repo = if (repo != null) "Debup" else "APT",
-                        debupRepo = repo,
-                        installedVersion = pkg.version.takeIf { it.isNotEmpty() },
-                        installedSource = installedSourceOf(pkg.version.takeIf { it.isNotEmpty() }, repo),
-                    )
-                }
+            installedPackages(manual, tracked, runCatching { dpkgStatus() }.getOrDefault(""))
         }
     }
 
+    private fun installedPackages(manual: Set<String>, tracked: Map<String, String>, status: String): List<Package> {
+        protectedPkgs = protectedFromStatus(status, core)
+        return parseDpkgStatus(status)
+            .filter { it.name in manual || it.name in tracked }
+            .sortedBy { it.name }
+            .map { pkg ->
+                val repo = tracked[pkg.name]
+                pkg.copy(
+                    repo = if (repo != null) "Debup" else "APT",
+                    debupRepo = repo,
+                    installedVersion = pkg.version.takeIf { it.isNotEmpty() },
+                    installedSource = installedSourceOf(pkg.version.takeIf { it.isNotEmpty() }, repo),
+                )
+            }
+    }
+
     suspend fun protectedNames(): Set<String> {
-        val status = withContext(Dispatchers.IO) { runCatching { statusFile.readText() }.getOrDefault("") }
+        val status = withContext(Dispatchers.IO) { runCatching { dpkgStatus() }.getOrDefault("") }
+        if (backend == LinuxEngineId.UML && status.isBlank()) return emptySet()
         return protectedFromStatus(status, core).also { protectedPkgs = it }
     }
 
@@ -344,7 +436,7 @@ class Apt(
         withContext(Dispatchers.IO) {
             val acc = mutableListOf<Package>()
             var processed = 0
-            proot.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
+            shell.runJob("dbp --jsonl search ${shellQuote(q)}") { lines ->
                 while (processed < lines.size) {
                     DebupJson.parseEntryEvent(lines[processed++])?.let { pkg ->
                         acc += pkg
@@ -378,25 +470,28 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Pair<Boolean, List<String>> {
-        val (ok, tail) = proot.trackedJob(action, script, lock) { state ->
+        val (ok, tail) = trackedJob(action, script) { state ->
             when (state) {
                 is JobState.Idle -> states.remove(name)
                 is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
                 is JobState.Failed -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
             }
         }
-        Log.i(TAG, "${context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
+        Log.i(TAG, "${if (backend == LinuxEngineId.UML) "UML" else context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
         revision.intValue++
         return ok to tail.toList()
     }
 
     suspend fun remove(name: String): Boolean {
         val prot = protectedNames()
+        if (backend == LinuxEngineId.UML && prot.isEmpty()) return false
         if (name in prot) {
             Log.w(TAG, "refusing to remove protected package $name")
             return false
         }
-        val victims = removalSet(output("apt-get -s purge -y --auto-remove ${shellQuote(name)}"))
+        val simulation = output("apt-get -s purge -y --auto-remove ${shellQuote(name)}")
+        if (backend == LinuxEngineId.UML && simulation.isBlank()) return false
+        val victims = removalSet(simulation)
         val threatened = victims.intersect(prot)
         if (threatened.isNotEmpty()) {
             Log.w(TAG, "refusing to remove $name: it would also remove $threatened")
@@ -414,9 +509,24 @@ class Apt(
         }
     }
 
-    private val shell = GuestShell(proot)
 
     suspend fun linuxUpdates(): LinuxUpdates {
+        if (backend != LinuxEngineId.UML) return queryUpdates()
+        val now = System.currentTimeMillis()
+        return try {
+            lock.withLock {
+                val result = read { shell.run(UML_UPDATE_CHECK, 180, env = mapOf("LC_ALL" to "C")) }
+                DebupJson.parseUpdates(result, now)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "UML update check failed", e)
+            LinuxUpdates(emptyList(), emptyList(), "APT", "Debup", now)
+        }
+    }
+
+    private suspend fun queryUpdates(): LinuxUpdates {
         val now = System.currentTimeMillis()
         val scripted = runCatching { shell.run("debup-updates", timeoutSeconds = 240) }.getOrNull()
         if (scripted != null && scripted.code != 127) {
@@ -440,7 +550,9 @@ class Apt(
 
     suspend fun distUpgradeThreatensProtected(): Boolean {
         val prot = protectedNames()
-        return removalSet(output("apt-get -s dist-upgrade")).intersect(prot).isNotEmpty()
+        val simulation = output("apt-get -s dist-upgrade")
+        if (backend == LinuxEngineId.UML && (prot.isEmpty() || simulation.isBlank())) return true
+        return removalSet(simulation).intersect(prot).isNotEmpty()
     }
 
     suspend fun planUpgrade(): PlanInfo? =
@@ -469,7 +581,19 @@ class Apt(
         script: String,
         timeoutSeconds: Int = 60,
     ): String =
-        runCatching { shell.run(script, timeoutSeconds = timeoutSeconds).out }.getOrElse {
+        runCatching {
+            val result = read { shell.run(script, timeoutSeconds = timeoutSeconds) }
+            if (backend == LinuxEngineId.UML && result.code != 0) {
+                if (result.timedOut || result.code == 127) {
+                    error = "UML exit ${result.code}"
+                    Log.w(TAG, "UML request failed exit=${result.code} timeout=$timeoutSeconds")
+                }
+                if (script.startsWith("apt-get -s")) return ""
+            }
+            result.out
+        }.getOrElse {
+            if (it is CancellationException) throw it
+            if (backend == LinuxEngineId.UML) error = it.message ?: "UML"
             Log.w(TAG, "apt query failed", it)
             ""
         }
@@ -479,19 +603,41 @@ class Apt(
         @StringRes action: Int,
         script: String,
     ): Boolean {
-        val (ok, _) = proot.trackedJob(action, script, lock) { state ->
+        val (ok, _) = trackedJob(action, script) { state ->
             when (state) {
                 is JobState.Idle -> states.remove(name)
                 is JobState.Working -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
                 is JobState.Failed -> states[name] = state.copy(log = state.log.map(DebupJson::eventText))
             }
         }
-        Log.i(TAG, "${context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
+        Log.i(TAG, "${if (backend == LinuxEngineId.UML) "UML" else context.getString(action)} $name: ${if (ok) "ok" else "failed"}")
         revision.intValue++
         return ok
     }
 
     companion object {
+        internal fun parseLocalSources(text: String): Map<String, String>? {
+            val result = linkedMapOf<String, String>()
+            for (raw in text.lineSequence()) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val fields = line.split('|')
+                if (fields.size != 2 || fields.first().isBlank()) return null
+                val repo = fields.last().removePrefix("https://github.com/").removePrefix("http://github.com/")
+                    .removeSuffix("/").removeSuffix(".git")
+                if (!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) return null
+                result[fields.first()] = repo
+            }
+            return result
+        }
+
+        private val UML_UPDATE_CHECK = """
+            cfg=${'$'}(mktemp) || exit 1
+            trap 'rm -f -- "${'$'}cfg"' EXIT
+            printf '%s\n' 'APT::Update::Error-Mode "any";' 'Acquire::Retries "1";' > "${'$'}cfg" || exit 1
+            APT_CONFIG="${'$'}cfg" dbp --json update
+        """.trimIndent()
+
         private const val TAG = "apt"
 
         private const val MAX_RESULTS = 100

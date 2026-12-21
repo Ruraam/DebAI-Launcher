@@ -68,6 +68,7 @@ import dev.omalauncher.ui.takesPassedKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
@@ -81,6 +82,29 @@ private enum class DebupSection {
     Configuration,
 }
 
+private data class DebupRead<T>(val data: T?, val loading: Boolean)
+
+@Composable
+private fun <T> debupRead(apt: Apt, key: Any?, load: suspend () -> T?): DebupRead<T> {
+    val result by produceState(DebupRead<T>(null, true), apt, key) {
+        value = DebupRead(null, true)
+        val data = try {
+            kotlinx.coroutines.withTimeoutOrNull(150_000L) { withContext(Dispatchers.IO) { load() } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("apt", "Debup read failed for ${apt.backend}", e)
+            null
+        }
+        value = DebupRead(data, false)
+    }
+    return result
+}
+
+@Composable
+private fun DebupRead<*>.placeholder() =
+    stringResource(if (loading) R.string.packages_loading else R.string.debup_status_incomplete)
+
 @Composable
 fun DebupCenterScreen(
     runtime: Runtime,
@@ -88,10 +112,11 @@ fun DebupCenterScreen(
 ) {
     var section by remember { mutableStateOf<DebupSection?>(null) }
     var searchSeed by remember { mutableStateOf("") }
-    val apt = runtime.apt
+    val apt = runtime.packages
     val revision = apt.revision.intValue
-    val centerConfig by produceState<DebupConfig?>(null, revision) { value = apt.config() }
-    val centerVersion = centerConfig?.version?.takeIf { it.isNotEmpty() }
+    LaunchedEffect(apt, section, revision) { apt.clearError() }
+    val centerConfig = debupRead(apt, revision) { apt.config() }
+    val centerVersion = centerConfig.data?.version?.takeIf { it.isNotEmpty() }
 
     OverlayPanel(
         when (section) {
@@ -114,9 +139,13 @@ fun DebupCenterScreen(
         scrollsUnderBars = true,
         onBack = if (section != null) ({ section = null }) else null,
     ) {
+        if (runtime.umlSelected) {
+            BasicText(umlStatus(runtime) + (apt.error?.let { " · $it" } ?: ""), style = Mono.copy(color = if (apt.error == null) Palette.muted else Palette.red))
+        }
         when (section) {
             null ->
                 MenuContent(
+                    configRead = centerConfig,
                     modifier = Modifier.weight(1f),
                     apt = apt,
                     runtime = runtime,
@@ -250,6 +279,7 @@ private fun MenuCard(
 
 @Composable
 private fun MenuContent(
+    configRead: DebupRead<DebupConfig>,
     modifier: Modifier = Modifier,
     apt: Apt,
     runtime: Runtime,
@@ -258,11 +288,12 @@ private fun MenuContent(
 ) {
     var menuQuery by remember { mutableStateOf("") }
     val revision = apt.revision.intValue
-    val config by produceState<DebupConfig?>(null, revision) { value = apt.config() }
-    val aptTotal by produceState<Int?>(null, revision) { value = apt.statsAptTotal() }
-    val installedCount by produceState<Int?>(null, revision) { value = apt.installed().size }
-    val doctorChecks by produceState<List<DoctorCheck>?>(null) { value = apt.doctor() }
+    val config = configRead.data
+    val aptTotal = debupRead(apt, revision) { apt.statsAptTotal() }
+    val installedCount = debupRead(apt, revision) { apt.installed().size.takeIf { it > 0 } }
+    val doctorChecks = debupRead(apt, revision) { apt.doctor().takeIf { it.isNotEmpty() } }
     val pending = runtime.updates.pending
+    val currentPending = pending
     val archLabel =
         when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
             "aarch64" -> "ARM64"
@@ -294,14 +325,15 @@ private fun MenuContent(
                         BasicText(
                             stringResource(
                                 when {
-                                    pending == null -> R.string.packages_loading
-                                    !pending.complete -> R.string.debup_status_incomplete
-                                    pending.count == 0 -> R.string.debup_status_up_to_date
+                                    runtime.updates.checking -> R.string.settings_checking
+                                    currentPending == null -> R.string.settings_not_checked
+                                    !currentPending.complete -> R.string.debup_status_incomplete
+                                    currentPending.count == 0 -> R.string.debup_status_up_to_date
                                     else -> R.string.debup_status_updates
                                 },
                             ),
                             style = Mono.copy(
-                                color = if (pending != null && !pending.complete) Palette.red else Palette.accent,
+                                color = if (currentPending != null && !currentPending.complete) Palette.red else Palette.accent,
                                 fontSize = TextSize.Item,
                             ),
                             maxLines = 1,
@@ -323,7 +355,7 @@ private fun MenuContent(
                 Row {
                     Column(Modifier.weight(1f)) {
                         BasicText(
-                            aptTotal?.toString() ?: "…",
+                            aptTotal.data?.toString() ?: if (aptTotal.loading) "…" else "—",
                             style = Mono.copy(color = Palette.accent, fontSize = TextSize.Item),
                         )
                         Spacer(Modifier.padding(top = 4.dp))
@@ -335,7 +367,7 @@ private fun MenuContent(
                     }
                     Column(Modifier.weight(1f)) {
                         BasicText(
-                            config?.sources?.size?.toString() ?: "…",
+                            config?.sources?.size?.toString() ?: if (configRead.loading) "…" else "—",
                             style = Mono.copy(color = Palette.accent, fontSize = TextSize.Item),
                         )
                         Spacer(Modifier.padding(top = 4.dp))
@@ -358,7 +390,7 @@ private fun MenuContent(
                         title = stringResource(R.string.debup_section_catalog),
                         subtitle =
                             config?.let { stringResource(R.string.packages_catalog_refs, it.catalogEntries) }
-                                ?: stringResource(R.string.packages_loading),
+                                ?: configRead.placeholder(),
                         onClick = { onSection(DebupSection.Catalog) },
                     ) { MenuGlyph(0) }
                 }
@@ -366,8 +398,8 @@ private fun MenuContent(
                     MenuCard(
                         title = stringResource(R.string.debup_section_installed),
                         subtitle =
-                            installedCount?.let { stringResource(R.string.packages_managed_count, it) }
-                                ?: stringResource(R.string.packages_loading),
+                            installedCount.data?.let { stringResource(R.string.packages_managed_count, it) }
+                                ?: installedCount.placeholder(),
                         onClick = { onSection(DebupSection.Installed) },
                     ) { MenuGlyph(1) }
                 }
@@ -408,9 +440,9 @@ private fun MenuContent(
                     MenuCard(
                         title = stringResource(R.string.debup_section_diagnostic),
                         subtitle =
-                            doctorChecks?.let { checks ->
+                            doctorChecks.data?.let { checks ->
                                 stringResource(R.string.packages_checks_count, checks.count { it.status == "ok" }, checks.size)
-                            } ?: stringResource(R.string.packages_loading),
+                            } ?: doctorChecks.placeholder(),
                         onClick = { onSection(DebupSection.Diagnostic) },
                     ) {
                         Canvas(Modifier.size(26.dp)) {
@@ -433,7 +465,7 @@ private fun MenuContent(
                 Box(Modifier.weight(1f)) {
                     MenuCard(
                         title = stringResource(R.string.debup_section_configuration),
-                        subtitle = config?.let { stringResource(R.string.debup_menu_config_sub) } ?: stringResource(R.string.packages_loading),
+                        subtitle = config?.let { stringResource(R.string.debup_menu_config_sub) } ?: configRead.placeholder(),
                         onClick = { onSection(DebupSection.Configuration) },
                     ) {
                         Image(Icons.Gear, contentDescription = null, modifier = Modifier.size(26.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.accent))
@@ -461,9 +493,9 @@ private fun MenuContent(
                 val quotaRemaining = config?.quotaRemaining
                 val quotaLimit = config?.quotaLimit
                 BasicText(
-                    if (config?.authenticated == true && quotaRemaining != null && quotaLimit != null) {
+                    if (config == null) configRead.placeholder() else if (config.authenticated && quotaRemaining != null && quotaLimit != null) {
                         stringResource(R.string.packages_quota, quotaRemaining, quotaLimit)
-                    } else if (config?.authenticated == true) {
+                    } else if (config.authenticated) {
                         stringResource(R.string.packages_config_authenticated)
                     } else {
                         stringResource(R.string.packages_config_anonymous)
@@ -528,7 +560,7 @@ private fun UpdatesSection(
     runtime: Runtime,
     modifier: Modifier = Modifier,
 ) {
-    val apt = runtime.apt
+    val apt = runtime.packages
     val scope = rememberCoroutineScope()
     var updates by remember { mutableStateOf<LinuxUpdates?>(null) }
     var checking by remember { mutableStateOf(false) }
@@ -541,9 +573,12 @@ private fun UpdatesSection(
 
     suspend fun recheck() {
         checking = true
-        updates = apt.linuxUpdates()
-        quota = apt.statsQuota()
-        checking = false
+        try {
+            updates = apt.linuxUpdates()
+            quota = apt.statsQuota()
+        } finally {
+            checking = false
+        }
     }
     LaunchedEffect(Unit) { recheck() }
     val latestPlanAll by rememberUpdatedState(planAll)
@@ -606,12 +641,12 @@ private fun UpdatesSection(
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
                 } else {
-                    BasicText(
+                    if (current.aptError == null) BasicText(
                         pluralStringResource(R.plurals.settings_updates_apt_count, current.apt.size, current.apt.size),
                         Modifier.padding(top = 8.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
-                    BasicText(
+                    if (current.debupError == null) BasicText(
                         pluralStringResource(R.plurals.settings_updates_debup_count, current.debup.size, current.debup.size),
                         Modifier.padding(top = 2.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
@@ -630,7 +665,7 @@ private fun UpdatesSection(
                             style = Mono.copy(color = Palette.red, fontSize = TextSize.Small),
                         )
                     }
-                    BasicText(
+                    if (current.complete) BasicText(
                         stringResource(R.string.debup_updates_checked, formatCheckedAt(current.checkedAt)),
                         Modifier.padding(top = 4.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
@@ -904,10 +939,8 @@ private fun DiagnosticSection(
     var refreshKey by remember { mutableIntStateOf(0) }
     var expandedNames by remember { mutableStateOf<Set<String>>(emptySet()) }
     val revision = apt.revision.intValue
-    val checks by produceState<List<DoctorCheck>?>(null, refreshKey, revision) {
-        value = apt.doctor()
-    }
-    val list = checks
+    val checks = debupRead(apt, refreshKey to revision) { apt.doctor().takeIf { it.isNotEmpty() } }
+    val list = checks.data
     LazyColumn(
         modifier = modifier,
         contentPadding = LocalPanelScrollEnd.current,
@@ -936,7 +969,7 @@ private fun DiagnosticSection(
                 }
                 if (list == null) {
                     BasicText(
-                        stringResource(R.string.packages_loading),
+                        checks.placeholder(),
                         Modifier.padding(top = 8.dp),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
@@ -1047,10 +1080,8 @@ private fun ConfigurationSection(
     var showTokenField by remember { mutableStateOf(false) }
     val revision = apt.revision.intValue
     val scope = rememberCoroutineScope()
-    val config by produceState<DebupConfig?>(null, refreshKey, revision) {
-        value = apt.config()
-    }
-    val loaded = config
+    val configRead = debupRead(apt, refreshKey to revision) { apt.config() }
+    val loaded = configRead.data
     LazyColumn(
         modifier = modifier,
         contentPadding = LocalPanelScrollEnd.current,
@@ -1060,7 +1091,7 @@ private fun ConfigurationSection(
             SectionCard(stringResource(R.string.debup_config_info_title)) {
                 if (loaded == null) {
                     BasicText(
-                        stringResource(R.string.packages_loading),
+                        configRead.placeholder(),
                         style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small),
                     )
                 } else {

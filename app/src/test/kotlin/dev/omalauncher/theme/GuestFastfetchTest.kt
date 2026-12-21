@@ -37,7 +37,7 @@ class GuestFastfetchTest {
         assertFalse(out, "/proc/uptime" in out)
         assertTrue(out, "/ 86400 )); echo \\\"${'$'}days days\\\"\"" in out)
         assertTrue(out, "\"type\": \"uptime\",\n      \"key\": \"󱫐 Uptime\",\n      \"keyColor\": \"magenta\"\n    }" in out)
-        assertTrue(out, "\"type\": \"builtin\",\n    \"position\": \"top\",\n    \"source\": \"debian\"," in out)
+        assertTrue(out, "\"type\": \"builtin\",\n    \"position\": \"top\",\n    \"source\": \"debian_small\"," in out)
         assertFalse(out, "about.txt" in out)
     }
 

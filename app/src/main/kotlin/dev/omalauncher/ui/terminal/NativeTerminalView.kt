@@ -29,7 +29,7 @@ import dev.omalauncher.LogText
 import dev.omalauncher.system.postLinuxNotification
 import dev.omalauncher.terminal.Cells
 import dev.omalauncher.terminal.TerminalKeyboard
-import dev.omalauncher.terminal.TerminalSession
+import dev.omalauncher.terminal.InteractiveSession
 import dev.omalauncher.terminal.Vt
 import dev.omalauncher.terminal.VtEvent
 import dev.omalauncher.terminal.VtKey
@@ -47,7 +47,7 @@ class NativeTerminalView(
     context: Context,
 ) : View(context),
     KeyTarget {
-    var session: TerminalSession? = null
+    var session: InteractiveSession? = null
         set(value) {
             if (value === field) return
             field?.let {

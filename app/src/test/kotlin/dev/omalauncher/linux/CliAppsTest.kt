@@ -1,5 +1,6 @@
 package dev.omalauncher.linux
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -13,6 +14,8 @@ class CliAppsTest {
     private val rootfs get() = dir.root
 
     private val applications get() = File(rootfs, "root/.local/share/applications")
+
+    private val guestFiles by lazy { HostGuestFiles(GuestFs({ File(rootfs, it.removePrefix("/")) })) }
 
     private fun write(
         path: String,
@@ -33,7 +36,7 @@ class CliAppsTest {
         extra: String = "",
     ) = write(path, "[Desktop Entry]\nType=Application\nName=${File(path).nameWithoutExtension}\nExec=$exec\n$extra")
 
-    private fun apps() = loadLinuxApps(rootfs, applications)
+    private fun apps() = runBlocking { loadLinuxApps(guestFiles, "/root/.local/share/applications") }
 
     private fun removals() = AppRemovals(rootfs, applications).of(apps())
 
@@ -45,6 +48,12 @@ class CliAppsTest {
         assertEquals("lazygit", app.name)
         assertEquals(true, app.terminal)
         assertEquals(mapOf("lazygit" to AppRemoval.Package("lazygit")), removals())
+    }
+
+    @Test
+    fun execKeepsItsArgumentsAndDropsFieldCodes() {
+        entry("root/.local/share/applications/notes.desktop", "\"/opt/My App/notes\" --open %U")
+        assertEquals("\"/opt/My App/notes\" --open", apps().single().exec)
     }
 
     @Test
@@ -116,7 +125,8 @@ class CliAppsTest {
         for (id in listOf("btop", "cliamp")) assertTrue(id in CLI_APPS)
     }
 
-    private fun icon(id: String) = iconFile(rootfs, apps().single { it.id == id })?.relativeTo(rootfs)?.path
+    private fun icon(id: String) =
+        runBlocking { resolveLinuxIcon(guestFiles, iconPaths(loadLinuxApps(guestFiles, "/root/.local/share/applications").single { it.id == id })) }?.removePrefix("/")
 
     private fun bundled(name: String) = "root/.local/share/icons/hicolor/256x256/apps/omalauncher-$name.png".also { write(it) }
 

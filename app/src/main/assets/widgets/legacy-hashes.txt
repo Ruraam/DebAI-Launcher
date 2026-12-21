@@ -1,0 +1,4 @@
+# Stock widget versions older APKs shipped, by SHA-256 and file name: a widget
+# still byte-identical to one of them was never edited, so it can be updated.
+48a5466337a6afd4b71a276ba0eec81547da6cb76f9e7ada3a6c83fce815f64a 20-fetch.owl
+ee71aaeac167c17e458bb18ea2a4d14904af07d0cfdf7b9a1fc1117c5ff3b158 keybar.owl
