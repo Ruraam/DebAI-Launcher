@@ -7,6 +7,8 @@ on:
       - feat/linux-runtime-experimental
     paths:
       - .github/workflows/uml-probe-apk.yml
+      - scripts/uml-kernel-variant.sh
+      - patches/uml/**
       - patches/passt/passt-bionic.patch
       - patches/uml/umnet-supervisor.patch
       - guest/uml/**
@@ -67,6 +69,23 @@ jobs:
           grep -q "CONFIG_UML_NET_VECTOR=y" .config
           grep -q "CONFIG_IPV6=y" .config
           grep -E "CONFIG_STATIC_LINK=y|CONFIG_LD_SCRIPT_STATIC=y|CONFIG_UML_NET_VECTOR=y|CONFIG_IPV6=y" .config
+
+      - name: Checkout variant tooling
+        uses: actions/checkout@v4
+        with:
+          path: launcher
+          sparse-checkout: |
+            patches/uml
+            scripts/uml-kernel-variant.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Apply the K3 variant
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+          CC: ${{ runner.temp }}/clang-no-pie
+          CLANG_TARGET_FLAGS_arm64: aarch64-linux-android30
+        run: ../launcher/scripts/uml-kernel-variant.sh K3 .
 
       - name: Build bionic kernel
         working-directory: kernel
