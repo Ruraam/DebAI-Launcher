@@ -300,6 +300,11 @@ jobs:
       - name: Build libghostty-vt
         run: HOST=0 scripts/fetch-ghostty-vt.sh
 
+      - name: Build waypipe for both ends
+        run: |
+          rustup target add aarch64-linux-android aarch64-unknown-linux-gnu
+          scripts/fetch-waypipe.sh
+
       - name: Build proot into the app's jniLibs
         run: scripts/fetch-proot.sh
 
