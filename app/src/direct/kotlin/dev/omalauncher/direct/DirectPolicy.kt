@@ -46,7 +46,6 @@ internal fun parseDirectEffective(stdout: String): DirectEffective =
         uname = Regex("DIRECT_UNAME (.*)").find(stdout)?.groupValues?.get(1)?.trim(),
     )
 
-/** The reason to refuse a boot, or null when the guest really got the requested SMP, RAM and SECCOMP. */
 internal fun directEffectiveProblem(
     effective: DirectEffective,
     requestedMemoryMib: Int,
