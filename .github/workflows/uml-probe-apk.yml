@@ -329,10 +329,39 @@ jobs:
           JAVA_HOME: ${{ steps.jdk25.outputs.path }}
         run: ./gradlew :app:assembleFossDebug
 
+      - name: Assemble the direct debug APK
+        env:
+          JAVA_HOME: ${{ steps.jdk25.outputs.path }}
+        run: ./gradlew :app:assembleDirectDebug
+
+      - name: Check the direct APK's manifest and signature
+        run: |
+          apk=app/build/outputs/apk/direct/debug/app-direct-debug.apk
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          badging=$("$aapt2" dump badging "$apk")
+          echo "$badging" | grep -q "package: name='dev.debailauncher.direct'"
+          echo "$badging" | grep "uses-permission"
+          echo "$badging" | grep "launchable-activity"
+          if "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -q "android.intent.category.HOME"; then
+            echo "::error::the direct APK declares the HOME category"; exit 1
+          fi
+          "$apksigner" verify --print-certs "$apk"
+          ls -l "$apk"
+          sha256sum "$apk"
+
       - name: Upload the probe APK
         uses: actions/upload-artifact@v7
         with:
           name: debai-uml-probe-apk
           path: app/build/outputs/apk/foss/debug/app-foss-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the direct APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: debai-direct-apk
+          path: app/build/outputs/apk/direct/debug/app-direct-debug.apk
           if-no-files-found: error
           retention-days: 30
