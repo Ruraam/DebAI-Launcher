@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package dev.omalauncher.direct
 
 import android.Manifest
@@ -13,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -98,7 +102,7 @@ private fun DirectRoot(
     runtime: DirectRuntime,
     state: DirectRuntime.State,
 ) {
-    Box(Modifier.fillMaxSize().background(Bg)) {
+    Box(Modifier.fillMaxSize().background(Bg).systemBarsPadding()) {
         when {
             state.logOpen -> LogScreen(runtime, state)
             state.screen == DirectRuntime.Screen.Terminal -> TerminalScreen(runtime, state)
@@ -197,7 +201,7 @@ private fun BootScreen(
             BasicText(it, style = style(Red, 13.sp))
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
                 state.busy -> BasicText(stringResource(R.string.direct_busy), style = style(Muted, 14.sp))
                 !state.diskInstalled -> Action(stringResource(R.string.direct_install)) { runtime.requestStart() }
@@ -254,7 +258,7 @@ private fun SettingsScreen(
 
         Spacer(Modifier.height(10.dp))
         BasicText(stringResource(R.string.direct_memory), style = style(Fg, 15.sp, FontWeight.Bold))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (mib in DIRECT_MEMORY_CHOICES) {
                 Action("${mib / 1024} GiB", if (mib == state.memoryMib) Accent else Muted) { runtime.setMemory(mib) }
             }
@@ -266,7 +270,7 @@ private fun SettingsScreen(
 
         Spacer(Modifier.height(10.dp))
         BasicText(stringResource(R.string.direct_cpus), style = style(Fg, 15.sp, FontWeight.Bold))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (n in DIRECT_CPU_CHOICES) {
                 Action("$n", if (n == state.cpus) Accent else Muted) { runtime.setCpus(n) }
             }
@@ -295,7 +299,7 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (state.running) Action(stringResource(R.string.direct_stop), Red) { runtime.requestStop() }
             Action(stringResource(R.string.direct_restart), Muted) { runtime.requestRestart() }
             Action(stringResource(R.string.direct_back), Muted) { runtime.closeSettings() }
@@ -333,7 +337,7 @@ private fun RecoveryScreen(
             },
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Action(stringResource(R.string.direct_recovery_start)) { runtime.requestStart() }
             Action(stringResource(R.string.direct_log), Muted) { runtime.toggleLog() }
             Action(stringResource(R.string.direct_reset), Red) { runtime.askReset() }
@@ -355,7 +359,7 @@ private fun ErrorScreen(
         Title(stringResource(R.string.direct_error_title), Red)
         BasicText(state.error ?: stringResource(R.string.direct_error_disk), style = style(Fg, 14.sp))
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Action(stringResource(R.string.direct_retry)) { runtime.requestStart() }
             Action(stringResource(R.string.direct_log), Muted) { runtime.toggleLog() }
             Action(stringResource(R.string.direct_reset), Red) { runtime.askReset() }
@@ -371,7 +375,7 @@ private fun LogScreen(
     state: DirectRuntime.State,
 ) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Action(stringResource(R.string.direct_back), Muted) { runtime.toggleLog() }
         }
         Spacer(Modifier.height(8.dp))
@@ -393,7 +397,7 @@ private fun ResetDialog(runtime: DirectRuntime) {
         ) {
             BasicText(stringResource(R.string.direct_reset), style = style(Fg, 18.sp, FontWeight.Bold))
             BasicText(stringResource(R.string.direct_reset_question), style = style(Fg, 14.sp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Action(stringResource(R.string.direct_reset_confirm), Red) { runtime.resetDisk() }
                 Action(stringResource(R.string.direct_cancel), Muted) { runtime.cancelReset() }
             }
