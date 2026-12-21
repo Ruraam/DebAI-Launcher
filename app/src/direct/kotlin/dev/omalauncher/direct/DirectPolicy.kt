@@ -46,7 +46,6 @@ internal fun parseDirectEffective(stdout: String): DirectEffective =
         uname = Regex("DIRECT_UNAME (.*)").find(stdout)?.groupValues?.get(1)?.trim(),
     )
 
-/** The last userspace mode the UML kernel printed on its console, e.g. SECCOMP. */
 internal fun consoleUserspaceMode(lines: List<String>): String? =
     lines.mapNotNull { Regex("Userspace mode: ([A-Za-z]+)").find(it)?.groupValues?.get(1) }.lastOrNull()
 
