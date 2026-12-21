@@ -346,6 +346,12 @@ disque », le dossier `files/direct/uml` supprimé n'était pas recréé, et
 `diskDirectory()` recrée désormais le dossier à chaque usage, avec un test de
 régression.
 
+Un troisième défaut a été trouvé sur l'appareil : la session terminal directe
+construisait `Vt` sans avoir chargé `libterminal`, d'où
+`UnsatisfiedLinkError ... VtNative.create`. `attachTerminal` vérifie
+maintenant `TerminalLibrary.available` et transforme tout échec de session en
+écran « terminal terminé » au lieu de tuer l'app.
+
 ## Limites de ce lot
 
 - Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
