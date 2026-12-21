@@ -238,14 +238,19 @@ internal class DirectBoot(
         val script = """
             echo DIRECT_CPUS $(nproc)
             awk '/MemTotal/ {print "DIRECT_RAM_MIB " int(${'$'}2/1024)}' /proc/meminfo
-            echo DIRECT_MODE $(dmesg 2>/dev/null | grep -o 'Userspace mode: [A-Za-z]*' | tail -1)
+            echo DIRECT_ID $(id -u)
+            mode=$(dmesg 2>/dev/null | grep -o 'Userspace mode: [A-Za-z]*' | tail -1); rc=${'$'}?
+            echo DIRECT_MODE ${'$'}mode
+            echo DIRECT_DMESG_EXIT ${'$'}rc
             echo DIRECT_UNAME $(uname -srm)
         """.trimIndent()
         val result = client.exec(script).future.get(20, TimeUnit.SECONDS)
         result.stdout.lineSequence().filter { it.isNotBlank() }.forEach { log("guest: $it") }
         val seen = parseDirectEffective(result.stdout)
-        directEffectiveProblem(seen, memoryMib, cpus)?.let { error(it) }
-        effective = "nproc=${seen.cpus} · MemTotal=${seen.ramMib} MiB · ${seen.mode} · ${seen.uname}"
+        val console = synchronized(seenLines) { consoleUserspaceMode(seenLines.toList()) }
+        log("userspace mode: console=${console ?: "none"} guest=${seen.mode ?: "none"}")
+        directEffectiveProblem(seen, memoryMib, cpus, consoleMode = console)?.let { error(it) }
+        effective = "nproc=${seen.cpus} · MemTotal=${seen.ramMib} MiB · mode=${console ?: seen.mode} · ${seen.uname}"
     }
 
     fun shutdown(): Boolean {

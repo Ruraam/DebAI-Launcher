@@ -48,17 +48,53 @@ class DirectPolicyTest {
         assertFalse(directRamSeen(2048, 1024))
     }
 
+    private fun effective(
+        mode: String? = "Userspace mode: SECCOMP",
+        cpus: Int = 4,
+        ramMib: Int = 4064,
+    ) = DirectEffective(cpus = cpus, ramMib = ramMib, mode = mode, uname = "Linux 7.2.0 arm64")
+
     @Test
     fun aDegradedGuestIsRefusedInsteadOfPresentedAsSuccess() {
-        val good =
-            parseDirectEffective(
-                "DIRECT_CPUS 4\nDIRECT_RAM_MIB 3900\nDIRECT_MODE Userspace mode: SECCOMP\nDIRECT_UNAME Linux 7.2.0 arm64\n",
-            )
+        val good = effective()
         assertEquals(null, directEffectiveProblem(good, 4096, 4))
         assertTrue(directEffectiveProblem(good.copy(mode = "Userspace mode: PTRACE"), 4096, 4)!!.contains("PTRACE"))
         assertTrue(directEffectiveProblem(good.copy(cpus = 1), 4096, 4)!!.contains("vCPU"))
         assertTrue(directEffectiveProblem(good.copy(ramMib = 2048), 4096, 4)!!.contains("MiB"))
         assertTrue(directEffectiveProblem(good.copy(ramMib = null), 4096, 4) != null)
+    }
+
+    @Test
+    fun theRealRunIsAcceptedWhenTheConsoleProvesSeccompAndGuestDmesgIsEmpty() {
+        val guest =
+            parseDirectEffective(
+                "DIRECT_CPUS 4\nDIRECT_RAM_MIB 4064\nDIRECT_ID 0\nDIRECT_MODE\nDIRECT_DMESG_EXIT 1\n" +
+                    "DIRECT_UNAME Linux 7.2.0-rc4-g32e5e10b81d8-dirty aarch64\n",
+            )
+        val console =
+            consoleUserspaceMode(
+                listOf(
+                    "Checking that seccomp filters can be installed...OK",
+                    "Userspace mode: SECCOMP",
+                    "EXT4-fs (ubda): mounted filesystem",
+                ),
+            )
+        assertEquals("SECCOMP", console)
+        assertEquals(null, directEffectiveProblem(guest, 4096, 4, consoleMode = console))
+    }
+
+    @Test
+    fun aPtraceConsoleIsRefusedEvenIfTheGuestProbeSaysSeccomp() {
+        val console = consoleUserspaceMode(listOf("Userspace mode: PTRACE"))
+        assertEquals("PTRACE", console)
+        val problem = directEffectiveProblem(effective(), 4096, 4, consoleMode = console)
+        assertTrue(problem!!.contains("degraded"))
+    }
+
+    @Test
+    fun noModeProofAtAllIsRefusedAsUnproven() {
+        val problem = directEffectiveProblem(effective(mode = null), 4096, 4, consoleMode = null)
+        assertTrue(problem!!.contains("not proven"))
     }
 
     @Test

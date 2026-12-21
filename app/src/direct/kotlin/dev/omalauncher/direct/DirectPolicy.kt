@@ -46,18 +46,30 @@ internal fun parseDirectEffective(stdout: String): DirectEffective =
         uname = Regex("DIRECT_UNAME (.*)").find(stdout)?.groupValues?.get(1)?.trim(),
     )
 
+/** The last userspace mode the UML kernel printed on its console, e.g. SECCOMP. */
+internal fun consoleUserspaceMode(lines: List<String>): String? =
+    lines.mapNotNull { Regex("Userspace mode: ([A-Za-z]+)").find(it)?.groupValues?.get(1) }.lastOrNull()
+
+private fun modeName(mode: String?): String? =
+    mode?.substringAfter("Userspace mode:")?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+
 internal fun directEffectiveProblem(
     effective: DirectEffective,
     requestedMemoryMib: Int,
     requestedCpus: Int,
-): String? =
-    when {
-        effective.cpus != requestedCpus -> "Effective vCPU ${effective.cpus}, asked for $requestedCpus"
-        effective.ramMib == null || !directRamSeen(requestedMemoryMib, effective.ramMib) ->
-            "Guest sees ${effective.ramMib} MiB, asked for $requestedMemoryMib MiB"
-        effective.mode != "Userspace mode: SECCOMP" -> "Effective userspace mode '${effective.mode}', not SECCOMP"
-        else -> null
+    consoleMode: String? = null,
+): String? {
+    if (effective.cpus != requestedCpus) return "Effective vCPU ${effective.cpus}, asked for $requestedCpus"
+    if (effective.ramMib == null || !directRamSeen(requestedMemoryMib, effective.ramMib)) {
+        return "Guest sees ${effective.ramMib} MiB, asked for $requestedMemoryMib MiB"
     }
+    val modes = listOfNotNull(modeName(consoleMode), modeName(effective.mode))
+    return when {
+        "PTRACE" in modes -> "Proven degraded userspace mode: PTRACE, not SECCOMP"
+        "SECCOMP" in modes -> null
+        else -> "Userspace mode not proven: console='${consoleMode ?: "none"}' guest='${effective.mode ?: "none"}'"
+    }
+}
 
 internal fun directSystemState(cleanStop: Boolean, ext4Clean: Boolean): String =
     when {
