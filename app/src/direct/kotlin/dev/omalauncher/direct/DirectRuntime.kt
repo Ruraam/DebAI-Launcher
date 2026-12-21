@@ -249,6 +249,8 @@ internal class DirectRuntime private constructor(
             if (boot === session && _state.value.phase == Phase.Ready) {
                 log("UML process ended unexpectedly")
                 terminal = null
+                boot = null
+                umlRuntime.finish(failed = true)
                 _state.update { it.copy(screen = Screen.Recovery, phase = Phase.Recovery, terminalExited = true) }
                 DirectService.stop(context)
             }
