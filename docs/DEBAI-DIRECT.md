@@ -280,6 +280,44 @@ Aucun résultat matériel n'est affirmé avant cette table.
   813 directs, 1 échec chacun (`CommentPolicyTest`), 1 sauté ; le run vert
   repasse les mêmes suites sans échec.
 
+## Checklist matérielle du 21 décembre 2026 (S24+)
+
+APK installé : `app-direct-debug.apk`, 66 105 198 octets, SHA-256
+`8b9f7dad…41a547`, certificat `3a5ebf4c…56b02f2`, package
+`dev.debailauncher.direct` 1.22.0-direct (artefact CI du run vert
+`50805414097`, tête de code `05c77cb3`). Taille, SHA-256 et certificat
+revérifiés avant installation ; installation `adb install` réussie.
+
+| Étape | Verdict | Sortie brute |
+|---|---|---|
+| 1. Coexistence | **VERT** | `pm list packages` : `dev.debailauncher` et `dev.debailauncher.direct` ; les candidats HOME (Samsung, bmorph, dev.debailauncher, xclipseexp, FallbackHome) ne contiennent pas Direct ; permissions demandées identiques au dump (`INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, permission signature androidx) |
+| 2. Premier boot | **ROUGE** | Disque installé : manifeste signé v1, SHA-256 compressé `3fc867da…c23ed`, taille brute 1 073 741 824 octets (1024 MiB), publication atomique dans `files/direct/uml` ; écran de boot honnête (K3-4, 4096 MiB, 4 vCPU, SECCOMP, progression, journal) ; **pas d'arrivée au shell** : le contrôle effectif refuse |
+| 3. Valeurs effectives | **PARTIEL** | Ligne noyau `mem=4096M ncpus=4 seccomp=on` ; invité : `DIRECT_CPUS 4`, `DIRECT_RAM_MIB 4064`, `DIRECT_UNAME Linux 7.2.0-rc4-g32e5e10b81d8-dirty aarch64` ; la console noyau imprime `Userspace mode: SECCOMP`, mais `dmesg` dans l'invité ne rend rien : `DIRECT_MODE` vide, donc l'app refuse. Aucun repli ptrace observé, aucun boot dégradé présenté comme réussi |
+| 4. Réseau et paquets | **NON EXÉCUTÉ** | bloqué par l'étape 2 |
+| 5. Disque | **NON EXÉCUTÉ** | bloqué ; taille installée 1024 MiB constatée |
+| 6. Arrêt par notification, persistance | **NON EXÉCUTÉ** | bloqué |
+| 7. Arrêt par réglages, retour | **NON EXÉCUTÉ** | bloqué |
+| 8. Arrêt non propre simulé | **NON EXÉCUTÉ** | bloqué |
+| 9. Retour au launcher | **VERT pour les gardes** | les deux paquets restent installés ; processus PRoot et OpenCode des PIDs 6621/6625/6659/7180 toujours vivants ; préférences `uml.xml` : `onDemand=false`, `cleanStop=true` (PRoot) ; disque du launcher `files/uml-probe` intact, propriétaire `u0_a356`, horodatages antérieurs au run |
+
+Arrêt observé après l'échec : `supervisor stop acknowledged`,
+`UML_SUPERVISOR_REAPED`, `UML_TASKS_DRAINED`, `UML_READ_ONLY`,
+`shutdown: verified clean (ext4 clean, exit 0)`.
+
+Défauts d'écran constatés : la barre d'état reste visible et le titre passe
+dessous ; dans l'écran d'erreur, « Réinitialiser le disque » est écrasé
+verticalement sur le bord droit.
+
+Aucune garde n'est cassée : launcher non remplacé, sessions intactes, disque
+du launcher non touché, aucun repli ptrace ou 1 vCPU présenté comme réussi,
+aucune boucle de boot (l'app reste sur l'écran d'erreur).
+
+Plus petit correctif suivant : lire le mode depuis la ligne console noyau déjà
+capturée côté hôte (elle affiche SECCOMP) au lieu du `dmesg` invité, et
+journaliser `id` ainsi que le code de sortie de `dmesg` pour expliquer le vide.
+Il faut une nouvelle APK, donc une nouvelle autorisation ; la checklist
+reprendrait à l'étape 2.
+
 ## Limites de ce lot
 
 - Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
