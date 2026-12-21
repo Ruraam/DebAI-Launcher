@@ -172,10 +172,10 @@ ANDROID_HOME=/opt/android-sdk ./gradlew -Pandroid.aapt2FromMavenOverride=/tmp/bi
 
 | Artefact | Taille | SHA-256 |
 |---|---|---|
-| `app-direct-debug.apk` | **54 605 934 octets** | `bc6d7349b8e4b09f1208a283991418dac5ddde6d8a5b1a70633c1cfcd790fd37` |
+| `app-direct-debug.apk` | **54 605 966 octets** | `50d87640a978a95b41ee12a0dcdb31014e0a1986933ff5e4419f2cf8160dd871` |
 | `app-foss-debug.apk` (même arbre, mêmes entrées natives) | 53 127 988 octets | `c5de319e05bc8b04bd44f6bfb68c4d648be9a2170659da826494a8e229f0a755` |
 
-L'APK direct est **1 477 946 octets plus gros** (+2,8 %) que l'APK launcher :
+L'APK direct est **1 477 978 octets plus gros** (+2,8 %) que l'APK launcher :
 le retrait des composantes du manifeste ne retire ni code ni ressources. Tout
 le code du launcher reste embarqué mais désactivé (seule `DirectActivity` est
 lancée), plus les ressources directes. Aucune baisse de taille n'est
@@ -218,6 +218,22 @@ avec libghostty-vt.
 | 12 | « Démarrer quand même », puis réinitialisation | journal rejoué, réinstallation propre |
 
 Aucun résultat matériel n'est affirmé avant cette table.
+
+## Vérifications locales (21 décembre 2026)
+
+- `:owl:test` : 266 tests, 0 échec, 0 sauté.
+- `:app:testFossDebugUnitTest` : 808 tests, 1 échec, 1 sauté. L'échec est
+  `WebSocketConnectTest.fallsBackQuickly` : dans cet environnement, la
+  connexion vers 192.0.2.1 reste bloquée au lieu d'être refusée. Il échoue de
+  la même façon sur `c9689f45`. `TerminalSessionTest.typesAndPressesKeys`
+  échoue parfois sous la charge de la suite complète (2 échecs sur le run de
+  référence) et passe quand on le relance seul.
+- `:app:testDirectDebugUnitTest` : 812 tests, 2 échecs (les deux précédents),
+  1 sauté.
+- `:app:lintDirectDebug`, `:app:lintFossDebug`, `:app:lintPlayDebug` : verts.
+- `scripts/test-uml-supervisor.py` : vert.
+- Manifeste fusionné `fossDebug` : diff vide avec `c9689f45`.
+- La CI GitHub distante n'a pas été lancée.
 
 ## Limites de ce lot
 
