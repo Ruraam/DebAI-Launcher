@@ -203,23 +203,21 @@ d'arrêt par notification et par réglages, et la vraie sortie du processus UML.
 
 ## D4 - APK de qualification
 
-Construit dans cet environnement avec :
+L'APK de référence vient du workflow « UML probe APK » exécuté sur la tête
+`05c77cb3` (run `50805414097`, vert) : keystore debug persistant, vraie AAR
+sherpa et binaires UML construits par le workflow. Aucun artefact
+reconstitué localement n'est présenté comme l'artefact de qualification.
 
-```sh
-ANDROID_HOME=/opt/android-sdk ./gradlew -Pandroid.aapt2FromMavenOverride=/tmp/bin/aapt2 \
-  :app:assembleDirectDebug
-```
-
-| Artefact | Taille | SHA-256 |
+| Artefact du même run | Taille | SHA-256 |
 |---|---|---|
-| `app-direct-debug.apk` | **64 472 015 octets** | `ba329324a9dd59bd6349631f4187068bcebceb6d44708c430efea69d4658d1b2` |
-| `app-foss-debug.apk` (même arbre, mêmes entrées natives) | 64 236 958 octets | `517ce7333f35be5d0cc9f1d4d48c6f9b002ec29ee4e7056a2886f474b6612d21` |
+| `app-direct-debug.apk` | **66 105 198 octets** | `8b9f7dadcd52110accb6f3e9693465baaca059ab853a866cd1b2bb7ecf41a547` |
+| `app-foss-debug.apk` (probe) | 65 867 617 octets | `4d6664c60b400037cc575421419e86d1b88d2056037a87a830289fa65f7b747e` |
 
-L'APK direct est **235 057 octets plus gros** (+0,37 %) que l'APK launcher :
-le retrait des composantes du manifeste ne retire ni code ni ressources. Tout
-le code du launcher reste embarqué mais désactivé (seule `DirectActivity` est
-lancée), plus les ressources directes. Aucune baisse de taille n'est
-revendiquée.
+L'APK direct est **237 581 octets plus gros** (+0,36 %) que l'APK probe du
+même run : le retrait des composantes du manifeste ne retire ni code ni
+ressources. Tout le code du launcher reste embarqué mais désactivé (seule
+`DirectActivity` est lancée), plus les ressources directes. Aucune baisse de
+taille n'est revendiquée.
 
 Manifeste de l'artefact direct (`aapt2 dump`) :
 
@@ -227,18 +225,19 @@ Manifeste de l'artefact direct (`aapt2 dump`) :
 - permissions : `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`,
   `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`,
   `dev.debailauncher.direct.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` ;
-- une seule activité lançable : `dev.omalauncher.direct.DirectActivity` ;
+- une seule activité lançable : `dev.omalauncher.direct.DirectActivity`, et un
+  seul service : `dev.omalauncher.direct.DirectService` ;
 - **zéro** occurrence de `android.intent.category.HOME` dans l'APK.
 
-Signature : clé debug locale `d4468b8f…b971395`. Le keystore debug persistant
-des APK de test précédentes (certificat `3a5ebf4c…`) est un secret CI absent de
-cet environnement : cet APK ne s'installera pas par-dessus l'APK de test
-précédente sans désinstallation, ou doit être resigné avec la clé persistante
-avant l'installation.
+Signature : certificat debug persistant
+`3a5ebf4cbaea6348b949fa317b4ff3fc91bdc05210d48f14e3af2f49d56b02f2`, le même
+que l'APK de test précédente : mise à jour par-dessus sans désinstallation.
 
-L'APK embarque les morceaux UML du probe K3 (libuml, libumlstub, libumlrun,
-libumnet, libumpasst, supervisor.deb, init.deb) et `libterminal` construit
-avec libghostty-vt.
+Ce qui reste embarqué mais désactivé dans cet APK : les 19 bibliothèques
+natives (dont `libuml.so` 9 169 320 octets, `libsherpa-onnx-jni.so`,
+`libonnxruntime.so`, `libterminal.so`, mais aussi `libproot.so` et
+`libfastpath.so`), le `rootfs.ext4` busybox de 16 MiB, et tout le code du
+launcher. Le direct n'utilise ni PRoot, ni la voix, ni le rootfs busybox.
 
 ### Checklist matérielle (après autorisation de Rom)
 
@@ -274,17 +273,18 @@ Aucun résultat matériel n'est affirmé avant cette table.
 - `:app:lintDirectDebug`, `:app:lintFossDebug`, `:app:lintPlayDebug` : verts.
 - `scripts/test-uml-supervisor.py` : vert.
 - Manifeste fusionné `fossDebug` : diff vide avec `c9689f45`.
-- La CI GitHub distante n'a pas été lancée.
+- CI distante sur `05c77cb3` : `ci` vert (run `50803081357`, 13 min 03 s) et
+  « UML probe APK » vert (run `50805414097`, 15 min 30 s). Le premier run CI
+  (`50801029285`) était rouge sur `CommentPolicyTest`, corrigé depuis. Gradle
+  n'imprime les compteurs qu'en échec : ce run rouge donnait 808 tests foss et
+  813 directs, 1 échec chacun (`CommentPolicyTest`), 1 sauté ; le run vert
+  repasse les mêmes suites sans échec.
 
 ## Limites de ce lot
 
 - Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
-- L'APK n'est pas signé avec la clé persistante des APK de test précédentes.
-- L'APK a été assemblé dans cet environnement avec des entrées reconstituées :
-  SDK Android téléchargé, `aapt2` x86_64 exécuté sous qemu, morceaux UML du
-  probe K3, et un AAR sherpa de compilation (classes factices, bibliothèques
-  natives du probe) car la vraie AAR ne se construit pas ici. Le direct
-  n'utilise pas la voix ; un build CI avec la vraie AAR reste la référence.
+- Le rapport matériel complet de l'étape 5 reste dû ; cette séquence n'est pas
+  close.
 - L'APK direct contient encore tout le code du launcher ; seule l'entrée
   (manifeste + activité) est directe. L'extraction en module partagé est hors
   périmètre.
@@ -295,5 +295,5 @@ Aucun résultat matériel n'est affirmé avant cette table.
   ajoutés.
 - L'agrandissement du disque réutilise le mécanisme du probe (démarrage de
   maintenance hors ligne) ; il n'a pas été rejoué sur l'appareil.
-- La CI GitHub distante n'a pas été lancée depuis ce lot ; les équivalents
-  locaux sont dans le rapport de session.
+- La CI distante est passée (ci et UML probe) sur la tête `05c77cb3` ; elle ne
+  remplace pas la checklist matérielle.
