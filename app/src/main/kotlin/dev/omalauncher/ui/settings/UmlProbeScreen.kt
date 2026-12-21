@@ -501,7 +501,7 @@ private fun hostPssDebug(): String {
     return tokens.take(10).joinToString(" | ").ifEmpty { "none" }
 }
 
-private fun shutdown(debian: Boolean) =
+internal fun shutdown(debian: Boolean) =
     if (debian) {
         "sync\nmount -n -o remount,ro /dev/ubda / && echo UML_READ_ONLY\n" +
             "perl -e 'syscall(142,0xfee1dead,0x28121969,0x4321fedc,0); die \"poweroff failed\"'\n"
@@ -866,7 +866,7 @@ private fun awaitSeen(seen: List<String>, marker: String, seconds: Long): Boolea
     return markerEmitted(seen, marker)
 }
 
-private fun runBackendStages(
+internal fun runBackendStages(
     backend: UmlBackend,
     proc: Process,
     seen: List<String>,

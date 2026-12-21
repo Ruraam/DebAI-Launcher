@@ -13,7 +13,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        MeshKernels.kernel = NativeMeshKernel
+        if (BuildConfig.FLAVOR != "direct") MeshKernels.kernel = NativeMeshKernel
     }
 
     override fun attachBaseContext(base: Context) {

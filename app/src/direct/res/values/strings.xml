@@ -1,4 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="direct_app_name">DebAI Direct</string>
+    <string name="direct_app_name" translatable="false">DebAI Direct</string>
+    <string name="direct_boot_subtitle" translatable="false">Debian UML terminal, without the launcher.</string>
+    <string name="direct_kernel" translatable="false">Kernel</string>
+    <string name="direct_memory" translatable="false">RAM</string>
+    <string name="direct_cpus" translatable="false">vCPU</string>
+    <string name="direct_mode" translatable="false">Mode</string>
+    <string name="direct_seccomp" translatable="false">SECCOMP</string>
+    <string name="direct_fixed" translatable="false">fixed in this build</string>
+    <string name="direct_disk" translatable="false">Disk</string>
+    <string name="direct_disk_size" translatable="false">%1$s total · %2$s used</string>
+    <string name="direct_disk_missing" translatable="false">not installed</string>
+    <string name="direct_effective" translatable="false">Effective in the guest</string>
+    <string name="direct_busy" translatable="false">Working…</string>
+    <string name="direct_install" translatable="false">Install Debian</string>
+    <string name="direct_start" translatable="false">Start Debian</string>
+    <string name="direct_stop" translatable="false">Stop Debian cleanly</string>
+    <string name="direct_stop_debian" translatable="false">Stop Debian</string>
+    <string name="direct_restart" translatable="false">Restart</string>
+    <string name="direct_settings" translatable="false">Settings</string>
+    <string name="direct_settings_title" translatable="false">DebAI Direct settings</string>
+    <string name="direct_log" translatable="false">Boot log</string>
+    <string name="direct_back" translatable="false">Back</string>
+    <string name="direct_recovery" translatable="false">Recovery</string>
+    <string name="direct_recovery_title" translatable="false">Debian did not stop cleanly</string>
+    <string name="direct_recovery_body" translatable="false">The previous session ended without a verified clean shutdown. Starting again replays the ext4 journal. The app never boots in a loop by itself: choose what happens next.</string>
+    <string name="direct_recovery_start" translatable="false">Start anyway</string>
+    <string name="direct_state" translatable="false">State</string>
+    <string name="direct_error_title" translatable="false">Debian could not start</string>
+    <string name="direct_error_disk" translatable="false">The Debian disk is unreadable.</string>
+    <string name="direct_retry" translatable="false">Retry</string>
+    <string name="direct_no_fallback" translatable="false">No ptrace fallback: a failure is shown with its log, never a degraded boot presented as success.</string>
+    <string name="direct_active" translatable="false">active</string>
+    <string name="direct_next_boot" translatable="false">applied at the next start</string>
+    <string name="direct_disk_grow" translatable="false">Grow the disk to %1$d GiB</string>
+    <string name="direct_disk_grow_running" translatable="false">Stop Debian before growing the disk.</string>
+    <string name="direct_disk_growing" translatable="false">Growing the disk…</string>
+    <string name="direct_terminal_exited" translatable="false">The shell ended.</string>
+    <string name="direct_new_terminal" translatable="false">New terminal</string>
+    <string name="direct_reset" translatable="false">Reset the disk</string>
+    <string name="direct_reset_question" translatable="false">Delete this app\'s Debian disk and install it again? The launcher\'s disk is not touched.</string>
+    <string name="direct_reset_confirm" translatable="false">Delete and reinstall</string>
+    <string name="direct_cancel" translatable="false">Cancel</string>
+    <string name="direct_notification_channel" translatable="false">Debian session</string>
+    <string name="direct_notification_booting" translatable="false">Debian is starting</string>
+    <string name="direct_notification_running" translatable="false">Debian is running</string>
+    <string name="direct_notification_stopping" translatable="false">Debian is stopping</string>
 </resources>
