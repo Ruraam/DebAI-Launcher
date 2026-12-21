@@ -36,15 +36,13 @@ struct Hdr {
     flags: u32,
     slot: u32,
     sg_count: u32,
-    generation: u32,
-    _pad: u32,
     size: u64,
     seed: u64,
     seq: u64,
 }
 
 impl Hdr {
-    const SIZE: usize = 56;
+    const SIZE: usize = 48;
 
     fn parse(b: &[u8]) -> Option<Self> {
         if b.len() < Self::SIZE {
@@ -57,11 +55,9 @@ impl Hdr {
             flags: u32::from_ne_bytes(b[12..16].try_into().ok()?),
             slot: u32::from_ne_bytes(b[16..20].try_into().ok()?),
             sg_count: u32::from_ne_bytes(b[20..24].try_into().ok()?),
-            generation: u32::from_ne_bytes(b[24..28].try_into().ok()?),
-            _pad: 0,
-            size: u64::from_ne_bytes(b[32..40].try_into().ok()?),
-            seed: u64::from_ne_bytes(b[40..48].try_into().ok()?),
-            seq: u64::from_ne_bytes(b[48..56].try_into().ok()?),
+            size: u64::from_ne_bytes(b[24..32].try_into().ok()?),
+            seed: u64::from_ne_bytes(b[32..40].try_into().ok()?),
+            seq: u64::from_ne_bytes(b[40..48].try_into().ok()?),
         })
     }
 }
@@ -105,7 +101,7 @@ struct Stats {
 
 struct Backend {
     mem: GuestMemoryAtomic<GuestMemoryMmap>,
-    slots: HashMap<u32, (u32, bool)>,
+    slots: HashMap<u32, bool>,
     stats: Stats,
     acked: u64,
     event_idx: bool,
@@ -192,13 +188,6 @@ impl Backend {
             self.stats.rejects += 1;
             return Done::new(STATUS_SG, hdr.seq);
         }
-        match self.slots.get(&hdr.slot) {
-            Some(&(g, alive)) if hdr.generation < g || (hdr.generation == g && !alive) => {
-                self.stats.rejects += 1;
-                return Done::new(STATUS_SLOT, hdr.seq);
-            }
-            _ => {}
-        }
         let mem = self.mem.memory();
         let mut ranges = Vec::with_capacity(hdr.sg_count as usize);
         let mut total = 0u64;
@@ -219,9 +208,7 @@ impl Backend {
             return Done::new(STATUS_RANGE, hdr.seq);
         }
         if hdr.cmd == CMD_DESTROY {
-            if let Some(entry) = self.slots.get_mut(&hdr.slot) {
-                entry.1 = false;
-            }
+            self.slots.remove(&hdr.slot);
             return Done::new(STATUS_OK, hdr.seq);
         }
         if hdr.cmd != CMD_READ && hdr.cmd != CMD_WRITE {
@@ -251,7 +238,7 @@ impl Backend {
             base += n;
             left -= n;
         }
-        self.slots.insert(hdr.slot, (hdr.generation, true));
+        self.slots.insert(hdr.slot, true);
         self.stats.msgs += 1;
         self.stats.bytes += wanted;
         if self.stats.msgs % 1000 == 0 {
