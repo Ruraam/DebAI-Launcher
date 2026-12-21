@@ -46,7 +46,6 @@ android {
             isDefault = true
         }
         create("play") { dimension = "store" }
-        // A standalone Debian UML terminal, next to the launcher rather than replacing it.
         create("direct") {
             dimension = "store"
             applicationIdSuffix = ".direct"
