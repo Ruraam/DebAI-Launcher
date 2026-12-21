@@ -13,6 +13,7 @@ import dev.omalauncher.linux.ext4Usage
 import dev.omalauncher.linux.validateUmlDisk
 import dev.omalauncher.terminal.BackendTerminalSession
 import dev.omalauncher.terminal.InteractiveSession
+import dev.omalauncher.terminal.TerminalLibrary
 import dev.omalauncher.ui.settings.growUmlStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -333,23 +334,34 @@ internal class DirectRuntime private constructor(
     ): InteractiveSession? {
         lastGrid = intArrayOf(cols, rows, cellWidth, cellHeight)
         terminal?.let { return it }
+        if (!TerminalLibrary.available) {
+            log("terminal library unavailable")
+            _state.update { it.copy(terminalExited = true) }
+            return null
+        }
         val backend = boot?.backend() ?: return null
         val session =
-            BackendTerminalSession(
-                backend,
-                null,
-                cols,
-                rows,
-                cellWidth,
-                cellHeight,
-                onExit = { code ->
-                    main.post {
-                        terminal = null
-                        log("terminal exited with $code")
-                        _state.update { it.copy(terminalExited = true, terminalEpoch = it.terminalEpoch + 1) }
-                    }
-                },
-            )
+            runCatching {
+                BackendTerminalSession(
+                    backend,
+                    null,
+                    cols,
+                    rows,
+                    cellWidth,
+                    cellHeight,
+                    onExit = { code ->
+                        main.post {
+                            terminal = null
+                            log("terminal exited with $code")
+                            _state.update { it.copy(terminalExited = true, terminalEpoch = it.terminalEpoch + 1) }
+                        }
+                    },
+                )
+            }.getOrElse {
+                log("terminal failed: ${it.stackTraceToString()}")
+                _state.update { state -> state.copy(terminalExited = true) }
+                return null
+            }
         terminal = session
         return session
     }
