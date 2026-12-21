@@ -49,7 +49,9 @@ internal class DirectWaypipe(
         File(hostfs, "waypipe").setExecutable(true)
 
         val clientSocket = File(dir, "waypipe-client.sock").apply { delete() }
+        log("waypipe: client socket=${clientSocket.path} display=${compositor.path}")
         val process = ProcessBuilder(waypipe.absolutePath, "--socket", clientSocket.absolutePath, "client")
+            .directory(dir)
             .redirectErrorStream(true)
             .apply {
                 environment().apply {

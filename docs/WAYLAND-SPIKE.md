@@ -113,6 +113,27 @@ Aucune écoute Wi-Fi ou 5G.
 
 Résultat matériel : à compléter sur l'APK de la branche.
 
+## Protocole S2 (accepté)
+
+- 1440×3120, 60 Hz, 60 s, au moins 600 images, 5 runs, protocole écrit avant
+  les mesures.
+- Seuils figés : latence transport médiane < 50 ms ; p99 < 100 ms ; CPU au
+  repos < 5 % d'un cœur ; CPU hôte sous charge < 50 % ; RAM supplémentaire
+  totale < 300 Mio ; arrêt propre avec fenêtre ouverte < 10 s.
+- La latence réelle entrée → affichage reste **NON MESURÉE** sans
+  instrumentation adaptée ; elle ne sera pas confondue avec la latence du
+  transport.
+- Mesures en plus : débit graphique en usage normal, débit en défilement
+  continu, images perdues, blocages, accumulation de buffers, taille APK
+  avant/après, occupation disque avant/après, paquets ajoutés et leur taille.
+- CPU/RAM : côté Android, waypipe + processus UML ; côté invité, `/proc/stat`
+  et `free`, rapportés séparément, jamais additionnés.
+- Si le natif est insuffisant, comparaison 1080p sans modifier les seuils ni
+  masquer les résultats natifs.
+- Méthode de latence transport : un client Wayland de test horodate des
+  allers-retours `wl_display.sync` (RTT) sur au moins 600 échantillons ; RTT,
+  RTT/2 et médiane/p99 sont rapportés avec cette méthode.
+
 ## Hors périmètre
 
 GPU, ULPM/LPK, bureau complet, audio, presse-papiers, glisser-déposer,
