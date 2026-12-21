@@ -318,6 +318,27 @@ journaliser `id` ainsi que le code de sortie de `dmesg` pour expliquer le vide.
 Il faut une nouvelle APK, donc une nouvelle autorisation ; la checklist
 reprendrait à l'étape 2.
 
+## Correctif du 21 décembre 2026
+
+Le mode utilisateur effectif est désormais lu sur la ligne
+« Userspace mode: … » que le noyau UML imprime sur la console, capturée
+côté hôte dans `seenLines`. La sonde invitée (`dmesg`, `id`, code de sortie)
+reste exécutée et journalisée en contre-épreuve, mais son absence ne refuse
+plus un boot que la console prouve en SECCOMP.
+
+Le refus reste fail-closed et distingue les deux cas :
+`Proven degraded userspace mode: PTRACE, not SECCOMP` si la console ou
+l'invité annonce PTRACE, et `Userspace mode not proven: console='…'
+guest='…'` si aucune source ne prouve SECCOMP.
+
+Tests de régression (`DirectPolicyTest`) avec la sortie réelle du S24+ :
+`DIRECT_MODE` vide + console `Userspace mode: SECCOMP` = accepté ; console
+`PTRACE` = refusé ; aucune ligne = refusé « not proven ».
+
+Écran : les rangées de boutons passent en `FlowRow` (plus de bouton écrasé
+verticalement) et la racine Direct prend `systemBarsPadding()`, donc le titre
+ne passe plus sous la barre d'état même quand Android la réaffiche.
+
 ## Limites de ce lot
 
 - Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
