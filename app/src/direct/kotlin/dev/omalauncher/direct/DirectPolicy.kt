@@ -1,5 +1,7 @@
 package dev.omalauncher.direct
 
+import java.io.File
+
 internal const val DIRECT_KERNEL_LABEL = "K3-4"
 internal const val DIRECT_MEMORY_DEFAULT = 4096
 internal val DIRECT_MEMORY_CHOICES = listOf(2048, 4096)
@@ -13,6 +15,8 @@ internal fun directMemoryChoice(saved: Int?): Int =
 
 internal fun directCpuChoice(saved: Int?): Int =
     saved?.takeIf { it in DIRECT_CPU_CHOICES } ?: DIRECT_CPU_DEFAULT
+
+internal fun diskDirectory(base: File): File = File(base, "direct/uml").apply { mkdirs() }
 
 internal enum class DirectLaunch { Provision, Boot, Recovery, Error }
 

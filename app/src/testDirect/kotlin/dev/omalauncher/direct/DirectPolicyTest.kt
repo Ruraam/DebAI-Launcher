@@ -3,9 +3,24 @@ package dev.omalauncher.direct
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class DirectPolicyTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun theDiskDirectoryComesBackAfterAReset() {
+        val base = folder.newFolder()
+        val dir = diskDirectory(base)
+        assertTrue(dir.isDirectory)
+        dir.deleteRecursively()
+        assertFalse(dir.exists())
+        assertEquals(dir, diskDirectory(base))
+        assertTrue(dir.isDirectory)
+    }
+
     @Test
     fun defaultsAreTheQualifiedOnes() {
         assertEquals(4096, directMemoryChoice(null))

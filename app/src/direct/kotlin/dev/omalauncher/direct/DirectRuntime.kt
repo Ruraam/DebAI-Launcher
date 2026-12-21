@@ -63,7 +63,7 @@ internal class DirectRuntime private constructor(
 
     private val prefs = context.getSharedPreferences("direct", Context.MODE_PRIVATE)
 
-    private val dir = File(context.filesDir, "direct/uml")
+    private val dir = diskDirectory(context.filesDir)
     private val logFile = File(context.filesDir, "direct/boot.log")
 
     private val _state =
@@ -118,7 +118,7 @@ internal class DirectRuntime private constructor(
         _state.update { it.copy(log = (it.log + line).takeLast(MAX_LOG_LINES)) }
     }
 
-    private fun disk() = UmlDisk(dir, audit = { event -> log("disk $event") }) { phase, done, total ->
+    private fun disk() = UmlDisk(dir.apply { mkdirs() }, audit = { event -> log("disk $event") }) { phase, done, total ->
         if (done == total || done - lastTick >= 1048576L) {
             lastTick = done
             _state.update { it.copy(diskProgress = done to total) }
@@ -292,6 +292,7 @@ internal class DirectRuntime private constructor(
             log("disk reset requested")
             prefs.edit().putBoolean(RUNNING, false).commit()
             runCatching { dir.deleteRecursively() }
+            dir.mkdirs()
             lastTick = 0
             refreshDisk()
             _state.update { it.copy(screen = Screen.Boot, phase = Phase.Idle, confirmReset = false, error = null, diskProgress = null) }
