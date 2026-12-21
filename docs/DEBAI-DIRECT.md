@@ -7,6 +7,11 @@ Aucun PRoot, aucun Wayland, aucun widget, aucune voix, aucun thème.
 Ce lot livre l'APK de qualification et le protocole matériel. Il n'installe
 rien sur le S24+ : Rom autorise l'installation et la validation séparément.
 
+La séquence de l'étape 5 n'est pas close ici : le rapport matériel complet en
+6 étapes n'a pas été livré dans cet environnement, et je ne le déclare pas
+terminé par absence de trace. Il reste dû. Aucune installation Direct avant
+l'arbitrage de Rom.
+
 ## Point de départ
 
 - Dépôt `Ruraam/DebAI-Launcher`, branche `feat/linux-runtime-experimental`.
@@ -104,6 +109,13 @@ utilisateur effectif et `uname`, et refuse la session si le vCPU demandé, la
 RAM (à 10 % près) ou SECCOMP ne correspondent pas. L'écran d'erreur montre le
 journal.
 
+Prouvé sans matériel : la ligne de commande noyau construite est journalisée
+avec les valeurs exactes (`mem=…M ncpus=… seccomp=on`), et
+`directEffectiveProblem` est testé : une sortie invitée en mode PTRACE, avec
+1 vCPU ou avec une RAM inférieure à 90 % de la demande est refusée
+(`DirectPolicyTest`). Ce qui attend le matériel : la sortie réelle de
+`dmesg` et de `/proc/meminfo` sur le S24+.
+
 ### Disque
 
 - Répertoire privé : `filesDir/direct/uml` ; rien n'est lu, migré ou partagé
@@ -112,9 +124,21 @@ journal.
   existant `UmlDisk` (image signée ECDSA, manifeste vérifié, SHA-256 vérifié),
   avec progression et reprise du fichier `.part` après échec.
 - Taille par défaut : celle du disque UML actuel du launcher, **1024 MiB**
-  (`scripts/build-uml-image.sh`, `truncate -s 1024M`).
-- L'agrandissement hors ligne reprend `UmlGrowth` (copie, vérification ext4,
-  sauvegarde) et n'est proposé que Debian arrêtée.
+  (`scripts/build-uml-image.sh`, `truncate -s 1024M`). Le rootfs PRoot du
+  launcher, lui, n'a pas de taille fixe : c'est un répertoire. Le seul disque
+  de taille fixe est l'image UML ; il n'y a donc pas d'autre « taille par
+  défaut du launcher » à reprendre, et je n'en ai pas inventé.
+- Au premier boot, l'utilisateur obtient cette image ext4 de 1 Gio, avec son
+  contenu Debian déjà installé. L'espace libre réel est celui qu'ext4
+  rapporte (`ext4Usage`) et que les réglages affichent (total / utilisé). Il
+  n'y a **aucun agrandissement automatique** : la croissance est un réglage
+  manuel, proposé seulement Debian arrêtée.
+- Rôle exact de `UmlGrowth` hors ligne : il démarre une fois le disque arrêté
+  en maintenance, vérifie l'ext4, installe `e2fsprogs` dans une copie si
+  besoin, copie le disque en sparse vers un fichier plus grand, redimensionne
+  la copie via `/dev/ubdb`, vérifie l'ext4, garde une sauvegarde SHA-256 de
+  l'original puis remplace atomiquement. Les choix vont de 2 à 64 Gio ; le
+  panneau direct propose la prochaine taille disponible.
 
 ### Contenu invité réellement préinstallé
 
@@ -154,12 +178,28 @@ RAM 2/4 GiB, vCPU 1/2/4, arrêt propre, redémarrage, agrandissement du disque,
 
 ### Arrêt et reprise
 
+Les deux chemins d'arrêt appellent la même chose : la notification envoie
+`ACTION_STOP` à `DirectService`, qui appelle `DirectRuntime.requestStop()` ;
+le bouton des réglages appelle aussi `requestStop()`. Le runtime ferme alors
+le pty, demande l'arrêt du superviseur, exécute `uml-shutdown.pl` (ou le
+script de secours), attend la sortie du processus, puis valide l'ext4.
+
+Le bouton retour passe par `BackHandler` : dans le journal, la confirmation
+de réinitialisation ou les réglages il revient à l'écran précédent ; ailleurs
+il fait `moveTaskToBack`, jamais un `finish()` qui tuerait Debian.
+
 L'arrêt est déclaré propre seulement si le superviseur accuse l'arrêt, que
 l'invité s'est éteint (`exit 0`, tâches drainées, racine remise en lecture
 seule) et que l'ext4 est propre. Un marqueur persistant (« running ») reste
 posé tant que ce n'est pas vérifié : au lancement suivant, l'écran de reprise
 propose démarrer quand même, voir le journal ou réinitialiser, et ne démarre
 jamais tout seul.
+
+Prouvé sans matériel : la décision de lancement (`directLaunch`) est testée
+pour arrêt non propre, journal ext4 à rejouer, disque absent et disque
+illisible ; `validateUmlDisk` et la reprise du disque ont leurs tests
+existants (`UmlDiskTest`). Ce qui attend le matériel : les durées réelles
+d'arrêt par notification et par réglages, et la vraie sortie du processus UML.
 
 ## D4 - APK de qualification
 
