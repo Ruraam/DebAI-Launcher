@@ -142,4 +142,9 @@
     <string name="uml_growth_apply">Perbesar ke %1$d GiB</string>
     <string name="uml_growth_note">Cadangan akan disimpan.</string>
     <string name="uml_growth_busy">Memperbesar disk…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Mode</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">mode ptrace menjalankan satu vCPU</string>
 </resources>

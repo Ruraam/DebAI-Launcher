@@ -131,6 +131,28 @@ private fun BackendChoice(runtime: Runtime, onStorage: () -> Unit) {
                 BasicText(stringResource(R.string.uml_memory_active) + " · $active MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
             }
             if (running && active != memory) BasicText(stringResource(R.string.uml_memory_running) + " → $memory MiB", style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            val cpus by runtime.umlRuntime.configuredCpus.collectAsState()
+            val seccomp by runtime.umlRuntime.configuredSeccomp.collectAsState()
+            val activeCpus = runtime.umlRuntime.activeCpus
+            val activeSeccomp = runtime.umlRuntime.activeSeccomp
+            BasicText(stringResource(R.string.uml_cpus, cpus) + " · " + stringResource(R.string.uml_mode) + " " + stringResource(if (seccomp) R.string.uml_seccomp else R.string.uml_ptrace), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (n in dev.omalauncher.linux.UML_CPU_CHOICES) {
+                    BracketAction(stringResource(R.string.uml_cpus, n), if (n == cpus) Palette.accent else Palette.muted, keys) {
+                        blocked = !runtime.selectUmlCpusForNextBoot(n)
+                    }
+                }
+                BracketAction(stringResource(R.string.uml_seccomp), if (seccomp) Palette.accent else Palette.muted, keys) {
+                    blocked = !runtime.selectUmlSeccompForNextBoot(true)
+                }
+                BracketAction(stringResource(R.string.uml_ptrace), if (!seccomp) Palette.accent else Palette.muted, keys) {
+                    blocked = !runtime.selectUmlSeccompForNextBoot(false)
+                }
+            }
+            if (!seccomp) BasicText("⚠ " + stringResource(R.string.uml_ptrace_single), style = Mono.copy(fontSize = TextSize.Small, color = Palette.red))
+            if (phase == UmlRuntime.Phase.Ready || phase == UmlRuntime.Phase.Stopping) {
+                BasicText(stringResource(R.string.uml_memory_active) + " · vCPU $activeCpus · " + stringResource(if (activeSeccomp) R.string.uml_seccomp else R.string.uml_ptrace), style = Mono.copy(fontSize = TextSize.Small, color = Palette.muted))
+            }
             var growing by remember { mutableStateOf(false) }
             var growMessage by remember { mutableStateOf("") }
             var growBackup by remember { mutableStateOf<String?>(null) }

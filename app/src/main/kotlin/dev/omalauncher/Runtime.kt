@@ -260,6 +260,10 @@ class Runtime(
             .getInt("memoryMib", dev.omalauncher.linux.UML_MEMORY_DEFAULT)
         bootMemoryMib = memoryPreference
             .takeIf { it in dev.omalauncher.linux.UML_MEMORY_CHOICES } ?: dev.omalauncher.linux.UML_MEMORY_DEFAULT
+        val cpusPreference = umlPrefs.getInt("cpus", dev.omalauncher.linux.UML_CPU_DEFAULT)
+        bootCpus = cpusPreference
+            .takeIf { it in dev.omalauncher.linux.UML_CPU_CHOICES } ?: dev.omalauncher.linux.UML_CPU_DEFAULT
+        bootSeccomp = umlPrefs.getBoolean("seccomp", true)
         Log.i(TAG, "UML memory preference memoryMib=$memoryPreference applied mem=${bootMemoryMib}M")
     }
     internal var umlSelected by mutableStateOf(umlRuntime.onDemand)
@@ -317,6 +321,23 @@ class Runtime(
         umlRuntime.bootMemoryMib = mib
         context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putInt("memoryMib", mib).apply()
         Log.i(TAG, "UML memory preference saved memoryMib=$mib for next boot mem=${mib}M active=${umlRuntime.activeMemoryMib}M phase=${umlRuntime.phase}")
+        return true
+    }
+
+    @MainThread
+    internal fun selectUmlCpusForNextBoot(cpus: Int): Boolean {
+        if (cpus !in dev.omalauncher.linux.UML_CPU_CHOICES) return false
+        umlRuntime.bootCpus = cpus
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putInt("cpus", cpus).apply()
+        Log.i(TAG, "UML cpus preference saved cpus=$cpus active=${umlRuntime.activeCpus} phase=${umlRuntime.phase}")
+        return true
+    }
+
+    @MainThread
+    internal fun selectUmlSeccompForNextBoot(enabled: Boolean): Boolean {
+        umlRuntime.bootSeccomp = enabled
+        context.getSharedPreferences("uml", Context.MODE_PRIVATE).edit().putBoolean("seccomp", enabled).apply()
+        Log.i(TAG, "UML userspace preference saved seccomp=$enabled active=${umlRuntime.activeSeccomp} phase=${umlRuntime.phase}")
         return true
     }
 

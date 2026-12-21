@@ -138,4 +138,9 @@
     <string name="uml_growth_apply">ขยายเป็น %1$d GiB</string>
     <string name="uml_growth_note">ระบบจะเก็บสำเนาสำรองไว้</string>
     <string name="uml_growth_busy">กำลังขยายดิสก์…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">โหมด</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">โหมด ptrace ใช้ vCPU เดียว</string>
 </resources>

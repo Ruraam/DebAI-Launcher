@@ -161,4 +161,9 @@
     <string name="uml_growth_apply">Powiększ do %1$d GiB</string>
     <string name="uml_growth_note">Kopia zapasowa zostanie zachowana.</string>
     <string name="uml_growth_busy">Powiększanie dysku…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Tryb</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">tryb ptrace uruchamia jeden vCPU</string>
 </resources>

@@ -142,4 +142,9 @@
     <string name="uml_growth_apply">擴充至 %1$d GiB</string>
     <string name="uml_growth_note">將保留備份。</string>
     <string name="uml_growth_busy">正在擴充磁碟…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">模式</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">ptrace 模式只執行一個 vCPU</string>
 </resources>

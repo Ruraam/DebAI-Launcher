@@ -141,4 +141,9 @@
     <string name="uml_growth_apply">Zvětšit na %1$d GiB</string>
     <string name="uml_growth_note">Záloha se zachová.</string>
     <string name="uml_growth_busy">Zvětšování disku…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Režim</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">režim ptrace spouští jeden vCPU</string>
 </resources>

@@ -158,4 +158,9 @@
     <string name="uml_growth_apply">افزایش به %1$d GiB</string>
     <string name="uml_growth_note">نسخه پشتیبان حفظ می‌شود.</string>
     <string name="uml_growth_busy">در حال افزایش ظرفیت دیسک…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">حالت</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">حالت ptrace یک vCPU اجرا می‌کند</string>
 </resources>

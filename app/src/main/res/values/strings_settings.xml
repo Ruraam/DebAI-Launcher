@@ -159,4 +159,9 @@
     <string name="uml_growth_apply">Grow to %1$d GiB</string>
     <string name="uml_growth_note">A backup will be kept. If needed, APT will install e2fsprogs on a copy using the network.</string>
     <string name="uml_growth_busy">Growing the disk…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Mode</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">ptrace mode runs a single vCPU</string>
 </resources>

@@ -162,4 +162,9 @@
     <string name="uml_growth_apply">توسيع إلى %1$d GiB</string>
     <string name="uml_growth_note">ستُحفظ نسخة احتياطية.</string>
     <string name="uml_growth_busy">جارٍ توسيع القرص…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">الوضع</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">وضع ptrace يشغّل vCPU واحدًا</string>
 </resources>

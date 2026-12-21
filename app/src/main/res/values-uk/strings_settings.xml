@@ -145,4 +145,9 @@
     <string name="uml_growth_apply">Збільшити до %1$d GiB</string>
     <string name="uml_growth_note">Резервну копію буде збережено.</string>
     <string name="uml_growth_busy">Розширення диска…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Режим</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">режим ptrace запускає один vCPU</string>
 </resources>

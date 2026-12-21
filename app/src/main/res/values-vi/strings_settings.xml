@@ -157,4 +157,9 @@
     <string name="uml_growth_apply">Tăng lên %1$d GiB</string>
     <string name="uml_growth_note">Bản sao lưu sẽ được giữ lại.</string>
     <string name="uml_growth_busy">Đang mở rộng đĩa…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Chế độ</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">chế độ ptrace chạy một vCPU</string>
 </resources>

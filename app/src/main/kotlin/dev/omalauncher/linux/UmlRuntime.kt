@@ -8,6 +8,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal val UML_MEMORY_CHOICES = listOf(256, 512, 1024, 2048, 4096)
 internal const val UML_MEMORY_DEFAULT = 256
+internal val UML_CPU_CHOICES = listOf(1, 2, 4)
+internal const val UML_CPU_DEFAULT = 4
+
+/** ptrace userspace cannot drive more than one vCPU (arch/um start_up.c clamps it). */
+internal fun effectiveUmlCpus(cpus: Int, seccomp: Boolean): Int = if (seccomp) cpus else 1
 
 internal fun umlSelectedAfterRestart(onDemand: Boolean, cleanStop: Boolean): Boolean = onDemand && cleanStop
 
@@ -37,6 +42,18 @@ internal class UmlRuntime(
         set(value) { configuredMemory.value = value }
     @Volatile var activeMemoryMib = UML_MEMORY_DEFAULT
         private set
+    val configuredCpus = MutableStateFlow(UML_CPU_DEFAULT)
+    var bootCpus: Int
+        get() = configuredCpus.value
+        set(value) { configuredCpus.value = value }
+    val configuredSeccomp = MutableStateFlow(true)
+    var bootSeccomp: Boolean
+        get() = configuredSeccomp.value
+        set(value) { configuredSeccomp.value = value }
+    @Volatile var activeCpus = UML_CPU_DEFAULT
+        private set
+    @Volatile var activeSeccomp = true
+        private set
     private var backend: UmlBackend? = null
     private var pending: CompletableDeferred<UmlBackend>? = null
 
@@ -44,6 +61,8 @@ internal class UmlRuntime(
     fun begin(terminal: Boolean = true) {
         check(phase == Phase.Idle || phase == Phase.Error) { "UML already running" }
         activeMemoryMib = bootMemoryMib
+        activeSeccomp = bootSeccomp
+        activeCpus = effectiveUmlCpus(bootCpus, bootSeccomp)
         pending = if (terminal) CompletableDeferred() else null
         phase = Phase.Starting
     }

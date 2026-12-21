@@ -151,4 +151,9 @@
     <string name="uml_growth_apply">Vergrößern auf %1$d GiB</string>
     <string name="uml_growth_note">Eine Sicherung bleibt erhalten.</string>
     <string name="uml_growth_busy">Datenträger wird vergrößert…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Modus</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">ptrace-Modus läuft mit einer vCPU</string>
 </resources>

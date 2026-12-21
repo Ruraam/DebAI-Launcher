@@ -144,4 +144,9 @@
     <string name="uml_growth_apply">Expandir para %1$d GiB</string>
     <string name="uml_growth_note">Será mantida uma cópia de segurança.</string>
     <string name="uml_growth_busy">Expandindo o disco…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">Modo</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">o modo ptrace executa uma única vCPU</string>
 </resources>

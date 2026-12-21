@@ -141,4 +141,25 @@ class UmlKernelTest {
         assertTrue(runCatching { umlKernelCommand(native, dir, disk) }.isFailure)
         assertTrue(Files.exists(path.resolve("existing")))
     }
+
+    @Test
+    fun cpusAndUserspaceModeReachTheKernelExplicitly() {
+        val dir = folder.newFolder("probe-cpu")
+        val disk = folder.newFile("disk-cpu")
+        val native = folder.newFolder("lib-cpu")
+        val single = umlKernelCommand(native, dir, disk).command()
+        assertTrue(single.none { it.startsWith("ncpus=") })
+        assertTrue(single.none { it.startsWith("seccomp=") })
+        val four = umlKernelCommand(native, dir, disk, cpus = 4, seccomp = true).command()
+        assertTrue("ncpus=4" in four)
+        assertTrue("seccomp=on" in four)
+        assertTrue("ncpus=2" in umlKernelCommand(native, dir, disk, cpus = 2, seccomp = true).command())
+        var rejected = false
+        try {
+            umlKernelCommand(native, dir, disk, cpus = 3)
+        } catch (e: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+    }
 }

@@ -18,8 +18,11 @@ internal fun umlKernelCommand(
     growthCopy: File? = null,
     rootReadOnly: Boolean = false,
     memoryMib: Int = UML_MEMORY_DEFAULT,
+    cpus: Int = 1,
+    seccomp: Boolean = false,
 ): ProcessBuilder {
     require(memoryMib in UML_MEMORY_CHOICES) { "unsupported UML memory size" }
+    require(cpus in UML_CPU_CHOICES) { "unsupported UML CPU count" }
     require(supervisorSock == null || net != null) { "supervisor launcher needs a network config" }
     require(growthCopy == null || (net == null && readOnlyMedia == null && supervisorMedia == null && initMedia == null && growthCopy != rootfs))
     require(!rootReadOnly || growthCopy == null) { "rootReadOnly applies to the maintenance-less boot" }
@@ -42,6 +45,8 @@ internal fun umlKernelCommand(
         "con0=fd:0,fd:1",
         "hostfs=${hostRoot.absolutePath}",
     )
+    if (cpus > 1) kernel.add("ncpus=$cpus")
+    if (seccomp) kernel.add("seccomp=on")
     if (growthCopy != null) {
         kernel.add("rootflags=noload")
         kernel.add("ubd1=${growthCopy.absolutePath}")

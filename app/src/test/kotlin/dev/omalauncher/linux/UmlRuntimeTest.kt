@@ -104,4 +104,23 @@ class UmlRuntimeTest {
         runtime.finish()
         assertEquals(UmlRuntime.Phase.Idle, runtime.phase)
     }
+
+    @Test
+    fun ptraceUserspaceCapsTheActiveCpuCount() {
+        assertEquals(4, effectiveUmlCpus(4, true))
+        assertEquals(2, effectiveUmlCpus(2, true))
+        assertEquals(1, effectiveUmlCpus(4, false))
+        val runtime = UmlRuntime()
+        runtime.bootCpus = 4
+        runtime.bootSeccomp = true
+        runtime.begin(terminal = false)
+        assertEquals(4, runtime.activeCpus)
+        assertTrue(runtime.activeSeccomp)
+        runtime.finish()
+        runtime.bootSeccomp = false
+        runtime.begin(terminal = false)
+        assertEquals(1, runtime.activeCpus)
+        assertFalse(runtime.activeSeccomp)
+        runtime.finish()
+    }
 }

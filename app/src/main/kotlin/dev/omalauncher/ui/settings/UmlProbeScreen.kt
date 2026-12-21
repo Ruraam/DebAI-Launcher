@@ -515,6 +515,9 @@ internal fun probeCommands(debian: Boolean, extra: String = ""): String {
     val init = umlGuestInitScript()
     return common + """
         $init
+        echo "UML_EFFECTIVE_CPUS $(nproc) possible=$(cat /sys/devices/system/cpu/possible 2>/dev/null)"
+        echo "UML_EFFECTIVE_RAM_MIB $(awk '/MemTotal/ {print int(${'$'}2/1024)}' /proc/meminfo)"
+        echo "UML_EFFECTIVE_MODE $(dmesg 2>/dev/null | grep -o 'Userspace mode: [A-Za-z]*' | tail -1)"
         bash --version
         getconf GNU_LIBC_VERSION
         ps -e -o pid,ppid,comm
@@ -603,6 +606,8 @@ private fun runUmlBoot(
         supervisorSock,
         initMedia,
         memoryMib = if (mode.supervised) runtime.activeMemoryMib else runtime.bootMemoryMib,
+        cpus = runtime.activeCpus,
+        seccomp = runtime.activeSeccomp,
     ).start()
     onProcess(proc)
     val transportSocket = java.util.concurrent.atomic.AtomicReference<LocalSocket?>(null)

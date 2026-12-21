@@ -158,4 +158,9 @@
     <string name="uml_growth_apply">확장할 크기 %1$d GiB</string>
     <string name="uml_growth_note">백업이 보존됩니다.</string>
     <string name="uml_growth_busy">디스크 확장 중…</string>
+    <string name="uml_cpus">vCPU %1$d</string>
+    <string name="uml_mode">모드</string>
+    <string name="uml_seccomp">SECCOMP</string>
+    <string name="uml_ptrace">ptrace</string>
+    <string name="uml_ptrace_single">ptrace 모드에서는 vCPU가 1개입니다</string>
 </resources>
