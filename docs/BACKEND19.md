@@ -658,6 +658,58 @@ Aucune sélection définitive sans arbitrage du propriétaire ; K2 reste la
 solution de secours.
 
 
+## K4 - PREEMPT (qualification)
+
+Base K3 (`63a15406…f8a0c9`, config `6cb0aed8…81ddb`, run 50672677900), même
+patch K1bis (`56f5393b…fc40`), même source `32e5e10b`, SMP et NR_CPUS=4
+conservés. Seul écart : `PREEMPT` complet remplace `PREEMPT_VOLUNTARY`. Diff
+complet K3 -> K4 publié dans `docs/BACKEND19-K4-config.diff` (13 entrées) :
+`PREEMPT_BUILD`, `PREEMPT`, `PREEMPT_COUNT`, `PREEMPTION`, `PREEMPT_RCU`
+ajoutés, `PREEMPT_VOLUNTARY` retirés, `UNINLINE_SPIN_UNLOCK` remplace les
+`INLINE_*_UNLOCK`. HZ reste 100.
+
+Provenance : noyau `9db92703b634e2d90804c3ef42917ea186ed23615fd0744d199e5e91a59a0176`,
+9 234 856 octets, config `65c8ad7e2c7fc90bd55310f3b239ead70dfd2d6bd6d6eec0d6d9b923fc850292`,
+run 50696293432 (commit `e15ef08d`). Chargé par le harnais privé, `seccomp=on`,
+`ncpus=4`. Le script de variante K4 empile désormais sur K3 (SMP inclus).
+
+Arbitrage du propriétaire après le rapport K3 : K3-2 écarté (fork+exec +47 %
+contre K2 pour +16 % de gain parallèle), K3-4 retenu comme base de K4.
+
+Résultats matériels (copie isolée, 2048 Mio, mêmes tâches K3-4 / K4-4,
+alternance partielle A-B) :
+
+| Latence sous charge (dépassement d'un sleep de 10 ms) | K3-4 | K4-4 A | K4-4 B |
+|---|---|---|---|
+| médiane au repos (µs) | 1383 | 1159 | 1354 |
+| médiane sous charge (µs) | 1137 | 1109 | 1087 |
+| p95 / p99 / pire sous charge (µs) | 3379 / 20757 / 36334 | 3159 / 18582 / 34480 | 2538 / 15402 / 26939 |
+| 100 x /bin/true sous charge (ms) | 5676 | 8881 | 7944 |
+| 10 x date sous charge (ms) | 1056 | 1797 | 1651 |
+
+| Banc (médianes des rounds chauds, s) | K3-4 | K4-4 A | K4-4 B |
+|---|---|---|---|
+| sha256 64 Mio | 0,317 | 0,449 | 0,373 |
+| 100 fork+exec | 1,105 | 2,143 | 1,581 |
+| écriture 64 Mio + fsync | 0,332 | 0,710 | 0,704 |
+| lecture 64 Mio | 0,069 | 0,087 | 0,090 |
+| 4 x sha256 parallèle | 0,143 | 0,214 | 0,200 |
+
+Stabilité : trois cycles complets de démarrage et d'arrêt propres (ext4 valide,
+`UML_BACKEND_POWERDOWN_OK`, `EXIT=0`, aucun résidu), `nproc=4` vérifié. Repos
+60 s : 94/24304 ticks occupés (0,39 %), 0 tick CPU Android des processus UML,
+RSS 624 Ko + 315 Mo. Température non lisible. ULPM/LPK : `run-exit=7`, PASS.
+
+Verdict K4 : PREEMPT est **écarté** selon les critères figés avant mesure.
+Aucun gain net de latence interactive (médiane inchangée ~1,1 ms ; queues
+légèrement meilleures, p99 15-19 ms contre 21 ms) mais réponse aux commandes
+courtes sous charge systématiquement plus mauvaise (+40 à +70 %) et fork+exec
+dégradé de +43 à +94 % contre K3-4 re-mesuré, bien au-delà des 10 % tolérés
+(écriture 64 Mio : +112 %). Le noyau final part de K3-4 en PREEMPT_VOLUNTARY.
+Rappel des limites : variance élevée, charge hôte 17-19, alternance partielle,
+un seul échantillon K3-4 valide en alternance.
+
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).
