@@ -710,6 +710,57 @@ Rappel des limites : variance élevée, charge hôte 17-19, alternance partielle
 un seul échantillon K3-4 valide en alternance.
 
 
+## Étape 5 - noyau final et intégration
+
+Décision du propriétaire : K3 retenu comme noyau de référence (SMP jusqu'à
+4 vCPU, mode SECCOMP, PREEMPT_VOLUNTARY, HZ=100), K4 archivé, K2 conservé
+comme secours, K1ter différé. L'artefact K3 déjà qualifié
+(`63a15406…f8a0c9`, 9 169 320 octets, config `6cb0aed8…81ddb`, run
+50672677900) est réutilisé sans rebuild.
+
+Comptage CPU sous SECCOMP (`ncpus=4`, le diagnostic K1bis ayant été fait
+sous ptrace) :
+
+| Charge | Résultat |
+|---|---|
+| boucle utilisateur 5 s | user=450 ticks, sys=2 |
+| getpid x2M | user=31,58 s, sys=0,13 s (99,6 % user) |
+| lecture /dev/zero 64 Mio (dd) | non attribuée au shell parent (limite de la sonde) |
+| ITIMER_VIRTUAL 100 ms | déclenché, 110 ms de temps virtuel observé |
+| repos | voir tableau ci-dessous |
+
+Le défaut d'attribution user/sys persiste donc en mode SECCOMP : ce n'est
+pas un artefact de ptrace. Le temps CPU total reste fiable, la répartition
+non ; aucune attribution exacte n'est revendiquée. K1ter n'est pas engagé.
+
+Repos 60 s (agrégat invité, ticks Android des processus UML) :
+
+| Config | Occupé invité | Ticks CPU Android | RSS |
+|---|---|---|---|
+| K2 | 110/6278 = 1,75 % | 0 | ~62 Mo |
+| K3-1 | 87/6274 = 1,4 % | 0 | 612 Ko + 147 Mo |
+| K3-2 | non mesuré (échantillons invalidés) | 0 (échantillon 1 vCPU) | 61,8 Mo |
+| K3-4 | 55/24302 = 0,23 % | 0 | 624 Ko + 315 Mo |
+
+Température non lisible depuis adb shell. Un idle élevé n'est pas une preuve
+d'économie de batterie.
+
+Intégration (commit `aa18b600`) : dans l'écran Debian UML existant, choix de
+1/2/4 vCPU et du mode SECCOMP/ptrace, persistés avec les préférences `uml`,
+transmis explicitement au noyau (`ncpus=`, `seccomp=on`), appliqués au
+prochain démarrage seulement, avec affichage configuré/actif et
+avertissement quand ptrace ramène à 1 vCPU. Le harnais de démarrage logue les
+valeurs effectives (`nproc`, RAM, mode) lues dans l'invité.
+
+Archive autonome BKernel-UML : `/root/work/bkernel-uml/` (README, noyaux
+K2/K3/K4 avec SHA-256 et provenance, patchs, configs et diffs, workflow de
+build, scripts de qualification, résultats bruts, limitations).
+
+Non fait à ce stade : ligne UML dans Fastfetch, tests ULPM depuis l'APK de
+qualification (ils exigent de l'installer sur l'appareil, donc accord
+explicite), validation matérielle de l'APK.
+
+
 ## Lots suivants
 - Audit des performances UML/PRoot : LinuxEngine, superviseur, commandes
   concurrentes, E/S, démarrage d'OpenCode (« Restarting service… »).

@@ -10,8 +10,6 @@ internal val UML_MEMORY_CHOICES = listOf(256, 512, 1024, 2048, 4096)
 internal const val UML_MEMORY_DEFAULT = 256
 internal val UML_CPU_CHOICES = listOf(1, 2, 4)
 internal const val UML_CPU_DEFAULT = 4
-
-/** ptrace userspace cannot drive more than one vCPU (arch/um start_up.c clamps it). */
 internal fun effectiveUmlCpus(cpus: Int, seccomp: Boolean): Int = if (seccomp) cpus else 1
 
 internal fun umlSelectedAfterRestart(onDemand: Boolean, cleanStop: Boolean): Boolean = onDemand && cleanStop
