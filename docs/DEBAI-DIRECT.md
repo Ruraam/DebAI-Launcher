@@ -172,10 +172,10 @@ ANDROID_HOME=/opt/android-sdk ./gradlew -Pandroid.aapt2FromMavenOverride=/tmp/bi
 
 | Artefact | Taille | SHA-256 |
 |---|---|---|
-| `app-direct-debug.apk` | **54 605 966 octets** | `50d87640a978a95b41ee12a0dcdb31014e0a1986933ff5e4419f2cf8160dd871` |
-| `app-foss-debug.apk` (même arbre, mêmes entrées natives) | 53 127 988 octets | `c5de319e05bc8b04bd44f6bfb68c4d648be9a2170659da826494a8e229f0a755` |
+| `app-direct-debug.apk` | **64 472 015 octets** | `ba329324a9dd59bd6349631f4187068bcebceb6d44708c430efea69d4658d1b2` |
+| `app-foss-debug.apk` (même arbre, mêmes entrées natives) | 64 236 958 octets | `517ce7333f35be5d0cc9f1d4d48c6f9b002ec29ee4e7056a2886f474b6612d21` |
 
-L'APK direct est **1 477 978 octets plus gros** (+2,8 %) que l'APK launcher :
+L'APK direct est **235 057 octets plus gros** (+0,37 %) que l'APK launcher :
 le retrait des composantes du manifeste ne retire ni code ni ressources. Tout
 le code du launcher reste embarqué mais désactivé (seule `DirectActivity` est
 lancée), plus les ressources directes. Aucune baisse de taille n'est
@@ -222,7 +222,8 @@ Aucun résultat matériel n'est affirmé avant cette table.
 ## Vérifications locales (21 décembre 2026)
 
 - `:owl:test` : 266 tests, 0 échec, 0 sauté.
-- `:app:testFossDebugUnitTest` : 808 tests, 1 échec, 1 sauté. L'échec est
+- `:app:testFossDebugUnitTest` : 808 tests, 1 à 2 échecs selon
+  l'ordonnancement, 1 sauté. L'échec constant est
   `WebSocketConnectTest.fallsBackQuickly` : dans cet environnement, la
   connexion vers 192.0.2.1 reste bloquée au lieu d'être refusée. Il échoue de
   la même façon sur `c9689f45`. `TerminalSessionTest.typesAndPressesKeys`
@@ -239,6 +240,11 @@ Aucun résultat matériel n'est affirmé avant cette table.
 
 - Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
 - L'APK n'est pas signé avec la clé persistante des APK de test précédentes.
+- L'APK a été assemblé dans cet environnement avec des entrées reconstituées :
+  SDK Android téléchargé, `aapt2` x86_64 exécuté sous qemu, morceaux UML du
+  probe K3, et un AAR sherpa de compilation (classes factices, bibliothèques
+  natives du probe) car la vraie AAR ne se construit pas ici. Le direct
+  n'utilise pas la voix ; un build CI avec la vraie AAR reste la référence.
 - L'APK direct contient encore tout le code du launcher ; seule l'entrée
   (manifeste + activité) est directe. L'extraction en module partagé est hors
   périmètre.
