@@ -172,10 +172,10 @@ ANDROID_HOME=/opt/android-sdk ./gradlew -Pandroid.aapt2FromMavenOverride=/tmp/bi
 
 | Artefact | Taille | SHA-256 |
 |---|---|---|
-| `app-direct-debug.apk` | **54 605 178 octets** | `07f6507b1b6c0e2755881d3d5b91f868f08a0d1c61ff6be8c959f05926ffe4e7` |
+| `app-direct-debug.apk` | **54 605 934 octets** | `bc6d7349b8e4b09f1208a283991418dac5ddde6d8a5b1a70633c1cfcd790fd37` |
 | `app-foss-debug.apk` (même arbre, mêmes entrées natives) | 53 127 988 octets | `c5de319e05bc8b04bd44f6bfb68c4d648be9a2170659da826494a8e229f0a755` |
 
-L'APK direct est **1 477 190 octets plus gros** (+2,8 %) que l'APK launcher :
+L'APK direct est **1 477 946 octets plus gros** (+2,8 %) que l'APK launcher :
 le retrait des composantes du manifeste ne retire ni code ni ressources. Tout
 le code du launcher reste embarqué mais désactivé (seule `DirectActivity` est
 lancée), plus les ressources directes. Aucune baisse de taille n'est
