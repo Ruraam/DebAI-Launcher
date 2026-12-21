@@ -49,7 +49,7 @@ internal class DirectWaypipe(
         File(hostfs, "waypipe").setExecutable(true)
 
         val clientSocket = File(dir, "waypipe-client.sock").apply { delete() }
-        val process = ProcessBuilder(waypipe.absolutePath, "client", "--socket", clientSocket.absolutePath)
+        val process = ProcessBuilder(waypipe.absolutePath, "--socket", clientSocket.absolutePath, "client")
             .redirectErrorStream(true)
             .apply {
                 environment().apply {
@@ -131,7 +131,7 @@ internal class DirectWaypipe(
         val guest =
             uml.exec(
                 "mkdir -p /mnt/host; mount -t hostfs none /mnt/host 2>/dev/null; cd /root; " +
-                    "exec env HOME=/root XDG_RUNTIME_DIR=/run/user/0 /mnt/host/waypipe server --socket /tmp/waypipe.sock -- foot",
+                    "exec env HOME=/root XDG_RUNTIME_DIR=/run/user/0 /mnt/host/waypipe --socket /tmp/waypipe.sock server -- foot",
                 receive = { _, bytes -> log("foot: " + bytes.decodeToString().trim()) },
             )
         serverId = guest.id
