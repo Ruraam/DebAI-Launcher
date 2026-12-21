@@ -756,6 +756,17 @@ Archive autonome BKernel-UML : `/root/work/bkernel-uml/` (README, noyaux
 K2/K3/K4 avec SHA-256 et provenance, patchs, configs et diffs, workflow de
 build, scripts de qualification, résultats bruts, limitations).
 
+APK de qualification (workflow « UML probe APK », run 50715133939, commit
+`c9c36362`, CI verte) : `app-foss-debug.apk`, 65 867 637 octets, SHA-256
+`50d989c4953445dc3a6c90b0e89823470d9f0b6d135c589a40b559e6d3c50df0`,
+téléchargé dans `/root/work/b18/apk/probe-k3.apk`. Même applicationId
+(`dev.debailauncher`), signé avec le keystore debug persistant (mise à jour
+par-dessus sans désinstallation). Son `libuml.so` est un rebuild de la
+configuration K3 (même taille, 9 169 320 octets, SHA-256 `1f9743fc…`), pas
+l'artefact qualifié `63a15406…` : la reproductibilité se juge sur la
+provenance et la config, pas sur les bits (horodatage intégré). Retour arrière :
+réinstaller l'APK précédent (`124ae279…`) ou la version de l'utilisateur.
+
 Non fait à ce stade : ligne UML dans Fastfetch, tests ULPM depuis l'APK de
 qualification (ils exigent de l'installer sur l'appareil, donc accord
 explicite), validation matérielle de l'APK.
