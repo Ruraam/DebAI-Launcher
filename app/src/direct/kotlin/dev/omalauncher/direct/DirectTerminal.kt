@@ -1,6 +1,7 @@
 package dev.omalauncher.direct
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
@@ -38,6 +39,35 @@ private class DirectKeyboardSink(
     }
 
     override fun onCheckIsTextEditor() = soft
+
+    override fun onFocusChanged(
+        gainFocus: Boolean,
+        direction: Int,
+        previouslyFocusedRect: Rect?,
+    ) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        target()?.keyboardFocus = gainFocus
+    }
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        val view = target() ?: return false
+        val code = Keys.evdev(event) ?: return false
+        view.key(code, true)
+        return true
+    }
+
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        val view = target() ?: return false
+        val code = Keys.evdev(event) ?: return false
+        view.key(code, false)
+        return true
+    }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         outAttrs.inputType = terminalInputType(plain = true)
@@ -133,7 +163,12 @@ internal fun DirectTerminal(
             modifier = Modifier.fillMaxSize(),
         )
         AndroidView(
-            factory = { context -> DirectKeyboardSink(context) { view }.also { sink = it } },
+            factory = { context ->
+                DirectKeyboardSink(context) { view }.also {
+                    sink = it
+                    it.requestFocus()
+                }
+            },
             modifier = Modifier.size(1.dp),
         )
     }
