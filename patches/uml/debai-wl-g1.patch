@@ -25,7 +25,7 @@ index eefcfe90d..149f0d8ee 100644
 +obj-$(CONFIG_VIRTIO_DEBAI_WL) += virtio_debai_wl.o
 diff --git a/drivers/virtio/virtio_debai_wl.c b/drivers/virtio/virtio_debai_wl.c
 new file mode 100644
-index 000000000..6a9234735
+index 000000000..677502505
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
 @@ -0,0 +1,476 @@
@@ -489,7 +489,7 @@ index 000000000..6a9234735
 +}
 +
 +static const struct virtio_device_id debwl_id_table[] = {
-+	{ 0xDEBA1001, VIRTIO_DEV_ANY_ID },
++	{ VIRTIO_ID_DEBAI_WL, VIRTIO_DEV_ANY_ID },
 +	{ 0 },
 +};
 +
@@ -507,16 +507,19 @@ index 000000000..6a9234735
 +MODULE_LICENSE("GPL");
 diff --git a/include/uapi/linux/debai_wl.h b/include/uapi/linux/debai_wl.h
 new file mode 100644
-index 000000000..8819abe4a
+index 000000000..4d2434a52
 --- /dev/null
 +++ b/include/uapi/linux/debai_wl.h
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,54 @@
 +/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 +#ifndef _UAPI_LINUX_DEBAI_WL_H
 +#define _UAPI_LINUX_DEBAI_WL_H
 +
 +#include <linux/types.h>
 +#include <linux/ioctl.h>
++
++/* Private experimental VirtIO device ID (0xDEBA1001); not assigned by the VirtIO spec. */
++#define VIRTIO_ID_DEBAI_WL 0xDEBA1001
 +
 +#define DEBAI_WL_VERSION 1
 +#define DEBAI_WL_MAX_SLOTS 64
