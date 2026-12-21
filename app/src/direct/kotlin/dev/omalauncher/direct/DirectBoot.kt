@@ -243,14 +243,9 @@ internal class DirectBoot(
         """.trimIndent()
         val result = client.exec(script).future.get(20, TimeUnit.SECONDS)
         result.stdout.lineSequence().filter { it.isNotBlank() }.forEach { log("guest: $it") }
-        val seenCpus = Regex("DIRECT_CPUS (\\d+)").find(result.stdout)?.groupValues?.get(1)?.toIntOrNull()
-        val seenRam = Regex("DIRECT_RAM_MIB (\\d+)").find(result.stdout)?.groupValues?.get(1)?.toIntOrNull()
-        val mode = Regex("DIRECT_MODE (.*)").find(result.stdout)?.groupValues?.get(1)?.trim()
-        val uname = Regex("DIRECT_UNAME (.*)").find(result.stdout)?.groupValues?.get(1)?.trim()
-        check(seenCpus == cpus) { "Effective vCPU $seenCpus, asked for $cpus" }
-        check(seenRam != null && directRamSeen(memoryMib, seenRam)) { "Guest sees $seenRam MiB, asked for $memoryMib MiB" }
-        check(mode == "Userspace mode: SECCOMP") { "Effective userspace mode '$mode', not SECCOMP" }
-        effective = "nproc=$seenCpus · MemTotal=$seenRam MiB · $mode · $uname"
+        val seen = parseDirectEffective(result.stdout)
+        directEffectiveProblem(seen, memoryMib, cpus)?.let { error(it) }
+        effective = "nproc=${seen.cpus} · MemTotal=${seen.ramMib} MiB · ${seen.mode} · ${seen.uname}"
     }
 
     fun shutdown(): Boolean {

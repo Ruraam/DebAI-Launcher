@@ -49,6 +49,19 @@ class DirectPolicyTest {
     }
 
     @Test
+    fun aDegradedGuestIsRefusedInsteadOfPresentedAsSuccess() {
+        val good =
+            parseDirectEffective(
+                "DIRECT_CPUS 4\nDIRECT_RAM_MIB 3900\nDIRECT_MODE Userspace mode: SECCOMP\nDIRECT_UNAME Linux 7.2.0 arm64\n",
+            )
+        assertEquals(null, directEffectiveProblem(good, 4096, 4))
+        assertTrue(directEffectiveProblem(good.copy(mode = "Userspace mode: PTRACE"), 4096, 4)!!.contains("PTRACE"))
+        assertTrue(directEffectiveProblem(good.copy(cpus = 1), 4096, 4)!!.contains("vCPU"))
+        assertTrue(directEffectiveProblem(good.copy(ramMib = 2048), 4096, 4)!!.contains("MiB"))
+        assertTrue(directEffectiveProblem(good.copy(ramMib = null), 4096, 4) != null)
+    }
+
+    @Test
     fun theStateLineSeparatesTheTwoUncleanCauses() {
         assertEquals("propre", directSystemState(cleanStop = true, ext4Clean = true))
         assertEquals("arrêt non propre", directSystemState(cleanStop = false, ext4Clean = true))

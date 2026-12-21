@@ -31,6 +31,35 @@ internal fun directLaunch(
 
 internal fun directRamSeen(requestedMib: Int, seenMib: Int): Boolean = seenMib >= requestedMib * 9 / 10
 
+internal data class DirectEffective(
+    val cpus: Int? = null,
+    val ramMib: Int? = null,
+    val mode: String? = null,
+    val uname: String? = null,
+)
+
+internal fun parseDirectEffective(stdout: String): DirectEffective =
+    DirectEffective(
+        cpus = Regex("DIRECT_CPUS (\\d+)").find(stdout)?.groupValues?.get(1)?.toIntOrNull(),
+        ramMib = Regex("DIRECT_RAM_MIB (\\d+)").find(stdout)?.groupValues?.get(1)?.toIntOrNull(),
+        mode = Regex("DIRECT_MODE (.*)").find(stdout)?.groupValues?.get(1)?.trim(),
+        uname = Regex("DIRECT_UNAME (.*)").find(stdout)?.groupValues?.get(1)?.trim(),
+    )
+
+/** The reason to refuse a boot, or null when the guest really got the requested SMP, RAM and SECCOMP. */
+internal fun directEffectiveProblem(
+    effective: DirectEffective,
+    requestedMemoryMib: Int,
+    requestedCpus: Int,
+): String? =
+    when {
+        effective.cpus != requestedCpus -> "Effective vCPU ${effective.cpus}, asked for $requestedCpus"
+        effective.ramMib == null || !directRamSeen(requestedMemoryMib, effective.ramMib) ->
+            "Guest sees ${effective.ramMib} MiB, asked for $requestedMemoryMib MiB"
+        effective.mode != "Userspace mode: SECCOMP" -> "Effective userspace mode '${effective.mode}', not SECCOMP"
+        else -> null
+    }
+
 internal fun directSystemState(cleanStop: Boolean, ext4Clean: Boolean): String =
     when {
         cleanStop && ext4Clean -> "propre"
