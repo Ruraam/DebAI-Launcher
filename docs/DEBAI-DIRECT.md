@@ -204,16 +204,16 @@ d'arrêt par notification et par réglages, et la vraie sortie du processus UML.
 ## D4 - APK de qualification
 
 L'APK de référence vient du workflow « UML probe APK » exécuté sur la tête
-`05c77cb3` (run `50805414097`, vert) : keystore debug persistant, vraie AAR
-sherpa et binaires UML construits par le workflow. Aucun artefact
-reconstitué localement n'est présenté comme l'artefact de qualification.
+`ca160740` (run `50829812279`, vert) : keystore debug persistant, vraie AAR
+sherpa et binaires UML construits par le workflow. Aucun artefact reconstitué
+localement n'est présenté comme l'artefact de qualification.
 
 | Artefact du même run | Taille | SHA-256 |
 |---|---|---|
-| `app-direct-debug.apk` | **66 105 198 octets** | `8b9f7dadcd52110accb6f3e9693465baaca059ab853a866cd1b2bb7ecf41a547` |
-| `app-foss-debug.apk` (probe) | 65 867 617 octets | `4d6664c60b400037cc575421419e86d1b88d2056037a87a830289fa65f7b747e` |
+| `app-direct-debug.apk` | **66 099 558 octets** | `86a5195f5b4a01bfcbbd95588a5a16b450037ba3c120cb3bc26ee52141e0f65f` |
+| `app-foss-debug.apk` (probe) | 65 867 625 octets | `11a2f4de4938dc6a5ea371a598a1d929f838ae28de2945ab07388ec4a723b70d` |
 
-L'APK direct est **237 581 octets plus gros** (+0,36 %) que l'APK probe du
+L'APK direct est **231 933 octets plus gros** (+0,35 %) que l'APK probe du
 même run : le retrait des composantes du manifeste ne retire ni code ni
 ressources. Tout le code du launcher reste embarqué mais désactivé (seule
 `DirectActivity` est lancée), plus les ressources directes. Aucune baisse de
@@ -273,16 +273,16 @@ Aucun résultat matériel n'est affirmé avant cette table.
 - `:app:lintDirectDebug`, `:app:lintFossDebug`, `:app:lintPlayDebug` : verts.
 - `scripts/test-uml-supervisor.py` : vert.
 - Manifeste fusionné `fossDebug` : diff vide avec `c9689f45`.
-- CI distante sur `05c77cb3` : `ci` vert (run `50803081357`, 13 min 03 s) et
-  « UML probe APK » vert (run `50805414097`, 15 min 30 s). Le premier run CI
-  (`50801029285`) était rouge sur `CommentPolicyTest`, corrigé depuis. Gradle
-  n'imprime les compteurs qu'en échec : ce run rouge donnait 808 tests foss et
-  813 directs, 1 échec chacun (`CommentPolicyTest`), 1 sauté ; le run vert
-  repasse les mêmes suites sans échec.
+- CI distante sur la tête de code `ca160740` : `ci` vert (run `50829795649`,
+  14 min 30 s) et « UML probe APK » vert (run `50829812279`). Deux runs
+  antérieurs étaient rouges sur `CommentPolicyTest` (commentaires ajoutés),
+  corrigés. Gradle n'imprime les compteurs qu'en échec : le run rouge donnait
+  808 tests foss et 813 directs, 1 échec chacun (`CommentPolicyTest`),
+  1 sauté ; les runs verts repassent les mêmes suites sans échec.
 
 ## Checklist matérielle du 21 décembre 2026 (S24+)
 
-APK installé : `app-direct-debug.apk`, 66 105 198 octets, SHA-256
+Premier passage, avant correctifs. APK installé : `app-direct-debug.apk`, 66 105 198 octets, SHA-256
 `8b9f7dad…41a547`, certificat `3a5ebf4c…56b02f2`, package
 `dev.debailauncher.direct` 1.22.0-direct (artefact CI du run vert
 `50805414097`, tête de code `05c77cb3`). Taille, SHA-256 et certificat
@@ -317,6 +317,29 @@ capturée côté hôte (elle affiche SECCOMP) au lieu du `dmesg` invité, et
 journaliser `id` ainsi que le code de sortie de `dmesg` pour expliquer le vide.
 Il faut une nouvelle APK, donc une nouvelle autorisation ; la checklist
 reprendrait à l'étape 2.
+
+### Reprise sur l'APK corrigée
+
+APK installé par-dessus, disque conservé : 66 099 558 octets, SHA-256
+`86a5195f…e0f65f`, certificat `3a5ebf4c…56b02f2`, package
+`dev.debailauncher.direct` 1.22.0-direct, artefact du run `50829812279`
+(tête `ca160740`). L'empreinte du disque (`752d6ff3…6681`) est identique
+avant et après l'installation.
+
+| Étape | Verdict | Sortie brute |
+|---|---|---|
+| 2. Premier boot | **VERT** | Disque déjà installé (1024 MiB) ; boot jusqu'au shell plein écran `root@(none):~#` ; journal `components=uml,disk,dns,terminal,foreground-service launcher=false widgets=false voice=false themes=false wayland=false proot=false` |
+| 3. Valeurs effectives | **VERT** | Invité : `nproc` 4, `free -m` total 4064, `uname -a` Linux 7.2.0-rc4-g32e5e10b81d8-dirty #1 SMP aarch64 ; console noyau `Userspace mode: SECCOMP` ; côté hôte `/proc/24799/cmdline` : `libuml.so mem=4096M … ncpus=4 seccomp=on` |
+| 4. Réseau et paquets | **VERT** | `apt update` : 16,9 Mo en 4 s, 21 paquets à jour disponibles ; `/etc/os-release` Debian 13.8 trixie ; `command -v dbp` et `command -v ulpm` vides ; `dpkg -l debup` et `dpkg -l ulpm` : no packages found |
+| 5. Disque | **VERT** | `blockdev --getsize64 /dev/ubda` = 1 073 741 824 ; `df -h /` : 974M, 792M utilisés, 115M libres, 88 % ; fichier `/root/checklist-file` créé et relu (`hello-direct`) |
+| 6. Arrêt par notification, persistance | **PARTIEL** | Notification « DebAI Direct · Debian tourne » et action « Arrêter Debian » affichées et dépliées à l'écran ; le tap sur l'action n'a pas été délivré de façon fiable via adb (une autre app reprenait le premier plan à la fermeture du volet). Persistance prouvée : après arrêt propre et redémarrage, `cat /root/checklist-file` → `hello-direct` |
+| 7. Arrêt par réglages, retour | **VERT** | Arrêts propres chronométrés : 1,5 s, puis 2 s après reprise, puis 2 s ; journal `supervisor stop acknowledged`, `UML_SUPERVISOR_REAPED`, `UML_TASKS_DRAINED`, `UML_READ_ONLY`, `shutdown: verified clean (ext4 clean, exit 0)`. Bouton retour : app en arrière-plan, `libumlrun.so`/`libuml.so` toujours vivants (mêmes PID 10315/10326) |
+| 8. Arrêt non propre simulé | **VERT** | `am force-stop` puis relance : écran de reprise (`uncleanStop=true ext4NeedsRecovery=true`), aucun `libuml` après 8 s (pas de boot automatique) ; « Démarrer quand même » → `EXT4-fs (ubda): recovery complete`, terminal, puis arrêt propre vérifié |
+| 9. Retour au launcher | **VERT** | Les deux paquets ; `libproot.so`, `opencode`, `opencode-pty` vivants ; `uml.xml` : `onDemand=false`, `cleanStop=true` ; `files/uml-probe` du launcher intact ; Direct absent des candidats HOME |
+
+L'action de notification elle-même reste non vérifiée de bout en bout ; le
+chemin qu'elle appelle est le même `requestStop()` que celui vérifié par les
+réglages.
 
 ## Correctif du 21 décembre 2026
 
@@ -354,18 +377,20 @@ maintenant `TerminalLibrary.available` et transforme tout échec de session en
 
 ## Limites de ce lot
 
-- Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
+- L'arrêt par l'action de notification n'a pas été déclenché de bout en bout ;
+  le chemin `requestStop()` qu'elle appelle est vérifié par les réglages.
 - Le rapport matériel complet de l'étape 5 reste dû ; cette séquence n'est pas
   close.
 - L'APK direct contient encore tout le code du launcher ; seule l'entrée
   (manifeste + activité) est directe. L'extraction en module partagé est hors
   périmètre.
-- Le disque UML est l'image ext4 signée existante (1024 MiB), pas un disque
-  fabriqué sur le téléphone : l'installation est celle du bootstrap UML actuel
-  (`UmlDisk`), pas celle du bootstrap PRoot en répertoire.
+- Le disque UML est l'image ext4 signée existante (1024 MiB, 115 MiB libres
+  après `apt update`), pas un disque fabriqué sur le téléphone : l'installation
+  est celle du bootstrap UML actuel (`UmlDisk`), pas celle du bootstrap PRoot
+  en répertoire.
 - Pas de Debup ni d'ULPM dans l'image invitée actuelle ; ils ne sont pas
   ajoutés.
 - L'agrandissement du disque réutilise le mécanisme du probe (démarrage de
   maintenance hors ligne) ; il n'a pas été rejoué sur l'appareil.
-- La CI distante est passée (ci et UML probe) sur la tête `05c77cb3` ; elle ne
-  remplace pas la checklist matérielle.
+- La CI distante est passée sur la tête de code `ca160740` ; le commit de
+  documentation qui suit ne change pas le code.
