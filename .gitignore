@@ -12,6 +12,8 @@ app/src/main/jniLibs/
 app/src/main/cpp/ghostty-vt/
 # built by scripts/fetch-sherpa.sh
 app/libs/
+# built by scripts/fetch-waypipe.sh
+app/src/main/assets/waypipe/
 # fastlane
 fastlane/play-store-key.json
 fastlane/report.xml

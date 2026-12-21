@@ -297,6 +297,7 @@ private fun SettingsScreen(
             state.growing -> BasicText(stringResource(R.string.direct_disk_growing), style = style(Accent, 13.sp))
             next != null -> Action(stringResource(R.string.direct_disk_grow, next)) { runtime.growDisk(next) }
         }
+        Action(stringResource(R.string.direct_bench), Muted) { runtime.benchmarkTransport() }
 
         Spacer(Modifier.height(14.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

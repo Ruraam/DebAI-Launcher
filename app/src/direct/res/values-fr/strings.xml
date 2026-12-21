@@ -36,6 +36,7 @@
     <string name="direct_disk_grow">Agrandir le disque à %1$d Gio</string>
     <string name="direct_disk_grow_running">Arrête Debian avant d\'agrandir le disque.</string>
     <string name="direct_disk_growing">Agrandissement du disque…</string>
+    <string name="direct_bench">Mesurer le transport</string>
     <string name="direct_terminal_exited">Le shell s\'est terminé.</string>
     <string name="direct_new_terminal">Nouveau terminal</string>
     <string name="direct_reset">Réinitialiser le disque</string>

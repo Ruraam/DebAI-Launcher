@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 internal class DirectRuntime private constructor(
     private val context: Context,
@@ -299,6 +300,36 @@ internal class DirectRuntime private constructor(
             _state.update { it.copy(screen = Screen.Boot, phase = Phase.Idle, confirmReset = false, error = null, diskProgress = null) }
         }
     }
+
+    fun benchmarkTransport() {
+        if (_state.value.busy) return
+        scope.launch(Dispatchers.IO) {
+            val backend = boot?.backend() ?: run { log("bench: no UML session"); return@launch }
+            val total = 10L * 1024 * 1024
+            log("bench: $total bytes each way over the supervisor channel")
+            var received = 0L
+            val downStart = System.nanoTime()
+            val down = backend.exec("dd if=/dev/zero bs=1M count=10 2>/dev/null", receive = { _, data -> received += data.size })
+            val downResult = runCatching { down.future.get(180, TimeUnit.SECONDS) }
+            val downMs = (System.nanoTime() - downStart) / 1_000_000
+            log("bench down: bytes=$received exit=${downResult.getOrNull()?.exit} ms=$downMs rate=${rate(received, downMs)} MiB/s")
+            val up = backend.exec("head -c $total > /dev/null")
+            val chunk = ByteArray(65536)
+            var sent = 0L
+            val upStart = System.nanoTime()
+            while (sent < total) {
+                val n = minOf(chunk.size.toLong(), total - sent).toInt()
+                backend.ptyInputBytes(up.id, if (n == chunk.size) chunk else chunk.copyOf(n))
+                sent += n
+            }
+            val upResult = runCatching { up.future.get(180, TimeUnit.SECONDS) }
+            val upMs = (System.nanoTime() - upStart) / 1_000_000
+            log("bench up: bytes=$sent exit=${upResult.getOrNull()?.exit} ms=$upMs rate=${rate(sent, upMs)} MiB/s")
+        }
+    }
+
+    private fun rate(bytes: Long, ms: Long): String =
+        if (ms <= 0) "?" else "%.2f".format(bytes / 1048576.0 / (ms / 1000.0))
 
     fun growDisk(gib: Int) {
         if (_state.value.busy || _state.value.running) return

@@ -46,4 +46,5 @@
     <string name="direct_notification_booting" translatable="false">Debian is starting</string>
     <string name="direct_notification_running" translatable="false">Debian is running</string>
     <string name="direct_notification_stopping" translatable="false">Debian is stopping</string>
+    <string name="direct_bench" translatable="false">Measure the transport</string>
 </resources>

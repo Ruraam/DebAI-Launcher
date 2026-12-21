@@ -89,8 +89,10 @@ internal class DirectBoot(
 
         val client = UmlBackend(
             sendFrame = { line ->
-                if (!writes.offer(line)) {
-                    log("transport queue full")
+                try {
+                    writes.put(line)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
                     runCatching { transport.get()?.close() }
                 }
             },
