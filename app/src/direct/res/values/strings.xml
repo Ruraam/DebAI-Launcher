@@ -47,4 +47,10 @@
     <string name="direct_notification_running" translatable="false">Debian is running</string>
     <string name="direct_notification_stopping" translatable="false">Debian is stopping</string>
     <string name="direct_bench" translatable="false">Measure the transport</string>
+    <string name="direct_graphics" translatable="false">Graphics</string>
+    <string name="direct_graphics_enable" translatable="false">Enable graphical mode</string>
+    <string name="direct_graphics_disable" translatable="false">Disable graphical mode</string>
+    <string name="direct_graphics_open" translatable="false">Graphical window</string>
+    <string name="direct_graphics_hint" translatable="false">Experimental: foot runs in Debian and is proxied by waypipe to the shared compositor. No desktop is installed.</string>
+    <string name="direct_graphics_waiting" translatable="false">Waiting for a Wayland window…</string>
 </resources>

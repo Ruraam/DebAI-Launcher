@@ -47,4 +47,10 @@
     <string name="direct_notification_booting">Debian démarre</string>
     <string name="direct_notification_running">Debian tourne</string>
     <string name="direct_notification_stopping">Debian s\'arrête</string>
+    <string name="direct_graphics">Graphique</string>
+    <string name="direct_graphics_enable">Activer le mode graphique</string>
+    <string name="direct_graphics_disable">Désactiver le mode graphique</string>
+    <string name="direct_graphics_open">Fenêtre graphique</string>
+    <string name="direct_graphics_hint">Expérimental : foot tourne dans Debian et passe par waypipe vers le compositeur partagé. Aucun bureau n\'est installé.</string>
+    <string name="direct_graphics_waiting">En attente d\'une fenêtre Wayland…</string>
 </resources>

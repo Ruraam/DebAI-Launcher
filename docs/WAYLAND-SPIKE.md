@@ -73,16 +73,45 @@ Sauvegarde gardée par le mécanisme dans le répertoire du disque.
 
 ## Débit du transport
 
-Méthode : 10 MiB dans chaque sens sur le canal superviseur, chronométrés,
-sorties brutes dans le rapport de session. Résultat à compléter après
-installation de l'APK de mesure.
+Méthode : 10 MiB dans chaque sens, chronométrés, sur le S24+.
+
+Canal superviseur (`UmlBackend`), APK de mesure :
+
+```
+bench down: bytes=10485760 exit=0 ms=842 rate=11,88 MiB/s
+bench up:   bytes=10485760 exit=0 ms=89945 rate=0,11 MiB/s
+```
+
+TCP local via passt (client invité → serveur Android sur 127.0.0.1) :
+
+```
+received=10485760 ms=175 rate=57.14 MiB/s
+```
+
+Une image pleine 1440×3120 en 32 bits fait 17,14 MiB, soit 1 028 MiB/s à
+60 images/s. À 11,88 MiB/s le canal superviseur plafonne à ~0,7 image/s ; à
+57,14 MiB/s le TCP local en tient ~3,3. En 1080p (8,29 MiB), ~1,4 et ~6,9
+images/s. Le canal superviseur est donc **insuffisant** pour du plein écran
+60 Hz ; le TCP local est retenu pour le graphique, avec authentification.
+
+Alternatives inventoriées : vsock et virtio-serial ne sont **pas** dans la
+config K3 (`CONFIG_VSOCKETS`, `CONFIG_VIRTIO_UML`, `CONFIG_VIRTIO_CONSOLE`
+désactivés) et exigeraient un changement de noyau arbitré par Rom ; le pipe
+relayé n'a pas été retenu faute de preuve de débit supérieur.
 
 ## S1
 
-À faire : foot via Waypipe vers le compositeur existant, puis application
-graphique légère, rotations, arrière-plan/retour, écran éteint/rallumé,
-fermeture/réouverture, arrêt propre fenêtre ouverte, reprise après arrêt non
-propre (graphique désactivé par défaut), deux clients si possible.
+Implémentation : le compositeur `WaylandServer` existant est instancié par
+Direct (aucune duplication), une `SurfaceView` dédiée attache le
+`WindowRenderer` de la fenêtre, `linuxWindowInput` et `KeyboardBridge`
+réutilisent l'entrée existante. Le transport graphique est un TCP local
+authentifié : `waypipe client` écoute côté Android, l'app ouvre une écoute
+127.0.0.1 éphémère avec un jeton aléatoire de 256 bits, le relais invité se
+connecte à 10.0.2.2, présente le jeton, puis relie `/tmp/waypipe.sock` à
+`waypipe server -- foot`. Un pair sans jeton est rejeté et journalisé.
+Aucune écoute Wi-Fi ou 5G.
+
+Résultat matériel : à compléter sur l'APK de la branche.
 
 ## Hors périmètre
 

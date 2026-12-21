@@ -9,7 +9,6 @@ class DirectIsolationTest {
         listOf(
             "dev.omalauncher.Runtime",
             "Proot(",
-            "WaylandServer",
             "WidgetEngine",
             "ThemeStore",
             "VoiceSession",

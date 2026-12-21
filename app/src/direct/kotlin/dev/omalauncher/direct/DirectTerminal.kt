@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,8 +30,9 @@ import dev.omalauncher.wayland.Keys
 
 private class DirectKeyboardSink(
     context: Context,
-    private val target: () -> NativeTerminalView?,
 ) : View(context) {
+    var target: (() -> NativeTerminalView?)? = null
+
     private var soft = false
 
     init {
@@ -46,14 +48,14 @@ private class DirectKeyboardSink(
         previouslyFocusedRect: Rect?,
     ) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-        target()?.keyboardFocus = gainFocus
+        target?.invoke()?.keyboardFocus = gainFocus
     }
 
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        val view = target() ?: return false
+        val view = target?.invoke() ?: return false
         val code = Keys.evdev(event) ?: return false
         view.key(code, true)
         return true
@@ -63,7 +65,7 @@ private class DirectKeyboardSink(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        val view = target() ?: return false
+        val view = target?.invoke() ?: return false
         val code = Keys.evdev(event) ?: return false
         view.key(code, false)
         return true
@@ -77,7 +79,7 @@ private class DirectKeyboardSink(
                 text: CharSequence,
                 newCursorPosition: Int,
             ): Boolean {
-                val view = target() ?: return false
+                val view = target?.invoke() ?: return false
                 for (cp in text.codePoints().toArray()) view.typeCodePoint(cp)
                 return true
             }
@@ -93,7 +95,7 @@ private class DirectKeyboardSink(
                 beforeLength: Int,
                 afterLength: Int,
             ): Boolean {
-                val view = target() ?: return false
+                val view = target?.invoke() ?: return false
                 repeat(beforeLength.coerceAtLeast(1)) {
                     view.key(Keys.KEY_BACKSPACE, true)
                     view.key(Keys.KEY_BACKSPACE, false)
@@ -102,7 +104,7 @@ private class DirectKeyboardSink(
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
-                val view = target() ?: return false
+                val view = target?.invoke() ?: return false
                 val code = Keys.evdev(event)
                 if (code != null) {
                     view.key(code, event.action == KeyEvent.ACTION_DOWN)
@@ -164,7 +166,8 @@ internal fun DirectTerminal(
         )
         AndroidView(
             factory = { context ->
-                DirectKeyboardSink(context) { view }.also {
+                DirectKeyboardSink(context).also {
+                    it.target = { view }
                     sink = it
                     it.requestFocus()
                 }
@@ -174,5 +177,13 @@ internal fun DirectTerminal(
     }
     LaunchedEffect(state.terminalEpoch) {
         runtime.terminalSession?.let { view?.session = it }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            view?.session?.let { session ->
+                session.onOutput = {}
+                session.onEvent = {}
+            }
+        }
     }
 }

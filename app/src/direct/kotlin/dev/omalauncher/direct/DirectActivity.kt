@@ -106,6 +106,7 @@ private fun DirectRoot(
         when {
             state.logOpen -> LogScreen(runtime, state)
             state.screen == DirectRuntime.Screen.Terminal -> TerminalScreen(runtime, state)
+            state.screen == DirectRuntime.Screen.Graphics -> GraphicsScreen(runtime, state)
             state.screen == DirectRuntime.Screen.Settings -> SettingsScreen(runtime, state)
             state.screen == DirectRuntime.Screen.Recovery -> RecoveryScreen(runtime, state)
             state.screen == DirectRuntime.Screen.Error -> ErrorScreen(runtime, state)
@@ -225,7 +226,8 @@ private fun TerminalScreen(
 ) {
     Box(Modifier.fillMaxSize()) {
         DirectTerminal(runtime, Modifier.fillMaxSize())
-        Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+        FlowRow(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (state.graphicsOn) Action(stringResource(R.string.direct_graphics_open), Muted) { runtime.openGraphics() }
             Action(stringResource(R.string.direct_settings), Muted) { runtime.openSettings() }
         }
         if (state.terminalExited) {
@@ -238,6 +240,20 @@ private fun TerminalScreen(
                 Action(stringResource(R.string.direct_new_terminal)) { runtime.newTerminal() }
                 Action(stringResource(R.string.direct_stop), Red) { runtime.requestStop() }
             }
+        }
+    }
+}
+
+@Composable
+private fun GraphicsScreen(
+    runtime: DirectRuntime,
+    state: DirectRuntime.State,
+) {
+    Box(Modifier.fillMaxSize()) {
+        DirectWaylandScreen(runtime.waylandHost, Modifier.fillMaxSize())
+        FlowRow(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Action(stringResource(R.string.activity_terminal), Muted) { runtime.closeGraphics() }
+            Action(stringResource(R.string.direct_settings), Muted) { runtime.openSettings() }
         }
     }
 }
@@ -298,6 +314,17 @@ private fun SettingsScreen(
             next != null -> Action(stringResource(R.string.direct_disk_grow, next)) { runtime.growDisk(next) }
         }
         Action(stringResource(R.string.direct_bench), Muted) { runtime.benchmarkTransport() }
+
+        Spacer(Modifier.height(10.dp))
+        BasicText(stringResource(R.string.direct_graphics), style = style(Fg, 15.sp, FontWeight.Bold))
+        BasicText(stringResource(R.string.direct_graphics_hint), style = style(Muted, 12.sp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Action(
+                stringResource(if (state.graphics) R.string.direct_graphics_disable else R.string.direct_graphics_enable),
+                if (state.graphics) Red else Accent,
+            ) { runtime.setGraphics(!state.graphics) }
+            if (state.graphicsOn) Action(stringResource(R.string.direct_graphics_open), Muted) { runtime.openGraphics() }
+        }
 
         Spacer(Modifier.height(14.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

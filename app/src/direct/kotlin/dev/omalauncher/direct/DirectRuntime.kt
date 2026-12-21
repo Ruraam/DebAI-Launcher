@@ -33,7 +33,7 @@ internal class DirectRuntime private constructor(
 ) {
     enum class Phase { Idle, Provisioning, Booting, Ready, Stopping, Recovery, Error }
 
-    enum class Screen { Boot, Terminal, Settings, Recovery, Error }
+    enum class Screen { Boot, Terminal, Graphics, Settings, Recovery, Error }
 
     data class State(
         val screen: Screen = Screen.Boot,
@@ -57,6 +57,8 @@ internal class DirectRuntime private constructor(
         val confirmReset: Boolean = false,
         val terminalExited: Boolean = false,
         val terminalEpoch: Int = 0,
+        val graphics: Boolean = false,
+        val graphicsOn: Boolean = false,
         val log: List<String> = emptyList(),
     ) {
         val busy get() = phase == Phase.Provisioning || phase == Phase.Booting || phase == Phase.Stopping || growing
@@ -74,6 +76,7 @@ internal class DirectRuntime private constructor(
                 memoryMib = directMemoryChoice(prefs.getInt(MEMORY, DIRECT_MEMORY_DEFAULT)),
                 cpus = directCpuChoice(prefs.getInt(CPUS, DIRECT_CPU_DEFAULT)),
                 uncleanStop = prefs.getBoolean(RUNNING, false),
+                graphics = prefs.getBoolean(GRAPHICS, false),
             ),
         )
     val state: StateFlow<State> = _state.asStateFlow()
@@ -99,6 +102,9 @@ internal class DirectRuntime private constructor(
     private var settingsReturn = Screen.Boot
     private var opened = false
     private var lastTick = 0L
+
+    val waylandHost by lazy { DirectWayland(context, File(context.filesDir, "direct/graphics")) }
+    private val waypipe = DirectWaypipe(context, dir, { boot?.backend() }, ::log)
 
     init {
         dir.mkdirs()
@@ -203,6 +209,7 @@ internal class DirectRuntime private constructor(
                     showRecovery()
                     return@launch
                 }
+                File(dir, "hostfs").listFiles()?.forEach { runCatching { it.deleteRecursively() } }
                 _state.update {
                     it.copy(
                         screen = Screen.Boot,
@@ -226,6 +233,7 @@ internal class DirectRuntime private constructor(
                 withContext(Dispatchers.IO) { session.boot() }
                 _state.update { it.copy(screen = Screen.Terminal, phase = Phase.Ready, effective = session.effective) }
                 watch(session)
+                if (_state.value.graphics) startGraphics()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -250,6 +258,7 @@ internal class DirectRuntime private constructor(
             while (boot === session && session.alive()) kotlinx.coroutines.delay(2000)
             if (boot === session && _state.value.phase == Phase.Ready) {
                 log("UML process ended unexpectedly")
+                if (_state.value.graphicsOn) stopGraphics()
                 terminal = null
                 boot = null
                 umlRuntime.finish(failed = true)
@@ -264,6 +273,7 @@ internal class DirectRuntime private constructor(
         scope.launch {
             _state.update { it.copy(phase = Phase.Stopping) }
             log("stop requested")
+            if (_state.value.graphicsOn) stopGraphics()
             terminal?.let { runCatching { it.close() } }
             terminal = null
             val session = boot
@@ -292,6 +302,7 @@ internal class DirectRuntime private constructor(
         if (_state.value.busy || _state.value.running) return
         scope.launch(Dispatchers.IO) {
             log("disk reset requested")
+            if (_state.value.graphicsOn) stopGraphics()
             prefs.edit().putBoolean(RUNNING, false).commit()
             runCatching { dir.deleteRecursively() }
             dir.mkdirs()
@@ -405,6 +416,49 @@ internal class DirectRuntime private constructor(
         _state.update { it.copy(terminalExited = false, terminalEpoch = it.terminalEpoch + 1) }
     }
 
+    fun setGraphics(on: Boolean) {
+        prefs.edit().putBoolean(GRAPHICS, on).apply()
+        _state.update { it.copy(graphics = on) }
+        if (on) startGraphics() else stopGraphics()
+    }
+
+    fun startGraphics() {
+        if (_state.value.graphicsOn) {
+            openGraphics()
+            return
+        }
+        if (_state.value.phase != Phase.Ready) {
+            log("graphics: Debian is not running")
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            try {
+                waylandHost.start()
+                if (waypipe.start(waylandHost.socket)) {
+                    _state.update { it.copy(graphicsOn = true, screen = Screen.Graphics) }
+                    log("graphics: waypipe started, foot requested")
+                } else {
+                    log("graphics: waypipe failed")
+                    _state.update { it.copy(graphicsOn = false) }
+                }
+            } catch (e: Exception) {
+                log("graphics failed: ${e.stackTraceToString()}")
+                _state.update { it.copy(graphicsOn = false) }
+            }
+        }
+    }
+
+    fun stopGraphics() {
+        waypipe.stop()
+        waylandHost.closeAll()
+        _state.update { it.copy(graphicsOn = false, screen = if (it.screen == Screen.Graphics) Screen.Terminal else it.screen) }
+        log("graphics: stopped")
+    }
+
+    fun openGraphics() = _state.update { it.copy(screen = Screen.Graphics) }
+
+    fun closeGraphics() = _state.update { it.copy(screen = if (it.phase == Phase.Ready) Screen.Terminal else Screen.Boot) }
+
     fun setMemory(mib: Int) {
         if (mib !in DIRECT_MEMORY_CHOICES) return
         prefs.edit().putInt(MEMORY, mib).apply()
@@ -468,6 +522,7 @@ internal class DirectRuntime private constructor(
         private const val MEMORY = "memoryMib"
         private const val CPUS = "cpus"
         private const val RUNNING = "running"
+        private const val GRAPHICS = "graphics"
         private const val MAX_LOG_LINES = 500
         private const val MAX_LOG_FILE = 4194304L
 
