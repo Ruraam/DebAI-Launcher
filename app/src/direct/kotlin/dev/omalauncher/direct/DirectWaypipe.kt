@@ -61,7 +61,7 @@ internal class DirectWaypipe(
             }
             .start()
         client = process
-        thread(name = "waypipe-client") { process.inputStream.bufferedReader().forEachLine { log("waypipe: $it") } }
+        thread(name = "waypipe-client") { runCatching { process.inputStream.bufferedReader().forEachLine { log("waypipe: $it") } } }
         repeat(50) {
             if (clientSocket.exists()) return@repeat
             Thread.sleep(100)
