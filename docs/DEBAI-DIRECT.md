@@ -339,6 +339,13 @@ Tests de régression (`DirectPolicyTest`) avec la sortie réelle du S24+ :
 verticalement) et la racine Direct prend `systemBarsPadding()`, donc le titre
 ne passe plus sous la barre d'état même quand Android la réaffiche.
 
+Un second défaut a été trouvé sur l'appareil : après « Réinitialiser le
+disque », le dossier `files/direct/uml` supprimé n'était pas recréé, et
+« Installer Debian » échouait sur
+`debian13.lock: open failed: ENOENT (No such file or directory)`.
+`diskDirectory()` recrée désormais le dossier à chaque usage, avec un test de
+régression.
+
 ## Limites de ce lot
 
 - Rien n'a été installé ni validé sur le S24+ : tout le matériel reste à faire.
