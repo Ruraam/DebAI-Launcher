@@ -104,6 +104,20 @@ private class DirectWindowSurface(
         super.onAttachedToWindow()
         window.renderer = renderer
         android.util.Log.i("direct", "graphics: SurfaceView attached")
+        post {
+            invalidate()
+            requestLayout()
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        android.util.Log.i("direct", "graphics: SurfaceView window visibility=$visibility")
+    }
+
+    override fun draw(canvas: android.graphics.Canvas) {
+        super.draw(canvas)
+        android.util.Log.i("direct", "graphics: SurfaceView draw ${width}x$height")
     }
 
     override fun onDetachedFromWindow() {
