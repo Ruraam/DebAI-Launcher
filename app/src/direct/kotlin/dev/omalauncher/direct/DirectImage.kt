@@ -152,8 +152,9 @@ internal class DirectImage(
     private fun connect(): Int {
         val socket = LocalSocket()
         socket.connect(LocalSocketAddress(socketPath.path, LocalSocketAddress.Namespace.FILESYSTEM))
-        val fd = ParcelFileDescriptor.dup(socket.fileDescriptor).fd
+        val fd = ParcelFileDescriptor.dup(socket.fileDescriptor).detachFd()
         socket.close()
+        log("image: compositor socket fd=$fd")
         return fd
     }
 }
@@ -265,7 +266,11 @@ private class WlClient(
             try {
                 while (true) {
                     val n = Native.recv(fd, buf, len, fdTmp)
-                    if (n <= 0) break
+                    if (n <= 0) {
+                        log("image: recv ended $n")
+                        break
+                    }
+                    if (len == 0) log("image: first read $n bytes")
                     for (i in 1..fdTmp[0]) fds.addLast(fdTmp[i])
                     len += n
                     var pos = 0
@@ -343,6 +348,7 @@ private class WlClient(
         val fds = if (pool >= 0) intArrayOf(pool) else IntArray(0)
         val n = Native.send(fd, direct, e.size, fds, fds.size)
         if (n < 0) error("send failed $n")
+        if (n != e.size) log("image: short send $n/${e.size}")
     }
 
     fun roundtrip(): Map<String, Global> {
