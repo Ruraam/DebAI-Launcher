@@ -188,6 +188,8 @@ S24+ avec capture et journaux bruts, puis les mesures du §7 de [WAYLAND-G0.md](
   présentation des octets, pas l'identité avec le contenu que l'application a dessiné (le
   hachage de l'agent, lui, est journalisé séparément).
 - Le pool `wl_shm` est adressable sur 31 bits : un slot à un offset supérieur serait refusé.
+- Le backend hache chaque envoi (lecture intégrale par tranches de 64 Kio) : ce coût est
+  compris dans la latence transport journalisée, pas encore mesuré séparément sur matériel.
 - Échecs préexistants de la branche, non rejoués ici : `CommentPolicyTest` (la baseline de
   commentaires n'a pas d'entrée pour les nouveaux fichiers de la branche, dont
   `guest/debai-wl/agent.c`), `WebSocketConnectTest.fallsBackQuickly` et parfois
