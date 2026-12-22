@@ -41,8 +41,12 @@ l'attente du superviseur. L'accusé reste journalisé à titre diagnostique.
 - Détection rapide : le délai d'un `SEND` passe de 10 s à **1 s** (`DEBWL_TIMEOUT HZ`) ; après
   le premier dépassement le pilote se marque en échec et rend immédiatement `-ENODEV`, de même
   qu'une file cassée (`virtqueue_is_broken`). Mesure backend tué (`kill -9`), test invité :
-  `stats slots=1 sends=24 completions=0 timeouts=23 bytes=0`, chaque envoi rend `-110` en 1 s,
-  et l'invité reste vivant (créations, quotas, mmap invalides continuent de répondre).
+  `stats slots=1 sends=24 completions=0 timeouts=23 bytes=0` ; l'invité reste vivant
+  (créations, quotas, mmap invalides continuent de répondre).
+- Codes d'erreur, un seul nom par cas : le premier envoi rend `-ETIMEDOUT` (`-110`) après 1 s ;
+  les suivants rendent `-ENODEV` (`-19`, « no such device »), jamais `-ENXIO` (`-6`,
+  « no such device or address »). `-ENXIO` n'est produit par aucun chemin `debai-wl` : code,
+  test et documentation doivent dire `-ENODEV`/`-ETIMEDOUT` seulement.
 - Opérations en attente : le `SEND` bloqué rend `-ETIMEDOUT` via la completion du virtqueue,
   sans blocage définitif ; les slots restent libérables par `close`/`munmap`.
 - Libération des ressources : pages de slots libérées à `release` (prouvé en G1 : quota,
