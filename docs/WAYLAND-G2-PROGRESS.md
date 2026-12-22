@@ -150,8 +150,8 @@ adb install -r app-direct-debug.apk
 #      transport: frame slot=… copy=…
 #      image: slot … MATCH
 # 5. dès que foot s'affiche et accepte la saisie :
-#      scripts/dev.sh shot g2-first-window
-#      adb logcat -d -s direct > g2.log ; copier le journal de l'agent invité
+#      scripts/g2-evidence.sh g2-first-window
+#      (capture d'écran, logcat direct, boot.log, hostfs, processus et provenance)
 #      git commit (marqueur intermédiaire) AVANT de continuer
 ```
 
