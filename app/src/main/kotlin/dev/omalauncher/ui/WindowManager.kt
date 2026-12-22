@@ -121,7 +121,7 @@ class WindowManager : WindowManagerHooks {
     }
 
     private fun configure(window: XdgToplevel) {
-        val (w, h) = sizes[window] ?: return
+        val (w, h) = sizes[window] ?: (server.output.widthPx to server.output.heightPx)
         window.configure(w / scale, h / scale, window === focused)
     }
 

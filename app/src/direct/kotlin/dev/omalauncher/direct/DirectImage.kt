@@ -264,6 +264,7 @@ private class WlClient(
             val fds = ArrayDeque<Int>()
             val args = Args(buf, fds)
             var len = 0
+            var loggedFirst = false
             try {
                 while (true) {
                     val n = Native.recv(fd, buf, len, fdTmp)
@@ -271,7 +272,10 @@ private class WlClient(
                         log("image: recv ended $n")
                         break
                     }
-                    if (len == 0) log("image: first read $n bytes")
+                    if (!loggedFirst) {
+                        loggedFirst = true
+                        log("image: first read $n bytes")
+                    }
                     for (i in 1..fdTmp[0]) fds.addLast(fdTmp[i])
                     len += n
                     var pos = 0
@@ -301,7 +305,7 @@ private class WlClient(
     private var loggedEvents = 0
 
     private fun dispatch(objectId: Int, opcode: Int, args: Args) {
-        if (loggedEvents < 80) {
+        if (loggedEvents < 200) {
             loggedEvents++
             log("image: event obj=$objectId op=$opcode")
         }
@@ -393,8 +397,9 @@ private class WlClient(
 
     fun awaitConfigure() {
         while (true) {
-            when (val event = events.poll(5, TimeUnit.SECONDS) ?: error("no configure in time")) {
+            when (val event = events.poll(20, TimeUnit.SECONDS) ?: error("no configure in time")) {
                 is WlEvent.Configure -> {
+                    log("image: configure serial=${event.serial}")
                     request(xdgSurfaceId, 4) { int(event.serial) }
                     return
                 }
