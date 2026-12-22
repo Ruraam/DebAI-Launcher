@@ -130,7 +130,7 @@ internal class DirectImage(
             log("image: slot ${job.id} beyond the 32-bit pool")
             return
         }
-        val measured = Native.fnv(region.map + inRegion, job.size)
+        val measured = Native.fnv(region.map + fileOffset, job.size)
         log(
             "image: slot ${job.id} gpa=0x${job.gpa.toString(16)} file=0x${fileOffset.toString(16)} " +
                 "${geometry.width}x${geometry.height} stride=${geometry.stride} hash guest=0x${job.hash.toString(16)} " +
