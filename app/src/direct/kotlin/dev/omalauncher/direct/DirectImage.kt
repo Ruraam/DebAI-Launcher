@@ -311,8 +311,8 @@ private class WlClient(
                 events.put(WlEvent.Global(name, iface, version))
             }
             objectId == callbackId && opcode == 0 -> {
-                val id = args.int()
-                events.put(WlEvent.Callback(id))
+                args.int()
+                events.put(WlEvent.Callback(objectId))
             }
             objectId == xdgBaseId && opcode == 0 -> {
                 val serial = args.int()
