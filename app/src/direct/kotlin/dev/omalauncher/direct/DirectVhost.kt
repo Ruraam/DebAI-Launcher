@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import java.io.File
-import android.system.Os
+import android.os.ParcelFileDescriptor
 import java.io.FileDescriptor
 import kotlin.concurrent.thread
 
@@ -89,7 +89,7 @@ internal class DirectVhost(
                         "mem" -> {
                             val fd = fds?.getOrNull(fdIndex++)
                             if (fd != null) {
-                                onMemory?.invoke(Os.dup(fd), parts[1].toLong(), parts[2].toLong(), parts[3].toLong())
+                                onMemory?.invoke(ParcelFileDescriptor.dup(fd).detachFd(), parts[1].toLong(), parts[2].toLong(), parts[3].toLong())
                             }
                         }
                         "slot" -> onSlot?.invoke(
