@@ -138,13 +138,13 @@ internal class DirectImage(
         )
         if (measured != job.hash) return
         synchronized(sessionLock) {
-            val s =
-                session ?: Session(connect(), log) { code, pressed -> onKey?.invoke(code, pressed) }
-                    .also {
-                        it.start()
-                        it.setup()
-                        session = it
-                    }
+            var s = session
+            if (s == null) {
+                s = Session(connect(), log) { code, pressed -> onKey?.invoke(code, pressed) }
+                session = s
+                s.start()
+                s.setup()
+            }
             s.show(region.fd, fileOffset, geometry.width, geometry.height, geometry.stride)
         }
     }
@@ -189,6 +189,7 @@ private class Session(
         client.expectConfigure(xdgSurface = xdgSurface, xdgBase = xdgBase)
         client.request(surface, 6) {}
         client.awaitConfigure()
+        log("image: surface=$surface xdg=$xdgSurface toplevel=$toplevel")
         val seat = globals["wl_seat"]
         if (seat != null) {
             val keyboard = client.newId()
@@ -297,7 +298,13 @@ private class WlClient(
         }, "direct-image-wl").apply { isDaemon = true; start() }
     }
 
+    private var loggedEvents = 0
+
     private fun dispatch(objectId: Int, opcode: Int, args: Args) {
+        if (loggedEvents < 80) {
+            loggedEvents++
+            log("image: event obj=$objectId op=$opcode")
+        }
         when {
             objectId == 1 && opcode == 0 -> {
                 val obj = args.int()
