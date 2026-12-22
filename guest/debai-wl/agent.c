@@ -289,6 +289,7 @@ static uint64_t fnv(const uint8_t *p, size_t n) {
 
 struct tx_slot {
     int live;
+    int busy;
     struct debai_wl_slot desc;
     uint8_t *map;
     size_t map_size;
@@ -410,11 +411,34 @@ static void tx_union(struct tx_slot *s, int32_t x0, int32_t y0, int32_t x1, int3
     if (y1 > s->y1) s->y1 = y1;
 }
 
+static void tx_release(uint32_t id) {
+    for (int i = 0; i < TX_SLOTS; i++) {
+        if (!tx.slots[i].live || tx.slots[i].desc.id != id) continue;
+        if (!tx.slots[i].busy) return;
+        tx.slots[i].busy = 0;
+        logmsg("transport: slot %u released by the compositor", id);
+        return;
+    }
+}
+
 static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stride,
                     int32_t dx0, int32_t dy0, int32_t dx1, int32_t dy1, uint64_t expect) {
     if (tx.fd < 0) return -1;
     if (tx_configure(w, h, stride) < 0) return -1;
-    struct tx_slot *s = &tx.slots[tx.next];
+    struct tx_slot *s = NULL;
+    for (int i = 0; i < TX_SLOTS; i++) {
+        struct tx_slot *cand = &tx.slots[(tx.next + i) % TX_SLOTS];
+        if (cand->live && !cand->busy) {
+            s = cand;
+            tx.next = (tx.next + i + 1) % TX_SLOTS;
+            break;
+        }
+    }
+    if (!s) {
+        logmsg("transport: every slot is still held, frame dropped");
+        for (int i = 0; i < TX_SLOTS; i++) tx_union(&tx.slots[i], dx0, dy0, dx1, dy1);
+        return 0;
+    }
     int32_t cx0, cy0, cx1, cy1;
     if (!s->valid) {
         cx0 = 0;
@@ -473,10 +497,10 @@ static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stri
            msg.hash == expect ? "MATCH" : "MISMATCH",
            (unsigned long long)msg.latency_ns, (unsigned long long)elapsed);
     s->valid = 1;
+    s->busy = 1;
     s->x0 = s->y0 = s->x1 = s->y1 = 0;
     for (int i = 0; i < TX_SLOTS; i++)
         if (&tx.slots[i] != s) tx_union(&tx.slots[i], dx0, dy0, dx1, dy1);
-    tx.next = (tx.next + 1) % TX_SLOTS;
     return 0;
 }
 
@@ -1112,6 +1136,9 @@ int main(int argc, char **argv) {
                     unsigned code;
                     int press;
                     if (sscanf(line + 4, "%u %d", &code, &press) == 2) key_event(code, press != 0);
+                } else if (strncmp(line, "release ", 8) == 0) {
+                    unsigned id;
+                    if (sscanf(line + 8, "%u", &id) == 1) tx_release(id);
                 } else {
                     type_text(line);
                 }

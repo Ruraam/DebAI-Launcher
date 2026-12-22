@@ -502,6 +502,10 @@ internal class DirectRuntime private constructor(
             val id = agentJob?.id
             if (id != null) backend.ptyInputBytes(id, "key $code ${if (pressed) 1 else 0}\n".toByteArray())
         }
+        image.onRelease = { slot ->
+            val id = agentJob?.id
+            if (id != null) backend.ptyInputBytes(id, "release $slot\n".toByteArray())
+        }
         val mount = "mkdir -p /mnt/host /run/user/0; mount -t hostfs none /mnt/host 2>/dev/null; "
         agentJob =
             backend.pty(
@@ -537,6 +541,7 @@ internal class DirectRuntime private constructor(
         footJob = null
         agentJob = null
         image.onKey = null
+        image.onRelease = null
         image.reset()
     }
 

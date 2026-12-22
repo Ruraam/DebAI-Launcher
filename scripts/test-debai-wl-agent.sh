@@ -26,6 +26,19 @@ LD_PRELOAD="$TMP/fake.so" "$TMP/agent" "$TMP/wl-0" - "$ROOT/guest/debai-wl/g2-ke
 PIDS+=($!)
 exec 3>"$TMP/in"
 
+(
+  tail -n +1 -F "$TMP/agent.log" 2>/dev/null | while IFS= read -r line; do
+    case "$line" in
+      *"transport: frame slot="*)
+        id=${line#*transport: frame slot=}
+        id=${id%% *}
+        printf 'release %s\n' "$id" >"$TMP/in"
+        ;;
+    esac
+  done
+) &
+PIDS+=($!)
+
 WAYLAND_DISPLAY="$TMP/wl-0" foot 2>"$TMP/foot.log" &
 PIDS+=($!)
 sleep 3
@@ -72,6 +85,11 @@ if ! awk '
     print "transport frames checked: " n
   }' "$TMP/agent.log"; then
   echo "test-debai-wl-agent: slot hashes do not match the frames they carry" >&2
+  exit 1
+fi
+
+if ! grep -q "released by the compositor" "$TMP/agent.log"; then
+  echo "test-debai-wl-agent: no slot was acknowledged by the simulated compositor" >&2
   exit 1
 fi
 

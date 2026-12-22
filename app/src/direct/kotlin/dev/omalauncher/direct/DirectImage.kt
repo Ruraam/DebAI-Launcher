@@ -32,6 +32,7 @@ internal class DirectImage(
     private val log: (String) -> Unit,
 ) {
     var onKey: ((Int, Boolean) -> Unit)? = null
+    var onRelease: ((Long) -> Unit)? = null
 
     private data class Region(val gpa: Long, val len: Long, val offset: Long, val fd: Int, val map: Long)
 
@@ -145,7 +146,11 @@ internal class DirectImage(
                 s.start()
                 s.setup()
             }
-            s.show(region.fd, fileOffset, geometry.width, geometry.height, geometry.stride)
+            try {
+                s.show(region.fd, fileOffset, geometry.width, geometry.height, geometry.stride)
+            } finally {
+                onRelease?.invoke(job.id)
+            }
         }
     }
 
