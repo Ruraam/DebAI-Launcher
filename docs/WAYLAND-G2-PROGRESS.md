@@ -161,6 +161,16 @@ et aucune modification des réglages Android d'origine. Si `/dev/debai-wl` est a
 noyau installé, c'est que l'APK n'est pas la variante K5 : ne pas continuer avec Waypipe en
 croyant tester debai-wl.
 
+## Verdict proposé
+
+Pas de Go pour G3 dans cette session : aucun chiffre matériel (latence transport,
+composition, entrée → affichage, CPU, RAM, arrêt propre fenêtre ouverte) n'a été mesuré, et
+la première fenêtre réelle sur le S24+ n'est pas encore constatée. Ce qui est acquis :
+transport slot avec géométrie et dommage, entrée clavier Android → agent, preuves locales
+(agent sous faux périphérique, UBSan sans erreur sur 7 trames, test unitaire de géométrie),
+et côté Android une session Wayland persistante. Le prochain jalon est la fenêtre foot sur
+S24+ avec capture et journaux bruts, puis les mesures du §7 de [WAYLAND-G0.md](WAYLAND-G0.md).
+
 ## Limites connues
 
 - Un seul client Wayland à la fois dans l'agent pour l'instant (`MAX_CLIENTS` > 1 mais l'entrée

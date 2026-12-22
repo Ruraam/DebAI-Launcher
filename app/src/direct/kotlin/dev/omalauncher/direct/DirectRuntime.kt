@@ -502,7 +502,7 @@ internal class DirectRuntime private constructor(
             val id = agentJob?.id
             if (id != null) backend.ptyInputBytes(id, "key $code ${if (pressed) 1 else 0}\n".toByteArray())
         }
-        val mount = "mkdir -p /mnt/host; mount -t hostfs none /mnt/host 2>/dev/null; "
+        val mount = "mkdir -p /mnt/host /run/user/0; mount -t hostfs none /mnt/host 2>/dev/null; "
         agentJob =
             backend.pty(
                 mount + "exec /mnt/host/debai-wl-agent /tmp/g2-wayland-0 - /mnt/host/g2-keymap.xkb",
