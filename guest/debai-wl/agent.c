@@ -360,7 +360,7 @@ static int tx_slot_open(struct tx_slot *s, uint64_t need) {
 
 static int tx_configure(uint32_t w, uint32_t h, uint32_t stride) {
     uint64_t need;
-    if (w == 0 || h == 0 || stride == 0 || stride % 4 || stride < w * 4) {
+    if (w == 0 || h == 0 || w > 0xffff || h > 0xffff || stride == 0 || stride % 4 || stride < w * 4) {
         logmsg("transport: bad geometry %ux%u stride=%u", w, h, stride);
         return -1;
     }
