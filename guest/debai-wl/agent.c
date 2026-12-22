@@ -88,10 +88,14 @@ static uint32_t next_serial(void) { return serial_counter++; }
 
 static void seat_announce(struct client *c, struct object *seat);
 static void send_enter(struct client *c, int keyboard, uint32_t surface);
+static void send_pointer_enter(struct client *c, uint32_t surface);
 
 static int keyboard_id = -1;
 static int focus_surface = -1;
 static uint32_t focus_serial;
+static int pointer_id = -1;
+static int pointer_surface = -1;
+static int32_t pointer_x, pointer_y;
 
 static void logmsg(const char *fmt, ...) {
     va_list ap;
@@ -804,6 +808,7 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
         case 0: { // get_pointer
             uint32_t id = arg_u32(a);
             obj_new(c, id, I_POINTER);
+            pointer_id = (int)id;
             break;
         }
         case 1: { // get_keyboard
@@ -939,6 +944,58 @@ static void send_enter(struct client *c, int keyboard, uint32_t surface) {
     put_u32(&b, surface);
     put_array_u32(&b, NULL, 0);
     event_send(c, &b, 1);
+}
+
+static void send_pointer_enter(struct client *c, uint32_t surface) {
+    struct wbuf b;
+    pointer_surface = (int)surface;
+    event_begin(&b, pointer_id, 0);
+    put_u32(&b, next_serial());
+    put_u32(&b, surface);
+    put_i32(&b, pointer_x);
+    put_i32(&b, pointer_y);
+    event_send(c, &b, 0);
+}
+
+static void pointer_ensure(void) {
+    if (pointer_id < 0 || nclients < 1 || focus_surface < 0 || pointer_surface == focus_surface) return;
+    send_pointer_enter(&clients[0], (uint32_t)focus_surface);
+}
+
+static void pointer_motion(int32_t x, int32_t y) {
+    pointer_x = x;
+    pointer_y = y;
+    pointer_ensure();
+    if (pointer_id < 0 || nclients < 1) return;
+    struct wbuf b;
+    event_begin(&b, pointer_id, 2);
+    put_u32(&b, 0);
+    put_i32(&b, x);
+    put_i32(&b, y);
+    event_send(&clients[0], &b, 2);
+}
+
+static void pointer_button(uint32_t button, int press) {
+    pointer_ensure();
+    if (pointer_id < 0 || nclients < 1) return;
+    struct wbuf b;
+    event_begin(&b, pointer_id, 3);
+    put_u32(&b, next_serial());
+    put_u32(&b, 0);
+    put_u32(&b, button);
+    put_u32(&b, press ? 1 : 0);
+    event_send(&clients[0], &b, 3);
+}
+
+static void pointer_axis(uint32_t axis, int32_t value) {
+    pointer_ensure();
+    if (pointer_id < 0 || nclients < 1) return;
+    struct wbuf b;
+    event_begin(&b, pointer_id, 4);
+    put_u32(&b, 0);
+    put_u32(&b, axis);
+    put_i32(&b, value);
+    event_send(&clients[0], &b, 4);
 }
 
 static void send_key(struct client *c, uint32_t code, int press) {
@@ -1139,6 +1196,17 @@ int main(int argc, char **argv) {
                 } else if (strncmp(line, "release ", 8) == 0) {
                     unsigned id;
                     if (sscanf(line + 8, "%u", &id) == 1) tx_release(id);
+                } else if (strncmp(line, "motion ", 7) == 0) {
+                    int x, y;
+                    if (sscanf(line + 7, "%d %d", &x, &y) == 2) pointer_motion(x, y);
+                } else if (strncmp(line, "button ", 7) == 0) {
+                    unsigned button;
+                    int press;
+                    if (sscanf(line + 7, "%u %d", &button, &press) == 2) pointer_button(button, press != 0);
+                } else if (strncmp(line, "axis ", 5) == 0) {
+                    unsigned axis;
+                    int value;
+                    if (sscanf(line + 5, "%u %d", &axis, &value) == 2) pointer_axis(axis, value);
                 } else {
                     type_text(line);
                 }

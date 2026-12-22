@@ -31,7 +31,7 @@ internal class DirectImage(
     private val socketPath: File,
     private val log: (String) -> Unit,
 ) {
-    var onKey: ((Int, Boolean) -> Unit)? = null
+    var onInput: ((String) -> Unit)? = null
     var onRelease: ((Long) -> Unit)? = null
 
     private data class Region(val gpa: Long, val len: Long, val offset: Long, val fd: Int, val map: Long)
@@ -141,7 +141,7 @@ internal class DirectImage(
         synchronized(sessionLock) {
             var s = session
             if (s == null) {
-                s = Session(connect(), log) { code, pressed -> onKey?.invoke(code, pressed) }
+                s = Session(connect(), log) { line -> onInput?.invoke(line) }
                 session = s
                 s.start()
                 s.setup()
@@ -167,9 +167,9 @@ internal class DirectImage(
 private class Session(
     fd: Int,
     private val log: (String) -> Unit,
-    onKey: (Int, Boolean) -> Unit,
+    input: (String) -> Unit,
 ) {
-    private val client = WlClient(fd, log, onKey)
+    private val client = WlClient(fd, log, input)
     private var compositor = -1
     private var shm = -1
     private var xdgBase = -1
@@ -200,6 +200,9 @@ private class Session(
             val keyboard = client.newId()
             client.expectKeyboard(keyboard)
             client.request(seat.id, 1) { int(keyboard) }
+            val pointer = client.newId()
+            client.expectPointer(pointer)
+            client.request(seat.id, 0) { int(pointer) }
         } else {
             log("image: no wl_seat, the window gets no input")
         }
@@ -249,7 +252,7 @@ private sealed interface WlEvent {
 private class WlClient(
     private val fd: Int,
     private val log: (String) -> Unit,
-    private val onKey: (Int, Boolean) -> Unit,
+    private val input: (String) -> Unit,
 ) {
     private var nextId = 3
     private val events = LinkedBlockingQueue<WlEvent>()
@@ -259,6 +262,7 @@ private class WlClient(
     private var xdgSurfaceId = -1
     private var bufferId = -1
     private var keyboardId = -1
+    private var pointerId = -1
 
     fun newId() = nextId++
 
@@ -350,7 +354,29 @@ private class WlClient(
                 args.int()
                 val key = args.int()
                 val state = args.int()
-                onKey(key, state == 1)
+                input("key $key ${if (state == 1) 1 else 0}")
+            }
+            objectId == pointerId && opcode == 0 -> {
+                args.int()
+                args.int()
+                input("motion ${args.int()} ${args.int()}")
+            }
+            objectId == pointerId && opcode == 2 -> {
+                args.int()
+                input("motion ${args.int()} ${args.int()}")
+            }
+            objectId == pointerId && opcode == 3 -> {
+                args.int()
+                args.int()
+                val button = args.int()
+                val state = args.int()
+                input("button $button ${if (state == 1) 1 else 0}")
+            }
+            objectId == pointerId && opcode == 4 -> {
+                args.int()
+                val axis = args.int()
+                val value = args.int()
+                input("axis $axis $value")
             }
         }
     }
@@ -417,6 +443,10 @@ private class WlClient(
 
     fun expectKeyboard(id: Int) {
         keyboardId = id
+    }
+
+    fun expectPointer(id: Int) {
+        pointerId = id
     }
 
     fun expectRelease(buffer: Int) {

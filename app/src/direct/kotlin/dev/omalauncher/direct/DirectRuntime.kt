@@ -498,9 +498,9 @@ internal class DirectRuntime private constructor(
             .getOrDefault(false)
 
     private fun startDebaiWl(backend: UmlBackend): Boolean {
-        image.onKey = { code, pressed ->
+        image.onInput = { line ->
             val id = agentJob?.id
-            if (id != null) backend.ptyInputBytes(id, "key $code ${if (pressed) 1 else 0}\n".toByteArray())
+            if (id != null) backend.ptyInputBytes(id, "$line\n".toByteArray())
         }
         image.onRelease = { slot ->
             val id = agentJob?.id
@@ -540,7 +540,7 @@ internal class DirectRuntime private constructor(
         agentJob?.let { job -> runCatching { backend?.kill(job.id) } }
         footJob = null
         agentJob = null
-        image.onKey = null
+        image.onInput = null
         image.onRelease = null
         image.reset()
     }
