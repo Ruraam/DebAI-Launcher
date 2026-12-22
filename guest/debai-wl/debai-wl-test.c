@@ -173,7 +173,7 @@ static void check_invalid(int fd, uint32_t slot_id, uint32_t slot_size) {
     check("mmap unaligned offset", p == MAP_FAILED && errno == EINVAL, p == MAP_FAILED ? errno : 0, EINVAL);
     p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, (off_t)999 * DEBAI_WL_SLOT_STRIDE);
     check("mmap unknown slot", p == MAP_FAILED && errno == ENOENT, p == MAP_FAILED ? errno : 0, ENOENT);
-    p = map_slot(fd, slot_id, 8192);
+    p = map_slot(fd, slot_id, slot_size + (uint32_t)sysconf(_SC_PAGESIZE));
     check("mmap wrong size", p == MAP_FAILED && errno == EINVAL, p == MAP_FAILED ? errno : 0, EINVAL);
     r = read(fd, &c, 1);
     check("read on device", r == -1 && errno == EINVAL, r == -1 ? errno : 0, EINVAL);
@@ -378,7 +378,7 @@ int main(int argc, char **argv) {
         printf("DEBAI_WL create failed: %d\n", r);
         return 1;
     }
-    printf("DEBAI_WL created id=%u size=%u\n", slot.id, slot.size);
+    printf("DEBAI_WL created id=%u size=%u page=%ld\n", slot.id, slot.size, sysconf(_SC_PAGESIZE));
     uint8_t *map = map_slot(fd, slot.id, slot.size);
     if (map == MAP_FAILED) {
         printf("DEBAI_WL mmap failed: %s\n", strerror(errno));

@@ -38,15 +38,18 @@ l'attente du superviseur. L'accusé reste journalisé à titre diagnostique.
 
 ## 2. Disparition du backend VirtIO
 
-- Détection rapide : le délai d'un `SEND` passe de 10 s à **1 s** (`DEBWL_TIMEOUT HZ`), et un
-  envoi sur une file cassée rend immédiatement `-ENODEV` (`virtqueue_is_broken`) au lieu
-  d'attendre.
+- Détection rapide : le délai d'un `SEND` passe de 10 s à **1 s** (`DEBWL_TIMEOUT HZ`) ; après
+  le premier dépassement le pilote se marque en échec et rend immédiatement `-ENODEV`, de même
+  qu'une file cassée (`virtqueue_is_broken`). Mesure backend tué (`kill -9`), test invité :
+  `stats slots=1 sends=24 completions=0 timeouts=23 bytes=0`, chaque envoi rend `-110` en 1 s,
+  et l'invité reste vivant (créations, quotas, mmap invalides continuent de répondre).
 - Opérations en attente : le `SEND` bloqué rend `-ETIMEDOUT` via la completion du virtqueue,
   sans blocage définitif ; les slots restent libérables par `close`/`munmap`.
 - Libération des ressources : pages de slots libérées à `release` (prouvé en G1 : quota,
   1 000 cycles, `MemFree` stable), socket backend supprimé par le moniteur de sortie de
   `DirectVhost`.
-- Politique de reconnexion : **aucune reconnexion automatique**. La perte du backend est
+- Politique de reconnexion : **aucune reconnexion automatique** (le noyau ne peut pas relier
+  une nouvelle instance vhost-user au périphérique déjà créé). La perte du backend est
   journalisée (`vhost: exited code=…; transport lost until the VM restarts`) ; Debian continue
   de tourner (terminal, disque, passt), seule la prestation `debai-wl` est perdue jusqu'au
   redémarrage de la VM. Le noyau UML émet un avertissement connu à
@@ -70,6 +73,8 @@ l'attente du superviseur. L'accusé reste journalisé à titre diagnostique.
   préférence déjà activée sur une installation reste possible et se désactive dans
   `[ Réglages ]`.
 - Terminal du lot 1 non régressé : la session proot/OpenCode ci-dessus tourne toujours.
+- Taille de page invitée : **16 KiB** (`DEBAI_WL created id=0 size=16384 page=16384` pour une
+  demande de 4 KiB) ; les tests et le calcul de `sg_count` en tiennent compte.
 - Note : `WebSocketConnectTest.fallsBackQuickly` échoue dans ce proot (aucune réponse de
   192.0.2.1 en 15 s) ; aucun fichier WebSocket n'est touché par Direct, la CI reste la
   référence.
