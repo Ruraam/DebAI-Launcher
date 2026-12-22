@@ -11,12 +11,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "debai_wl.h"
 
 #define MAX_CLIENTS 4
 #define MAX_OBJECTS 512
@@ -57,6 +60,9 @@ struct object {
     void *map;
     size_t map_size;
     uint32_t serial;   // callback / configure
+    int attached;
+    int damaged;
+    int32_t dx0, dy0, dx1, dy1;
 };
 
 struct client {
@@ -76,6 +82,7 @@ static int listen_fd = -1;
 static uint32_t serial_counter = 1;
 static int running = 1;
 static const char *capture_path;
+static const char *keymap_path = "/tmp/g2-keymap.xkb";
 
 static uint32_t next_serial(void) { return serial_counter++; }
 
@@ -250,7 +257,7 @@ static void send_display_error(struct client *c, uint32_t object, uint32_t code,
 
 // ---------- shm ----------
 
-static void pool_map(struct client *c, struct object *o) {
+static void pool_map(struct object *o) {
     if (o->mapped || o->ref < 0) return;
     struct stat st;
     if (fstat(o->ref, &st) < 0) return;
@@ -273,6 +280,230 @@ static uint64_t fnv(const uint8_t *p, size_t n) {
     return h;
 }
 
+// ---------- transport ----------
+
+#define TX_SLOTS 3
+#define TX_RETIRED 4
+#define TX_PAGE 16384u
+#define TX_MAX_SLOT (64u * 1024u * 1024u)
+
+struct tx_slot {
+    int live;
+    struct debai_wl_slot desc;
+    uint8_t *map;
+    size_t map_size;
+    int valid;
+    int32_t x0, y0, x1, y1;
+};
+
+struct tx_retired {
+    struct debai_wl_slot desc;
+    uint8_t *map;
+    size_t map_size;
+};
+
+static struct {
+    int fd;
+    struct tx_slot slots[TX_SLOTS];
+    int next;
+    uint32_t w, h, stride;
+    struct tx_retired retired[TX_RETIRED];
+    int nretired;
+} tx = { .fd = -1 };
+
+static uint32_t geometry_flags(uint32_t w, uint32_t h) {
+    return (w & 0xffffu) | ((h & 0xffffu) << 16);
+}
+
+static void tx_slot_free(struct tx_slot *s) {
+    if (s->map) munmap(s->map, s->map_size);
+    if (s->live && tx.fd >= 0) {
+        struct debai_wl_slot d = s->desc;
+        if (ioctl(tx.fd, DEBAI_WL_IOC_DESTROY, &d) < 0)
+            logmsg("transport: destroy slot %u: %s", s->desc.id, strerror(errno));
+    }
+    memset(s, 0, sizeof(*s));
+}
+
+static void tx_retire(struct tx_slot *s) {
+    if (tx.nretired < TX_RETIRED) {
+        tx.retired[tx.nretired++] = (struct tx_retired){s->desc, s->map, s->map_size};
+    } else {
+        logmsg("transport: no room to retire slot %u, destroying it", s->desc.id);
+        tx_slot_free(s);
+        return;
+    }
+    memset(s, 0, sizeof(*s));
+}
+
+static int tx_slot_open(struct tx_slot *s, uint64_t need) {
+    struct debai_wl_slot d = {.size = (uint32_t)((need + TX_PAGE - 1) & ~(uint64_t)(TX_PAGE - 1))};
+    if (ioctl(tx.fd, DEBAI_WL_IOC_CREATE, &d) < 0) {
+        logmsg("transport: create slot size=%u: %s", d.size, strerror(errno));
+        return -1;
+    }
+    void *m = mmap(NULL, d.size, PROT_READ | PROT_WRITE, MAP_SHARED, tx.fd,
+                   (off_t)d.id * DEBAI_WL_SLOT_STRIDE);
+    if (m == MAP_FAILED) {
+        struct debai_wl_slot dd = d;
+        logmsg("transport: mmap slot %u: %s", d.id, strerror(errno));
+        ioctl(tx.fd, DEBAI_WL_IOC_DESTROY, &dd);
+        return -1;
+    }
+    s->desc = d;
+    s->map = m;
+    s->map_size = d.size;
+    s->live = 1;
+    logmsg("transport: slot id=%u size=%u", d.id, d.size);
+    return 0;
+}
+
+static int tx_configure(uint32_t w, uint32_t h, uint32_t stride) {
+    uint64_t need;
+    if (w == 0 || h == 0 || stride == 0 || stride % 4 || stride < w * 4) {
+        logmsg("transport: bad geometry %ux%u stride=%u", w, h, stride);
+        return -1;
+    }
+    need = (uint64_t)stride * h;
+    if (need > TX_MAX_SLOT) {
+        logmsg("transport: frame %ux%u stride=%u is %llu bytes, over the slot limit", w, h, stride,
+               (unsigned long long)need);
+        return -1;
+    }
+    if (tx.w == w && tx.h == h && tx.stride == stride && tx.slots[0].live) return 0;
+    if (tx.slots[0].live && need <= tx.slots[0].map_size) {
+        tx.w = w;
+        tx.h = h;
+        tx.stride = stride;
+        for (int i = 0; i < TX_SLOTS; i++) {
+            tx.slots[i].valid = 0;
+            tx.slots[i].x0 = tx.slots[i].y0 = tx.slots[i].x1 = tx.slots[i].y1 = 0;
+        }
+        logmsg("transport: geometry %ux%u stride=%u, slots reused", w, h, stride);
+        return 0;
+    }
+    for (int i = 0; i < TX_SLOTS; i++)
+        if (tx.slots[i].live) tx_retire(&tx.slots[i]);
+    for (int i = 0; i < TX_SLOTS; i++)
+        if (tx_slot_open(&tx.slots[i], need) < 0) return -1;
+    tx.w = w;
+    tx.h = h;
+    tx.stride = stride;
+    tx.next = 0;
+    logmsg("transport: geometry %ux%u stride=%u, %d slots", w, h, stride, TX_SLOTS);
+    return 0;
+}
+
+static void tx_union(struct tx_slot *s, int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+    if (x1 <= x0 || y1 <= y0) return;
+    if (!s->valid) return;
+    if (s->x1 <= s->x0 || s->y1 <= s->y0) {
+        s->x0 = x0;
+        s->y0 = y0;
+        s->x1 = x1;
+        s->y1 = y1;
+        return;
+    }
+    if (x0 < s->x0) s->x0 = x0;
+    if (y0 < s->y0) s->y0 = y0;
+    if (x1 > s->x1) s->x1 = x1;
+    if (y1 > s->y1) s->y1 = y1;
+}
+
+static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stride,
+                    int32_t dx0, int32_t dy0, int32_t dx1, int32_t dy1) {
+    if (tx.fd < 0) return -1;
+    if (tx_configure(w, h, stride) < 0) return -1;
+    struct tx_slot *s = &tx.slots[tx.next];
+    int32_t cx0, cy0, cx1, cy1;
+    if (!s->valid) {
+        cx0 = 0;
+        cy0 = 0;
+        cx1 = (int32_t)w;
+        cy1 = (int32_t)h;
+    } else {
+        cx0 = s->x0;
+        cy0 = s->y0;
+        cx1 = s->x1;
+        cy1 = s->y1;
+        if (dx1 > dx0 && dy1 > dy0) {
+            if (cx1 <= cx0 || cy1 <= cy0) {
+                cx0 = dx0;
+                cy0 = dy0;
+                cx1 = dx1;
+                cy1 = dy1;
+            } else {
+                if (dx0 < cx0) cx0 = dx0;
+                if (dy0 < cy0) cy0 = dy0;
+                if (dx1 > cx1) cx1 = dx1;
+                if (dy1 > cy1) cy1 = dy1;
+            }
+        }
+        if (cx1 <= cx0 || cy1 <= cy0) return 0;
+    }
+    if (cx0 < 0) cx0 = 0;
+    if (cy0 < 0) cy0 = 0;
+    if (cx1 > (int32_t)w) cx1 = (int32_t)w;
+    if (cy1 > (int32_t)h) cy1 = (int32_t)h;
+    for (int32_t y = cy0; y < cy1; y++)
+        memcpy(s->map + (size_t)y * stride + (size_t)cx0 * 4,
+               pixels + (size_t)y * stride + (size_t)cx0 * 4,
+               (size_t)(cx1 - cx0) * 4);
+
+    struct debai_wl_send msg = {
+        .cmd = DEBAI_WL_CMD_READ,
+        .flags = geometry_flags(w, h),
+        .slot = s->desc.id,
+        .size = stride * h,
+    };
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    uint64_t start = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    if (ioctl(tx.fd, DEBAI_WL_IOC_SEND, &msg) < 0) {
+        logmsg("transport: send slot %u size=%u flags=%08x: %s", msg.slot, msg.size, msg.flags,
+               strerror(errno));
+        return -1;
+    }
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    uint64_t elapsed = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec - start;
+    logmsg("transport: frame slot=%u %ux%u stride=%u copy=%d,%d %dx%d seq=%llu hash=%016llx "
+           "latency=%llu ns wall=%llu ns",
+           msg.slot, w, h, stride, cx0, cy0, cx1 - cx0, cy1 - cy0,
+           (unsigned long long)msg.seq, (unsigned long long)msg.hash,
+           (unsigned long long)msg.latency_ns, (unsigned long long)elapsed);
+    s->valid = 1;
+    s->x0 = s->y0 = s->x1 = s->y1 = 0;
+    for (int i = 0; i < TX_SLOTS; i++)
+        if (&tx.slots[i] != s) tx_union(&tx.slots[i], dx0, dy0, dx1, dy1);
+    tx.next = (tx.next + 1) % TX_SLOTS;
+    return 0;
+}
+
+static int tx_open(const char *device) {
+    tx.fd = open(device, O_RDWR | O_CLOEXEC);
+    if (tx.fd < 0) {
+        logmsg("transport: %s: %s", device, strerror(errno));
+        return -1;
+    }
+    logmsg("transport: %s open", device);
+    return 0;
+}
+
+static void tx_close(void) {
+    for (int i = 0; i < TX_SLOTS; i++)
+        if (tx.slots[i].live) tx_slot_free(&tx.slots[i]);
+    for (int i = 0; i < tx.nretired; i++) {
+        munmap(tx.retired[i].map, tx.retired[i].map_size);
+        if (tx.fd >= 0) {
+            struct debai_wl_slot d = tx.retired[i].desc;
+            ioctl(tx.fd, DEBAI_WL_IOC_DESTROY, &d);
+        }
+    }
+    tx.nretired = 0;
+    if (tx.fd >= 0) close(tx.fd);
+    tx.fd = -1;
+}
+
 static void frame_commit(struct client *c, struct object *surface) {
     struct object *buffer = NULL;
     for (int i = 0; i < c->nobjects; i++)
@@ -288,6 +519,28 @@ static void frame_commit(struct client *c, struct object *surface) {
     logmsg("frame surface=%u buffer=%u %ux%u stride=%u format=%u hash=%016llx",
            surface->id, buffer->id, buffer->w, buffer->h, buffer->stride, buffer->format,
            (unsigned long long)hash);
+    int32_t dx0 = 0, dy0 = 0, dx1 = (int32_t)buffer->w, dy1 = (int32_t)buffer->h;
+    if (surface->damaged) {
+        dx0 = surface->dx0;
+        dy0 = surface->dy0;
+        dx1 = surface->dx1;
+        dy1 = surface->dy1;
+    } else if (!surface->attached && tx.slots[tx.next].valid) {
+        dx0 = dx1 = dy0 = dy1 = 0;
+    }
+    surface->damaged = 0;
+    surface->attached = 0;
+    if (buffer->format == 1 && (dx1 > dx0 || !tx.slots[tx.next].valid)) {
+        if (tx_frame(pixels, buffer->w, buffer->h, buffer->stride, dx0, dy0, dx1, dy1) < 0 && tx.fd < 0) {
+            static int warned;
+            if (!warned) {
+                warned = 1;
+                logmsg("transport: no debai-wl device, frames are only logged%s", capture_path ? " and captured" : "");
+            }
+        }
+    } else if (buffer->format != 1) {
+        logmsg("transport: format %u is not XRGB8888, not sent", buffer->format);
+    }
     if (capture_path) {
         char path[256];
         snprintf(path, sizeof(path), "%s-%08u.ppm", capture_path, surface->serial++);
@@ -313,6 +566,23 @@ static void frame_commit(struct client *c, struct object *surface) {
 // ---------- requests ----------
 
 static void handle_request(struct client *c, struct object *o, uint16_t opcode, struct args *a);
+
+static void surface_damage(struct object *o, int32_t x, int32_t y, int32_t w, int32_t h) {
+    if (w <= 0 || h <= 0) return;
+    int32_t x1 = x + w, y1 = y + h;
+    if (!o->damaged) {
+        o->dx0 = x;
+        o->dy0 = y;
+        o->dx1 = x1;
+        o->dy1 = y1;
+        o->damaged = 1;
+        return;
+    }
+    if (x < o->dx0) o->dx0 = x;
+    if (y < o->dy0) o->dy0 = y;
+    if (x1 > o->dx1) o->dx1 = x1;
+    if (y1 > o->dy1) o->dy1 = y1;
+}
 
 static void dispatch(struct client *c, uint32_t id, uint16_t opcode, struct args *a) {
     struct object *o = obj_find(c, id);
@@ -387,11 +657,14 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
             arg_i32(a);
             arg_i32(a);
             o->ref = buffer;
+            if (buffer >= 0) o->attached = 1;
             break;
         }
-        case 2: // damage
-            arg_i32(a); arg_i32(a); arg_i32(a); arg_i32(a);
+        case 2: { // damage
+            int32_t x = arg_i32(a), y = arg_i32(a), w = arg_i32(a), h = arg_i32(a);
+            surface_damage(o, x, y, w, h);
             break;
+        }
         case 3: { // frame
             uint32_t id = arg_u32(a);
             obj_new(c, id, I_CALLBACK);
@@ -416,9 +689,11 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
         case 8: // set_buffer_scale
             arg_i32(a);
             break;
-        case 9: // damage_buffer
-            arg_i32(a); arg_i32(a); arg_i32(a); arg_i32(a);
+        case 9: { // damage_buffer
+            int32_t x = arg_i32(a), y = arg_i32(a), w = arg_i32(a), h = arg_i32(a);
+            surface_damage(o, x, y, w, h);
             break;
+        }
         case 10: // offset
             arg_i32(a); arg_i32(a);
             break;
@@ -432,7 +707,7 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
             struct object *p = obj_new(c, id, I_POOL);
             if (p) {
                 p->ref = fd;
-                pool_map(c, p);
+                pool_map(p);
             }
         }
         break;
@@ -512,7 +787,9 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
             keyboard_id = (int)id;
             if (focus_surface >= 0) send_enter(c, (int)id, (uint32_t)focus_surface);
             // keymap
-            int fd = open("/tmp/g2-keymap.xkb", O_RDONLY);
+            int fd = open(keymap_path, O_RDONLY);
+            if (fd < 0) fd = open("/mnt/host/g2-keymap.xkb", O_RDONLY);
+            if (fd < 0) logmsg("keymap %s: %s", keymap_path, strerror(errno));
             if (fd >= 0) {
                 struct stat st;
                 fstat(fd, &st);
@@ -522,9 +799,9 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
                 b.fd = fd;
                 event_send(c, &b, 0);
             }
-            event_begin(&b, id, 5); // repeat_info
-            put_i32(&b, 25);
-            put_i32(&b, 600);
+            event_begin(&b, id, 5); // repeat_info: Android repeats the keys, the client must not
+            put_i32(&b, 0);
+            put_i32(&b, 0);
             event_send(c, &b, 5);
             event_begin(&b, id, 4); // modifiers
             put_u32(&b, next_serial());
@@ -618,13 +895,13 @@ static const struct {
     {'0', 11, 0}, {'-', 12, 0}, {'.', 52, 0}, {'/', 53, 0}, {'\n', 28, 0},
 };
 
-static void send_modifiers(struct client *c, int shift) {
+static void send_modifiers(struct client *c, uint32_t depressed, uint32_t locked) {
     struct wbuf b;
     event_begin(&b, keyboard_id, 4);
     put_u32(&b, next_serial());
-    put_u32(&b, shift ? 1 : 0);
+    put_u32(&b, depressed);
     put_u32(&b, 0);
-    put_u32(&b, 0);
+    put_u32(&b, locked);
     put_u32(&b, 0);
     event_send(c, &b, 4);
 }
@@ -639,7 +916,7 @@ static void send_enter(struct client *c, int keyboard, uint32_t surface) {
     event_send(c, &b, 1);
 }
 
-static void send_key(struct client *c, uint32_t code, int shift, int press) {
+static void send_key(struct client *c, uint32_t code, int press) {
     struct wbuf b;
     event_begin(&b, keyboard_id, 3);
     put_u32(&b, next_serial());
@@ -649,11 +926,46 @@ static void send_key(struct client *c, uint32_t code, int shift, int press) {
     event_send(c, &b, 3);
 }
 
+#define KEY_BITS 768
+static uint64_t keys_down[KEY_BITS / 64];
+static uint32_t locked_mods;
+
+static int key_is_down(uint32_t code) {
+    return code < KEY_BITS && ((keys_down[code / 64] >> (code % 64)) & 1);
+}
+
+static void key_set(uint32_t code, int down) {
+    if (code >= KEY_BITS) return;
+    if (down) keys_down[code / 64] |= 1ull << (code % 64);
+    else keys_down[code / 64] &= ~(1ull << (code % 64));
+}
+
+static uint32_t depressed_mods(void) {
+    uint32_t m = 0;
+    if (key_is_down(42) || key_is_down(54)) m |= 1;   // shift
+    if (key_is_down(29) || key_is_down(97)) m |= 4;   // control
+    if (key_is_down(56) || key_is_down(100)) m |= 8;  // alt
+    if (key_is_down(125) || key_is_down(126)) m |= 64; // super
+    return m;
+}
+
+static void key_event(uint32_t code, int press) {
+    if (code >= KEY_BITS) return;
+    if (press == key_is_down(code)) return;
+    key_set(code, press);
+    if (code == 58 && press) locked_mods ^= 2; // caps lock
+    logmsg("input: key code=%u %s", code, press ? "press" : "release");
+    if (nclients < 1 || keyboard_id < 0) return;
+    struct client *c = &clients[0];
+    send_key(c, code, press);
+    send_modifiers(c, depressed_mods(), locked_mods);
+}
+
 static void type_text(const char *text) {
     if (nclients < 1 || keyboard_id < 0) return;
     struct client *c = &clients[0];
     int shift = 0;
-    send_modifiers(c, 0);
+    send_modifiers(c, 0, locked_mods);
     for (const char *p = text; *p; p++) {
         uint32_t code = 0;
         int need = 0;
@@ -667,10 +979,10 @@ static void type_text(const char *text) {
         if (!code) continue;
         if (need != shift) {
             shift = need;
-            send_modifiers(c, shift);
+            send_modifiers(c, shift ? 1 : 0, locked_mods);
         }
-        send_key(c, code, shift, 1);
-        send_key(c, code, shift, 0);
+        send_key(c, code, 1);
+        send_key(c, code, 0);
     }
 }
 
@@ -739,16 +1051,30 @@ static int listen_unix(const char *path) {
     return fd;
 }
 
+static void on_signal(int sig) {
+    (void)sig;
+    running = 0;
+}
+
 int main(int argc, char **argv) {
     const char *path = argc > 1 ? argv[1] : "/tmp/g2-wayland-0";
-    capture_path = argc > 2 ? argv[2] : NULL;
+    capture_path = argc > 2 && strcmp(argv[2], "-") ? argv[2] : NULL;
+    if (argc > 3 && strcmp(argv[3], "-")) keymap_path = argv[3];
+    const char *device = getenv("DEBAI_WL_DEVICE") ?: "/dev/debai-wl";
     signal(SIGPIPE, SIG_IGN);
+    signal(SIGINT, on_signal);
+    signal(SIGTERM, on_signal);
+    if (tx_open(device) < 0 && !capture_path) {
+        logmsg("no %s and no capture prefix: nothing would show the frames", device);
+        return 1;
+    }
     listen_fd = listen_unix(path);
     if (listen_fd < 0) {
         logmsg("listen %s: %s", path, strerror(errno));
+        tx_close();
         return 1;
     }
-    logmsg("agent listening on %s", path);
+    logmsg("agent listening on %s keymap=%s capture=%s", path, keymap_path, capture_path ? capture_path : "off");
     while (running) {
         struct pollfd fds[MAX_CLIENTS + 2];
         fds[0].fd = listen_fd;
@@ -779,8 +1105,15 @@ int main(int argc, char **argv) {
             if (fgets(line, sizeof(line), stdin)) {
                 size_t n = strlen(line);
                 while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
-                if (strncmp(line, "type ", 5) == 0) type_text(line + 5);
-                else type_text(line);
+                if (strncmp(line, "type ", 5) == 0) {
+                    type_text(line + 5);
+                } else if (strncmp(line, "key ", 4) == 0) {
+                    unsigned code;
+                    int press;
+                    if (sscanf(line + 4, "%u %d", &code, &press) == 2) key_event(code, press != 0);
+                } else {
+                    type_text(line);
+                }
             }
         }
         for (int i = nclients - 1; i >= 0; i--) {
@@ -789,5 +1122,6 @@ int main(int argc, char **argv) {
             }
         }
     }
+    tx_close();
     return 0;
 }

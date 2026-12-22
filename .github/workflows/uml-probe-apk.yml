@@ -324,10 +324,11 @@ jobs:
           chmod +x /tmp/aarch64-gcc
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=/tmp/aarch64-gcc scripts/fetch-waypipe.sh
 
-      - name: Build the vhost backend and the guest test
+      - name: Build the vhost backend and the guest tools
         run: |
           scripts/fetch-vhost.sh
           scripts/fetch-debai-wl-test.sh
+          scripts/fetch-debai-wl-agent.sh
 
       - name: Build proot into the app's jniLibs
         run: scripts/fetch-proot.sh
