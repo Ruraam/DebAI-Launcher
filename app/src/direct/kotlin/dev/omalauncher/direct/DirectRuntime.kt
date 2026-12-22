@@ -106,6 +106,7 @@ internal class DirectRuntime private constructor(
     val waylandHost by lazy { DirectWayland(context, File(context.filesDir, "direct/graphics")) }
     private val waypipe = DirectWaypipe(context, dir, { boot?.backend() }, ::log)
     private val vhost = DirectVhost(context, dir, ::log)
+    private val image by lazy { DirectImage(File(context.filesDir, "direct/graphics/wayland-0"), ::log) }
 
     init {
         dir.mkdirs()
@@ -211,6 +212,8 @@ internal class DirectRuntime private constructor(
                     return@launch
                 }
                 File(dir, "hostfs").listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+                vhost.onMemory = image::onMemory
+                vhost.onSlot = image::onSlot
                 val vhostSocket = withContext(Dispatchers.IO) { vhost.start() }
                 _state.update {
                     it.copy(

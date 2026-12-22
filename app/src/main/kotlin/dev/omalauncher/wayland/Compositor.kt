@@ -298,9 +298,9 @@ class ShmResource(
         if (opcode == 0) {
             val newId = args.newId()
             val fd = args.fd()
-            val size = args.int()
+            val size = args.int().toLong() and 0xFFFFFFFFL
             if (fd < 0) return client.postError(id, INVALID_FD, "create_pool without an fd")
-            if (size <= 0) {
+            if (size == 0L) {
                 Native.close(fd)
                 return client.postError(id, INVALID_STRIDE, "invalid pool size $size")
             }
@@ -324,7 +324,7 @@ class ShmPool(
     client: Client,
     id: Int,
     private val fd: Int,
-    size: Int,
+    size: Long,
 ) : Resource(client, id, 1) {
     override val iface = "wl_shm_pool"
 
@@ -345,13 +345,13 @@ class ShmPool(
         when (opcode) {
             0 -> {
                 val newId = args.newId()
-                val offset = args.int()
+                val offset = args.int().toLong() and 0xFFFFFFFFL
                 val width = args.int()
                 val height = args.int()
                 val stride = args.int()
                 val format = args.uint()
                 if (format != 0 && format != 1) return client.postError(id, ShmResource.INVALID_FORMAT, "unsupported format $format")
-                if (width <= 0 || height <= 0 || stride < width.toLong() * 4 || offset < 0 || offset.toLong() + stride.toLong() * height > size) {
+                if (width <= 0 || height <= 0 || stride < width.toLong() * 4 || offset + stride.toLong() * height > size) {
                     return client.postError(id, ShmResource.INVALID_STRIDE, "invalid buffer ${width}x$height stride $stride offset $offset")
                 }
                 ref()
@@ -359,7 +359,7 @@ class ShmPool(
             }
             1 -> destroy()
             2 -> {
-                val newSize = args.int()
+                val newSize = args.int().toLong() and 0xFFFFFFFFL
                 if (newSize > size) synchronized(this) {
                     val grown = Native.mmap(fd, newSize)
                     if (grown == 0L) return client.postError(id, ShmResource.INVALID_FD, "can't map the pool")
@@ -392,7 +392,7 @@ class ShmBuffer(
     client: Client,
     id: Int,
     val pool: ShmPool,
-    private val offset: Int,
+    private val offset: Long,
     val width: Int,
     val height: Int,
     private val stride: Int,

@@ -125,13 +125,23 @@ JNIEXPORT jint JNICALL FN(openReadOnly)(JNIEnv *env, jclass cls, jstring jpath) 
     return fd < 0 ? -errno : fd;
 }
 
-JNIEXPORT jlong JNICALL FN(mmap)(JNIEnv *env, jclass cls, jint fd, jint size) {
+JNIEXPORT jlong JNICALL FN(mmap)(JNIEnv *env, jclass cls, jint fd, jlong size) {
     if (size <= 0) return 0;
     void *p = mmap(NULL, (size_t) size, PROT_READ, MAP_SHARED, fd, 0);
     return p == MAP_FAILED ? 0 : (jlong) (intptr_t) p;
 }
 
-JNIEXPORT void JNICALL FN(munmap)(JNIEnv *env, jclass cls, jlong ptr, jint size) {
+JNIEXPORT jlong JNICALL FN(fnv)(JNIEnv *env, jclass cls, jlong ptr, jlong len) {
+    const uint8_t *p = (const uint8_t *) (intptr_t) ptr;
+    uint64_t h = 1469598103934665603ULL;
+    for (jlong i = 0; p && i < len; i++) {
+        h ^= p[i];
+        h *= 1099511628211ULL;
+    }
+    return (jlong) h;
+}
+
+JNIEXPORT void JNICALL FN(munmap)(JNIEnv *env, jclass cls, jlong ptr, jlong size) {
     if (ptr) munmap((void *) (intptr_t) ptr, (size_t) size);
 }
 
@@ -184,7 +194,7 @@ static inline uint32_t swizzle_row(uint32_t *restrict d, const uint32_t *restric
 
 // Copies the given rects (x, y, w, h in buffer pixels) of a shm buffer into
 // the store, which has the buffer's size. Returns 0, or -1 on SIGBUS.
-JNIEXPORT jint JNICALL FN(storeCopy)(JNIEnv *env, jclass cls, jlong shm, jint offset, jint stride, jint format,
+JNIEXPORT jint JNICALL FN(storeCopy)(JNIEnv *env, jclass cls, jlong shm, jlong offset, jint stride, jint format,
                                      jlong store, jintArray jrects, jint count) {
     Store *st = (Store *) (intptr_t) store;
     jint *rects = (*env)->GetIntArrayElements(env, jrects, NULL);

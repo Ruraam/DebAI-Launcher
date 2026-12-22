@@ -24,9 +24,11 @@ object Native {
 
     @JvmStatic external fun openReadOnly(path: String): Int
 
-    @JvmStatic external fun mmap(fd: Int, size: Int): Long
+    @JvmStatic external fun mmap(fd: Int, size: Long): Long
 
-    @JvmStatic external fun munmap(ptr: Long, size: Int)
+    @JvmStatic external fun munmap(ptr: Long, size: Long)
+
+    @JvmStatic external fun fnv(ptr: Long, len: Long): Long
 
     @JvmStatic private external fun installSigbusGuard()
 
@@ -34,7 +36,7 @@ object Native {
 
     @JvmStatic external fun storeFree(ptr: Long)
 
-    @JvmStatic external fun storeCopy(shm: Long, offset: Int, stride: Int, format: Int, store: Long, rects: IntArray, count: Int): Int
+    @JvmStatic external fun storeCopy(shm: Long, offset: Long, stride: Int, format: Int, store: Long, rects: IntArray, count: Int): Int
 
     @JvmStatic external fun windowCreate(surface: Surface, width: Int, height: Int, translucent: Boolean): Long
 

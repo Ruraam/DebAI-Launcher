@@ -1,7 +1,12 @@
 use std::collections::HashMap;
 use std::io;
+use std::io::{Read, Write};
 use std::mem::size_of;
+use std::os::fd::AsRawFd;
+use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Mutex};
+
+use vmm_sys_util::sock_ctrl_msg::ScmSocket;
 
 use vhost::vhost_user::message::VhostUserProtocolFeatures;
 use vhost_user_backend::{VhostUserBackendMut, VhostUserDaemon, VringRwLock, VringT};
@@ -99,7 +104,26 @@ struct Stats {
     rejects: u64,
 }
 
+struct Control {
+    stream: UnixStream,
+}
+
+impl Control {
+    fn connect(path: &str) -> io::Result<Self> {
+        Ok(Control { stream: UnixStream::connect(path)? })
+    }
+
+    fn line(&mut self, line: &str) {
+        let _ = self.stream.write_all(line.as_bytes());
+    }
+
+    fn fd_line(&mut self, line: &str, fd: i32) {
+        let _ = self.stream.send_with_fds(&[line.as_bytes()], &[fd]);
+    }
+}
+
 struct Backend {
+    control: Option<Control>,
     mem: GuestMemoryAtomic<GuestMemoryMmap>,
     slots: HashMap<u32, bool>,
     stats: Stats,
@@ -126,6 +150,7 @@ fn pattern(seed: u64, off: u64) -> u8 {
 impl Backend {
     fn new() -> Self {
         Backend {
+            control: None,
             mem: GuestMemoryAtomic::new(Default::default()),
             slots: HashMap::new(),
             stats: Stats::default(),
@@ -215,10 +240,17 @@ impl Backend {
             self.stats.rejects += 1;
             return Done::new(STATUS_CMD, hdr.seq);
         }
+        let contiguous = ranges
+            .iter()
+            .enumerate()
+            .all(|(i, (gpa, len))| *gpa == ranges[0].0 + ranges[..i].iter().map(|r| r.1).sum::<u64>())
+            && !ranges.is_empty();
+        let gpa0 = ranges.first().map(|r| r.0).unwrap_or(0);
         let mut left = wanted;
         let mut hash = FNV0;
         let mut base = 0u64;
-        for (gpa, len) in ranges {
+        for (gpa, len) in &ranges {
+            let (gpa, len) = (*gpa, *len);
             if left == 0 {
                 break;
             }
@@ -237,6 +269,17 @@ impl Backend {
             }
             base += n;
             left -= n;
+        }
+        if let Some(control) = self.control.as_mut() {
+            let line = format!(
+                "slot {} {} {} {} {}\n",
+                hdr.slot,
+                gpa0,
+                total,
+                contiguous as u8,
+                hash
+            );
+            control.line(&line);
         }
         self.slots.insert(hdr.slot, true);
         self.stats.msgs += 1;
@@ -331,6 +374,12 @@ impl Backend {
     }
 }
 
+impl Backend {
+    fn with_control(control: Option<Control>) -> Self {
+        Backend { control, ..Backend::new() }
+    }
+}
+
 impl VhostUserBackendMut for Backend {
     type Bitmap = ();
     type Vring = VringRwLock;
@@ -364,12 +413,23 @@ impl VhostUserBackendMut for Backend {
     fn update_memory(&mut self, mem: GuestMemoryAtomic<GuestMemoryMmap>) -> io::Result<()> {
         let memory = mem.memory();
         for region in memory.iter() {
+            let file_offset = region.file_offset();
             eprintln!(
-                "debai-wl: memory region gpa=0x{:x} size={} host=0x{:x}",
+                "debai-wl: memory region gpa=0x{:x} size={} host=0x{:x} file_offset={:?}",
                 region.start_addr().0,
                 region.len(),
-                region.as_ptr() as usize
+                region.as_ptr() as usize,
+                file_offset.as_ref().map(|f| (f.start(), f.file().as_raw_fd()))
             );
+            if let (Some(control), Some(file_offset)) = (self.control.as_mut(), file_offset) {
+                let line = format!(
+                    "mem {} {} {}\n",
+                    region.start_addr().0,
+                    region.len(),
+                    file_offset.start()
+                );
+                control.fd_line(&line, file_offset.file().as_raw_fd());
+            }
         }
         self.mem = mem;
         Ok(())
@@ -391,8 +451,12 @@ impl VhostUserBackendMut for Backend {
 
 fn main() -> io::Result<()> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "/data/local/tmp/debai-wl.sock".to_string());
+    let control = match std::env::args().nth(2) {
+        Some(p) => Some(Control::connect(&p)?),
+        None => None,
+    };
     let mem = GuestMemoryAtomic::new(Default::default());
-    let backend = Arc::new(Mutex::new(Backend::new()));
+    let backend = Arc::new(Mutex::new(Backend::with_control(control)));
     let mut daemon =
         VhostUserDaemon::new("debai-wl".to_string(), backend, mem).map_err(|e| io::Error::other(e.to_string()))?;
     eprintln!("debai-wl: listening on {path}");
