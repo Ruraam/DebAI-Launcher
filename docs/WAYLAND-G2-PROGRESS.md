@@ -3,13 +3,19 @@
 Complète [WAYLAND-G2-ENTRY.md](WAYLAND-G2-ENTRY.md) et [WAYLAND-G1.md](WAYLAND-G1.md).
 Branche `feat/debai-direct-spike`, rien n'est fusionné ni publié.
 
+Dernier jalon fonctionnel : agent invité + entrée clavier réels, transport slot avec
+géométrie et copie par régions modifiées prouvé localement, côté Android compilé et
+testé unitairement. **Aucun essai sur le S24+ dans cette session : `adb devices` ne
+liste aucun appareil.** La première fenêtre réelle reste donc à faire, avec la reprise
+exacte en fin de document.
+
 ## Fait et prouvé
 
 ### Agent Wayland invité (`guest/debai-wl/agent.c`)
 
 Serveur Wayland minimal écrit à la main en C, sans bibliothèque Wayland : registre,
 compositeur (surfaces, régions), `wl_shm` (pools, buffers), shell xdg (surface, toplevel,
-configure/ack), siège (keymap XKB, clavier, répétition, modificateurs), sortie, sous-compositeur,
+configure/ack), siège (keymap XKB, clavier, modificateurs), sortie, sous-compositeur,
 gestionnaire de data device.
 
 Preuve locale (proot Debian, foot 1.21 standard non modifié) :
@@ -26,33 +32,132 @@ avertissements habituels pour les interfaces optionnelles absentes (presse-papie
 activation XDG, fractional scaling, curseurs serveur, icône de toplevel, text input) et
 fonctionne.
 
+### Transport slot de l'agent
+
+- L'agent ouvre `/dev/debai-wl` (ou `DEBAI_WL_DEVICE`) et crée **3 slots** rotatifs de
+  `stride × hauteur` arrondi à 16 Kio (plafond 64 Mio par slot, comme le pilote). Le
+  quatrième slot créé serait refusé par le quota.
+- Chaque trame copie dans le slot courant **l'union du dommage en attente pour ce slot**
+  avec le dommage de la trame ; les autres slots accumulent ce dommage puisqu'ils sont
+  plus anciens. Une trame avec un nouveau buffer et sans dommage est copiée entière.
+  Aucune copie intégrale n'est faite quand seule une petite région a changé (vérifié :
+  `copy=305,8 36x21` sur 700×457).
+- `DEBAI_WL_CMD_READ` avec `size = stride × hauteur` et `flags` = géométrie :
+  **largeur dans les 16 bits bas, hauteur dans les 16 bits hauts**, le stride exact se
+  déduisant de `size / hauteur`. Le champ `flags` traverse le pilote
+  (`hdr.flags = send.flags`), le backend vhost (ligne de contrôle) et arrive à
+  `DirectImage`. Aucun changement du noyau n'a été nécessaire.
+- Format transporté : XRGB8888 (`format=1`) seulement, le format que foot émet et celui
+  que `DirectImage` présente ; tout autre format est journalisé et refusé.
+- Si la géométrie grandit au-delà de la taille des slots, les anciens slots sont
+  **retirés sans être détruits** (au plus 4) pour que le compositeur Android ne lise
+  jamais des pages réutilisées ; ils sont libérés à l'arrêt de l'agent. Une géométrie
+  plus petite réutilise les slots existants.
+- L'entrée clavier vient du compositeur Android : lignes `key <evdev> <appui>` sur
+  l'entrée standard de l'agent, qui émet `wl_keyboard.key` et recalcule les modificateurs
+  (maj, ctrl, alt, super, verr. maj). La répétition est désactivée côté client
+  (`repeat_info` 0,0) : Android répète.
+- L'agent journalise chaque trame (`frame … hash=…`), chaque envoi
+  (`transport: frame slot=… copy=… seq=… latency=… wall=…`) et chaque touche.
+
 ### Côté Android
 
 - Backend vhost-user : transmet sur socket de contrôle le fd de la RAM invitée, la traduction
   GPA → offset fichier hôte (`mmap_offset + (gpa - région)`) et chaque slot contigu avec son
-  hachage invité.
-- App : reçoit le fd, mappe la RAM, valide appartenance au slot, alignement 16 KiB,
-  taille et commande, compare le hachage octet par octet avec celui de l'invité, puis présente
-  le slot au compositeur existant comme un `wl_shm` dont le pool **est** le fichier de RAM
-  invitée (`wl_shm_pool` sur le fd, offset du slot dans le pool), via un client Wayland in-app.
+  hachage invité, sa **taille exacte hachée** et ses **flags de géométrie**.
+- App : reçoit le fd, mappe la RAM, valide appartenance au slot, alignement 16 Kio de
+  l'offset, taille et commande, compare le hachage octet par octet avec celui de l'invité, puis
+  présente le slot au compositeur existant comme un `wl_shm` dont le pool **est** le fichier de
+  RAM invitée (`wl_shm_pool` sur le fd, offset du slot dans le pool), via un client Wayland in-app.
   Sur l'appareil, le fd et la traduction sont vérifiés (`image: guest RAM fd=139 gpa=0x8d0000
   len=4285726720 file_offset=0x8d0000 map=…`) ; la présentation effective de la fenêtre et le
-  MATCH du hachage côté compositeur ne sont pas encore vérifiés (deux bugs corrigés depuis,
-  dernière campagne interrompue par la mort du backend).
+  MATCH du hachage côté compositeur ne sont pas encore vérifiés sur matériel.
+- Le client Wayland in-app garde **une seule session** (surface xdg, siège, clavier) pendant
+  toute la durée de l'affichage, au lieu d'en créer une par trame : les touches tapées entre
+  deux trames ne sont plus perdues. Chaque trame crée son pool et son buffer, attend
+  `wl_buffer.release`, puis les détruit. Délais bornés (2 s pour la libération, 5 s pour le
+  registre et le configure) : une trame lente ne bloque pas indéfiniment.
+- Entrée : `DirectImage` lie `wl_seat`, crée `wl_keyboard`, ferme le fd de keymap reçu et
+  transmet chaque `key` à `DirectRuntime`, qui l'écrit dans le pty de l'agent (session
+  superviseur). Le tactile et la souris ne sont pas encore transmis.
+- `DirectRuntime` démarre l'agent et foot dans l'invité quand `/dev/debai-wl` existe :
+  agent sur un pty superviseur, attente de `/tmp/g2-wayland-0`, puis foot avec
+  `WAYLAND_DISPLAY`. Si `/dev/debai-wl` existe et que ce chemin échoue, **aucun repli vers
+  Waypipe** n'est tenté ; Waypipe ne reste que pour un noyau sans `/dev/debai-wl`.
 - Modifications mutualisées du compositeur, sans duplication : `mmap`/`munmap` en 64 bits,
   tailles et offsets de pool en 64 bits non signés, `storeCopy` en offset 64 bits.
 
+### Preuve locale du transport (sans S24+)
+
+`scripts/test-debai-wl-agent.sh` construit l'agent et un faux `/dev/debai-wl`
+(`guest/debai-wl/fake-debai-wl.c`, LD_PRELOAD : ioctls CREATE/SEND/DESTROY et mappings
+à stride 4 Gio sur mémoire anonyme), lance foot, injecte cinq touches et vérifie :
+
+- géométrie 700×457 reçue dans `flags` ;
+- première trame copiée entière, puis au moins une trame réutilisant un slot avec une
+  copie partielle de dommage ;
+- hachage du slot égal au hachage de la trame source pour chaque envoi.
+
+Sortie de la dernière exécution : `transport frames checked: 6` puis
+`test-debai-wl-agent: ok`. Ce faux périphérique ne prouve pas le pilote ni le backend :
+il prouve la logique de slot, de dommage, de géométrie et de synchronisation de l'agent.
+
+Test unitaire Android : `SlotGeometryTest` (décodage largeur/hauteur/stride, refus des
+géométries vides ou incohérentes), vert.
+
 ## Reste à faire pour la preuve matérielle
 
-1. Câbler la sortie de l'agent vers `debai-wl` : l'agent copie la région modifiée dans son slot
-   et envoie la requête (la géométrie largeur/hauteur/stride voyage dans `flags`), au lieu
-   d'écrire des PPM.
-2. Entrée : transmettre clavier/tactile/souris du compositeur Android vers l'agent (via le
-   superviseur ou le backend), et non plus par stdin.
+1. ~~Câbler la sortie de l'agent vers `debai-wl`~~ (fait localement : slot, géométrie dans
+   `flags`, dommage ; à confronter au vrai pilote).
+2. ~~Entrée clavier Android → agent~~ (fait en code : siège DirectImage → pty superviseur →
+   siège de l'agent ; à confronter au vrai compositeur). Tactile et souris restent à faire.
 3. Sur l'appareil : lancer foot dans l'invité contre l'agent, vérifier la fenêtre native,
    rotation/redimensionnement, arrière-plan/reprise, écran éteint/rallumé,
    fermeture/réouverture sans redémarrer Debian, deux clients, arrêt propre fenêtre ouverte.
-4. Mesures et rapport G2 complets (protocole avant chiffres, seuils déjà définis).
+4. Mesures et rapport G2 complets (protocole avant chiffres, seuils déjà définis dans
+   [WAYLAND-G0.md](WAYLAND-G0.md) §7 : latence transport médiane < 50 ms, p99 < 100 ms,
+   CPU au repos < 5 %, CPU hôte sous charge < 50 %, RAM supplémentaire < 300 Mio, arrêt
+   propre fenêtre ouverte < 10 s ; la latence entrée → affichage reste NON MESURÉE sans
+   instrumentation adaptée).
+
+## Reprise exacte sur le S24+
+
+État de départ : branche `feat/debai-direct-spike`, commit intermédiaire
+`G2 slot transport: the agent sends frames through debai-wl slots with geometry in flags`
+(voir `git log`).
+
+```sh
+# 1. outils invités et backend
+scripts/fetch-debai-wl-agent.sh
+scripts/fetch-debai-wl-test.sh
+scripts/fetch-vhost.sh
+
+# 2. APK de la variante expérimentale K5
+#    Actions > UML probe APK > Run workflow > variant=K5 (branche poussée)
+#    artefact debai-direct-apk
+
+# 3. installation (seulement avec l'accord de Rom pour toucher l'appareil)
+adb install -r app-direct-debug.apk
+
+# 4. dans l'app : démarrer Debian, puis Réglages > Graphique > activer
+#    journal attendu, tag direct de logcat :
+#      virtio: virtio_uml.device=…:3736735745
+#      transport: /dev/debai-wl open
+#      transport: slot id=… size=…
+#      graphics: debai-wl agent ready, foot requested
+#      transport: frame slot=… copy=…
+#      image: slot … MATCH
+# 5. dès que foot s'affiche et accepte la saisie :
+#      scripts/dev.sh shot g2-first-window
+#      adb logcat -d -s direct > g2.log ; copier le journal de l'agent invité
+#      git commit (marqueur intermédiaire) AVANT de continuer
+```
+
+Contrôles de garde avant de toucher l'appareil : `adb devices` ne doit montrer qu'un
+appareil, aucun processus fantôme (`ps -A | grep -E 'foot|debai-wl-agent|debai-vhost|libuml'`),
+et aucune modification des réglages Android d'origine. Si `/dev/debai-wl` est absent du
+noyau installé, c'est que l'APK n'est pas la variante K5 : ne pas continuer avec Waypipe en
+croyant tester debai-wl.
 
 ## Limites connues
 
@@ -60,8 +165,19 @@ fonctionne.
   ne cible que `clients[0]`).
 - Pas de presse-papiers fonctionnel, pas de décoration gérée, pas de fractional scaling, pas de
   text input : foot s'en passe, d'autres applications non.
+- Pas d'acquittement compositeur → agent : le buffer est libéré côté Android avant la trame
+  suivante, mais un slot peut être réécrit pendant que le compositeur lit encore l'ancien
+  (anneau de 3, à mesurer sous charge).
 - L'agent copie la trame de l'application vers le slot (une copie d'ingestion) ; le transport
   Debian → Android est à zéro copie, la composition et l'upload GPU suivent le compositeur
   existant.
-- `WebSocketConnectTest.fallsBackQuickly` échoue aussi sur la version de référence dans ce
-  proot (déjà consigné dans WAYLAND-G2-ENTRY.md).
+- Le contrôle de hachage compare le hachage calculé par le backend sur la RAM invitée à
+  celui que `DirectImage` recalcule sur le même mapping : il prouve la traduction et la
+  présentation des octets, pas l'identité avec le contenu que l'application a dessiné (le
+  hachage de l'agent, lui, est journalisé séparément).
+- Le pool `wl_shm` est adressable sur 31 bits : un slot à un offset supérieur serait refusé.
+- Échecs préexistants de la branche, non rejoués ici : `CommentPolicyTest` (la baseline de
+  commentaires n'a pas d'entrée pour les nouveaux fichiers de la branche, dont
+  `guest/debai-wl/agent.c`), `WebSocketConnectTest.fallsBackQuickly` et parfois
+  `TerminalSessionTest.typesAndPressesKeys` ; `lintDirectDebug` a 3 erreurs `RestrictedApi`
+  dans `DirectActivity.kt`. Aucun n'est dans les fichiers modifiés par ce lot.
