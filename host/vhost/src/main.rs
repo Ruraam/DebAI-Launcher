@@ -3,7 +3,7 @@ use std::io;
 use std::io::{Read, Write};
 use std::mem::size_of;
 use std::os::fd::AsRawFd;
-use std::os::unix::net::UnixStream;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::{Arc, Mutex};
 
 use vmm_sys_util::sock_ctrl_msg::ScmSocket;
@@ -109,8 +109,10 @@ struct Control {
 }
 
 impl Control {
-    fn connect(path: &str) -> io::Result<Self> {
-        Ok(Control { stream: UnixStream::connect(path)? })
+    fn accept(path: &str) -> io::Result<Self> {
+        let listener = UnixListener::bind(path)?;
+        let (stream, _) = listener.accept()?;
+        Ok(Control { stream })
     }
 
     fn line(&mut self, line: &str) {
@@ -452,7 +454,7 @@ impl VhostUserBackendMut for Backend {
 fn main() -> io::Result<()> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "/data/local/tmp/debai-wl.sock".to_string());
     let control = match std::env::args().nth(2) {
-        Some(p) => Some(Control::connect(&p)?),
+        Some(p) => Some(Control::accept(&p)?),
         None => None,
     };
     let mem = GuestMemoryAtomic::new(Default::default());

@@ -1,7 +1,7 @@
 package dev.omalauncher.direct
 
 import android.content.Context
-import android.net.LocalServerSocket
+import android.net.LocalSocketAddress
 import android.net.LocalSocket
 import java.io.File
 import android.os.ParcelFileDescriptor
@@ -17,7 +17,6 @@ internal class DirectVhost(
     var onSlot: ((Long, Long, Long, Boolean, Long) -> Unit)? = null
 
     private var process: Process? = null
-    private var server: LocalServerSocket? = null
     private var connection: LocalSocket? = null
 
     fun start(): File? {
@@ -28,14 +27,6 @@ internal class DirectVhost(
         }
         val socket = File(dir, "vhost.sock").apply { delete() }
         val control = File(dir, "vhost-ctl.sock").apply { delete() }
-        val listener =
-            try {
-                LocalServerSocket(control.absolutePath)
-            } catch (e: Exception) {
-                log("vhost: control socket ${e.message}")
-                return null
-            }
-        server = listener
         val started =
             try {
                 ProcessBuilder(binary.absolutePath, socket.absolutePath, control.absolutePath)
@@ -43,7 +34,6 @@ internal class DirectVhost(
                     .start()
             } catch (e: Exception) {
                 log("vhost: ${e.message}")
-                listener.close()
                 return null
             }
         process = started
@@ -56,7 +46,7 @@ internal class DirectVhost(
             }
             log("vhost: exited code=$code; transport lost until the VM restarts")
         }
-        thread(name = "vhost-ctl") { controlLoop(listener) }
+        thread(name = "vhost-ctl") { controlLoop(control) }
         repeat(50) {
             if (socket.exists()) return socket
             Thread.sleep(100)
@@ -66,17 +56,29 @@ internal class DirectVhost(
         return null
     }
 
-    private fun controlLoop(listener: LocalServerSocket) {
+    private fun controlLoop(path: File) {
         try {
-            val conn = listener.accept()
-            connection = conn
-            val input = conn.inputStream
+            var conn: LocalSocket? = null
+            repeat(50) {
+                if (conn == null) {
+                    conn = runCatching {
+                        LocalSocket().apply { connect(LocalSocketAddress(path.path, LocalSocketAddress.Namespace.FILESYSTEM)) }
+                    }.getOrNull()
+                    if (conn == null) Thread.sleep(100)
+                }
+            }
+            val socket = conn ?: run {
+                log("vhost control: not connected")
+                return
+            }
+            connection = socket
+            val input = socket.inputStream
             val chunk = ByteArray(1024)
             val pending = StringBuilder()
             while (true) {
                 val n = input.read(chunk)
                 if (n <= 0) break
-                val fds: Array<FileDescriptor>? = conn.ancillaryFileDescriptors
+                val fds: Array<FileDescriptor>? = socket.ancillaryFileDescriptors
                 pending.append(String(chunk, 0, n))
                 var fdIndex = 0
                 while (true) {
@@ -112,8 +114,6 @@ internal class DirectVhost(
         process = null
         runCatching { connection?.close() }
         connection = null
-        runCatching { server?.close() }
-        server = null
         File(dir, "vhost.sock").delete()
         File(dir, "vhost-ctl.sock").delete()
     }

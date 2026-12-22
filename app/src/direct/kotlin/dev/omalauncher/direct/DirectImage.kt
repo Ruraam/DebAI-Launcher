@@ -108,8 +108,9 @@ internal class DirectImage(
             val toplevel = client.newId()
             client.request(xdgSurface, 1) { int(toplevel) }
             client.request(toplevel, 2) { string("debai-wl slot ${job.id}") }
+            client.expectConfigure(xdgSurface = xdgSurface, xdgBase = xdgBase.id)
             client.request(surface, 6) {}
-            client.awaitConfigure(xdgSurface, xdgBase.id)
+            client.awaitConfigure()
             val pool = client.newId()
             client.request(shm.id, 0, ramFd) { int(pool); fd(ramFd); int(poolEnd.toInt()) }
             val buffer = client.newId()
@@ -121,10 +122,11 @@ internal class DirectImage(
                 int(stride.toInt())
                 uint(1)
             }
+            client.expectRelease(buffer)
             client.request(surface, 1) { int(buffer); int(0); int(0) }
             client.request(surface, 9) { int(0); int(0); int(stride.toInt()); int(height) }
             client.request(surface, 6) {}
-            client.awaitRelease(buffer)
+            client.awaitRelease()
         } finally {
             client.close()
         }
@@ -274,27 +276,33 @@ private class WlClient(
         }
     }
 
-    fun awaitConfigure(xdgSurface: Int, xdgBase: Int) {
+    fun expectConfigure(xdgSurface: Int, xdgBase: Int) {
         xdgSurfaceId = xdgSurface
         xdgBaseId = xdgBase
+    }
+
+    fun awaitConfigure() {
         while (true) {
             when (val event = events.take()) {
                 is WlEvent.Configure -> {
-                    request(xdgSurface, 4) { int(event.serial) }
+                    request(xdgSurfaceId, 4) { int(event.serial) }
                     return
                 }
-                is WlEvent.Ping -> request(xdgBase, 3) { int(event.serial) }
+                is WlEvent.Ping -> request(xdgBaseId, 3) { int(event.serial) }
                 is WlEvent.Failure -> error(event.message)
                 else -> {}
             }
         }
     }
 
-    fun awaitRelease(buffer: Int) {
+    fun expectRelease(buffer: Int) {
         bufferId = buffer
+    }
+
+    fun awaitRelease() {
         while (true) {
             when (val event = events.take()) {
-                is WlEvent.Release -> if (event.id == buffer) return
+                is WlEvent.Release -> if (event.id == bufferId) return
                 is WlEvent.Failure -> return
                 else -> {}
             }
