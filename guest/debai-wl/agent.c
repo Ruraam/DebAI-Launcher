@@ -411,7 +411,7 @@ static void tx_union(struct tx_slot *s, int32_t x0, int32_t y0, int32_t x1, int3
 }
 
 static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stride,
-                    int32_t dx0, int32_t dy0, int32_t dx1, int32_t dy1) {
+                    int32_t dx0, int32_t dy0, int32_t dx1, int32_t dy1, uint64_t expect) {
     if (tx.fd < 0) return -1;
     if (tx_configure(w, h, stride) < 0) return -1;
     struct tx_slot *s = &tx.slots[tx.next];
@@ -467,9 +467,10 @@ static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stri
     clock_gettime(CLOCK_MONOTONIC, &ts);
     uint64_t elapsed = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec - start;
     logmsg("transport: frame slot=%u %ux%u stride=%u copy=%d,%d %dx%d seq=%llu hash=%016llx "
-           "latency=%llu ns wall=%llu ns",
+           "%s latency=%llu ns wall=%llu ns",
            msg.slot, w, h, stride, cx0, cy0, cx1 - cx0, cy1 - cy0,
            (unsigned long long)msg.seq, (unsigned long long)msg.hash,
+           msg.hash == expect ? "MATCH" : "MISMATCH",
            (unsigned long long)msg.latency_ns, (unsigned long long)elapsed);
     s->valid = 1;
     s->x0 = s->y0 = s->x1 = s->y1 = 0;
@@ -531,7 +532,7 @@ static void frame_commit(struct client *c, struct object *surface) {
     surface->damaged = 0;
     surface->attached = 0;
     if (buffer->format == 1 && (dx1 > dx0 || !tx.slots[tx.next].valid)) {
-        if (tx_frame(pixels, buffer->w, buffer->h, buffer->stride, dx0, dy0, dx1, dy1) < 0 && tx.fd < 0) {
+        if (tx_frame(pixels, buffer->w, buffer->h, buffer->stride, dx0, dy0, dx1, dy1, hash) < 0 && tx.fd < 0) {
             static int warned;
             if (!warned) {
                 warned = 1;

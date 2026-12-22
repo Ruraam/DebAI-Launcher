@@ -75,4 +75,9 @@ if ! awk '
   exit 1
 fi
 
+if grep "transport: frame" "$TMP/agent.log" | grep -qv "MATCH"; then
+  echo "test-debai-wl-agent: the backend hash did not match the frame for every send" >&2
+  exit 1
+fi
+
 echo "test-debai-wl-agent: ok"
