@@ -405,14 +405,10 @@ private class WlClient(
 
     fun awaitRelease() {
         while (true) {
-            val event = events.poll(2, TimeUnit.SECONDS)
-            if (event == null) {
-                log("image: the compositor did not release the buffer in time")
-                return
-            }
+            val event = events.poll(2, TimeUnit.SECONDS) ?: error("no buffer release in time")
             when (event) {
                 is WlEvent.Release -> if (event.id == bufferId) return
-                is WlEvent.Failure -> return
+                is WlEvent.Failure -> error(event.message)
                 else -> {}
             }
         }
