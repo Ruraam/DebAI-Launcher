@@ -33,11 +33,10 @@ internal class DirectImage(
 ) {
     var onKey: ((Int, Boolean) -> Unit)? = null
 
-    private var ramFd = -1
-    private var regionGpa = 0L
-    private var regionLen = 0L
-    private var mmapOffset = 0L
-    private var ramMap = 0L
+    private data class Region(val gpa: Long, val len: Long, val offset: Long, val fd: Int, val map: Long)
+
+    private val regions = mutableListOf<Region>()
+    private val regionsLock = Any()
 
     private val jobs = LinkedBlockingQueue<Any>()
     private var thread: Thread? = null
@@ -67,15 +66,23 @@ internal class DirectImage(
     )
 
     fun onMemory(fd: Int, gpa: Long, len: Long, offset: Long) {
-        if (ramFd >= 0) Native.close(ramFd)
-        if (ramMap != 0L) Native.munmap(ramMap, regionLen)
-        ramFd = fd
-        regionGpa = gpa
-        regionLen = len
-        mmapOffset = offset
-        ramMap = Native.mmap(ramFd, regionLen)
-        log("image: guest RAM fd=$fd gpa=0x${gpa.toString(16)} len=$len file_offset=0x${offset.toString(16)} map=0x${ramMap.toString(16)}")
+        val map = Native.mmap(fd, len)
+        synchronized(regionsLock) {
+            val old = regions.filter { it.gpa == gpa }
+            regions.removeAll(old)
+            for (region in old) {
+                Native.close(region.fd)
+                if (region.map != 0L) Native.munmap(region.map, region.len)
+            }
+            regions += Region(gpa, len, offset, fd, map)
+        }
+        log("image: guest RAM fd=$fd gpa=0x${gpa.toString(16)} len=$len file_offset=0x${offset.toString(16)} map=0x${map.toString(16)}")
     }
+
+    private fun regionFor(gpa: Long, size: Long): Region? =
+        synchronized(regionsLock) {
+            regions.firstOrNull { gpa >= it.gpa && gpa + size <= it.gpa + it.len }
+        }
 
     fun onSlot(id: Long, gpa: Long, size: Long, contiguous: Boolean, hash: Long, flags: Long) {
         jobs.put(Slot(id, gpa, size, contiguous, hash, flags))
@@ -100,20 +107,18 @@ internal class DirectImage(
     }
 
     private fun run(job: Slot) {
-        if (ramFd < 0 || ramMap == 0L) {
-            log("image: slot ${job.id} before the guest RAM fd")
-            return
-        }
         if (!job.contiguous) {
             log("image: slot ${job.id} not contiguous, refused")
             return
         }
-        val page = 16384L
-        if (job.gpa < regionGpa || job.gpa + job.size > regionGpa + regionLen) {
-            log("image: slot ${job.id} outside the guest RAM region, refused")
+        val region = regionFor(job.gpa, job.size)
+        if (region == null) {
+            log("image: slot ${job.id} outside the guest RAM regions, refused")
             return
         }
-        val fileOffset = mmapOffset + (job.gpa - regionGpa)
+        val page = 16384L
+        val inRegion = job.gpa - region.gpa
+        val fileOffset = region.offset + inRegion
         if (fileOffset % page != 0L || job.size <= 0L) {
             log("image: slot ${job.id} not aligned or empty, refused")
             return
@@ -128,7 +133,7 @@ internal class DirectImage(
             log("image: slot ${job.id} beyond the 32-bit pool")
             return
         }
-        val measured = Native.fnv(ramMap + fileOffset, job.size)
+        val measured = Native.fnv(region.map + inRegion, job.size)
         log(
             "image: slot ${job.id} gpa=0x${job.gpa.toString(16)} file=0x${fileOffset.toString(16)} " +
                 "${geometry.width}x${geometry.height} stride=${geometry.stride} hash guest=0x${job.hash.toString(16)} " +
@@ -143,7 +148,7 @@ internal class DirectImage(
                         it.setup()
                         session = it
                     }
-            s.show(ramFd, fileOffset, geometry.width, geometry.height, geometry.stride)
+            s.show(region.fd, fileOffset, geometry.width, geometry.height, geometry.stride)
         }
     }
 
