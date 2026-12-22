@@ -43,6 +43,11 @@ l'attente du superviseur. L'accusé reste journalisé à titre diagnostique.
   qu'une file cassée (`virtqueue_is_broken`). Mesure backend tué (`kill -9`), test invité :
   `stats slots=1 sends=24 completions=0 timeouts=23 bytes=0` ; l'invité reste vivant
   (créations, quotas, mmap invalides continuent de répondre).
+- Sorties brutes relues dans l'invité (`cat /mnt/host/death.log`, backend tué sur
+  noyau K5 final, test 4096/2) : `fuzz survivors send FAIL got=-19 want=0` et
+  `fuzz stats slots=1 sends=1 completions=0 timeouts=1 bytes=0`. Un seul envoi a
+  attendu son délai d'une seconde sur toute la séquence de fuzz : les milliers
+  d'envois suivants ont échoué immédiatement.
 - Codes d'erreur, un seul nom par cas : le premier envoi rend `-ETIMEDOUT` (`-110`) après 1 s ;
   les suivants rendent `-ENODEV` (`-19`, « no such device »), jamais `-ENXIO` (`-6`,
   « no such device or address »). `-ENXIO` n'est produit par aucun chemin `debai-wl` : code,
@@ -79,6 +84,7 @@ l'attente du superviseur. L'accusé reste journalisé à titre diagnostique.
 - Terminal du lot 1 non régressé : la session proot/OpenCode ci-dessus tourne toujours.
 - Taille de page invitée : **16 KiB** (`DEBAI_WL created id=0 size=16384 page=16384` pour une
   demande de 4 KiB) ; les tests et le calcul de `sg_count` en tiennent compte.
-- Note : `WebSocketConnectTest.fallsBackQuickly` échoue dans ce proot (aucune réponse de
-  192.0.2.1 en 15 s) ; aucun fichier WebSocket n'est touché par Direct, la CI reste la
-  référence.
+- `WebSocketConnectTest.fallsBackQuickly` échoue aussi sur la version de référence
+  (worktree séparé sur `1819bd65`, même proot) : `SocketTimeoutException` à
+  `WebSocketConnectTest.kt:17`, comme sur la branche courante. Régression exclue formellement ;
+  la CI reste la référence pour ce test.
