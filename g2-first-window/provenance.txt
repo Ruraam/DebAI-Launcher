@@ -1,0 +1,7 @@
+commit a19cd8d861a9af6c6fbebdae9643f3ce3871a36d
+date 2026-12-22T22:48:12Z
+SM-S926B
+16
+    versionName=1.22.0-direct
+    lastUpdateTime=2026-12-22 23:46:07
+      firstInstallTime=2026-12-21 14:51:40

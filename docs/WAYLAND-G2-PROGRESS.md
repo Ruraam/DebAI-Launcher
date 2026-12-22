@@ -89,6 +89,48 @@ fonctionne.
 - Modifications mutualisées du compositeur, sans duplication : `mmap`/`munmap` en 64 bits,
   tailles et offsets de pool en 64 bits non signés, `storeCopy` en offset 64 bits.
 
+### Première fenêtre matérielle (S24+, 22 décembre 2026)
+
+APK K5 du run CI `51185984126`, tête `a19cd8d8`, SHA-256 de l'APK
+`aecefa4e9ba473e7ea1ee1a2631eda9aad1f82ecabe7a254fc53c1d678f7f620`, installé
+sur le S24+ par `adb install -r` (aucune désinstallation, disque Debian
+conservé). Debian repris par « Démarrer quand même » (arrêt non propre de la
+session précédente, journal ext4 rejoué).
+
+Journal brut, tag `direct` :
+
+```
+graphics: debai-wl agent ready, foot requested
+agent: transport: /dev/debai-wl open
+agent: transport: slot id=0 size=1310720
+agent: transport: slot id=1 size=1310720
+agent: transport: slot id=2 size=1310720
+agent: transport: frame slot=0 696x468 stride=2784 copy=0,0 696x468 seq=1 hash=1f8973854c896762 MATCH latency=3642112 ns
+image: slot 0 gpa=0x5200000 file=0x5200000 696x468 stride=2784 hash guest=0x1f8973854c896762 mapped=0x1f8973854c896762 MATCH
+image: configure serial=2
+graphics: SurfaceView attached
+graphics: SurfaceView created valid=true
+graphics: SurfaceView changed 1440x3120 valid=true
+wl.render: attach 1440x3120 native=…
+agent: input: key code=35 press
+agent: input: key code=35 release
+agent: transport: frame slot=1 696x468 stride=2784 copy=0,0 696x468 seq=2 hash=b203d54be3f6b0ee MATCH latency=3518208 ns
+```
+
+La fenêtre foot (`root@(none):~#`) est affichée, mise à l'échelle 2× par le
+compositeur Android, et la touche `h` envoyée par `adb shell input keyevent 36`
+arrive dans l'invité et s'affiche. Latence transport mesurée (ioctl `SEND`
+complet) : ~3,5–3,6 ms pour 1,3 Mio.
+
+Preuves conservées dans `g2-first-window/` : `screen.png`, `direct.log`,
+`boot.log`, `processes.txt`, `provenance.txt`.
+
+Ce qui a débloqué la fenêtre, dans l'ordre : hash lu à l'offset fichier absolu
+(et non relatif à la région), `wl_callback.done` reconnu par id d'objet,
+fd dupliqué détaché, configure xdg envoyée dès le focus avec la taille de
+sortie, et SurfaceView forcée à un dessin (`invalidate`) pour que son
+`mHaveFrame` passe.
+
 ### Preuve locale du transport (sans S24+)
 
 `scripts/test-debai-wl-agent.sh` construit l'agent et un faux `/dev/debai-wl`
@@ -113,8 +155,8 @@ géométries vides ou incohérentes), vert.
    `flags`, dommage ; à confronter au vrai pilote).
 2. ~~Entrée clavier Android → agent~~ (fait en code : siège DirectImage → pty superviseur →
    siège de l'agent ; à confronter au vrai compositeur). Tactile et souris restent à faire.
-3. Sur l'appareil : lancer foot dans l'invité contre l'agent, vérifier la fenêtre native,
-   rotation/redimensionnement, arrière-plan/reprise, écran éteint/rallumé,
+3. ~~Lancer foot dans l'invité contre l'agent et vérifier la fenêtre native~~ (fait) ;
+   restent rotation/redimensionnement, arrière-plan/reprise, écran éteint/rallumé,
    fermeture/réouverture sans redémarrer Debian, deux clients, arrêt propre fenêtre ouverte.
 4. Mesures et rapport G2 complets (protocole avant chiffres, seuils déjà définis dans
    [WAYLAND-G0.md](WAYLAND-G0.md) §7 : latence transport médiane < 50 ms, p99 < 100 ms,
@@ -163,13 +205,11 @@ croyant tester debai-wl.
 
 ## Verdict proposé
 
-Pas de Go pour G3 dans cette session : aucun chiffre matériel (latence transport,
-composition, entrée → affichage, CPU, RAM, arrêt propre fenêtre ouverte) n'a été mesuré, et
-la première fenêtre réelle sur le S24+ n'est pas encore constatée. Ce qui est acquis :
-transport slot avec géométrie et dommage, entrée clavier Android → agent, preuves locales
-(agent sous faux périphérique, UBSan sans erreur sur 7 trames, test unitaire de géométrie),
-et côté Android une session Wayland persistante. Le prochain jalon est la fenêtre foot sur
-S24+ avec capture et journaux bruts, puis les mesures du §7 de [WAYLAND-G0.md](WAYLAND-G0.md).
+Pas de Go pour G3 : la première fenêtre foot sur S24+ est acquise, avec saisie, mais les
+mesures du §7 de [WAYLAND-G0.md](WAYLAND-G0.md) (latence transport/composition/
+entrée → affichage, CPU, RAM, arrêt propre fenêtre ouverte), le cycle de vie et la
+comparaison Waypipe ne sont pas encore faits. Le transport slot, la géométrie, le dommage,
+l'entrée clavier Android → agent et la présentation sont prouvés sur matériel.
 
 ## Limites connues
 

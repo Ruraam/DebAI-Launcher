@@ -1,0 +1,435 @@
+--------- beginning of main
+12-22 23:46:15.899 15006 15006 I direct  : startup components=uml,disk,dns,terminal,foreground-service launcher=false widgets=false voice=false themes=false wayland=false proot=false
+12-22 23:46:15.926 15006 15006 I direct  : recovery screen: uncleanStop=true ext4NeedsRecovery=true diskValid=true
+12-22 23:46:21.940 15006 15115 I direct  : vhost: debai-wl: listening on /data/user/0/dev.debailauncher.direct/files/direct/uml/vhost.sock
+12-22 23:46:22.040 15006 15006 I direct  : boot requested mem=4096M cpus=4 seccomp=on kernel=K3-4
+12-22 23:46:22.066 15006 15108 I direct  : kernel=K3-4 file=libuml.so bytes=9235472 sha256=97de9921d11db1ab…
+12-22 23:46:22.067 15006 15108 I direct  : disk=debian13.ext4 bytes=2147483648 ext4=journal to replay
+12-22 23:46:22.083 15006 15108 I direct  : network dns4=198.18.53.53 dns6=none
+12-22 23:46:22.088 15006 15108 I direct  : kernel command: mem=4096M ncpus=4 seccomp=on
+12-22 23:46:22.088 15006 15108 I direct  : virtio: virtio_uml.device=/data/user/0/dev.debailauncher.direct/files/direct/uml/vhost.sock:3736735745
+12-22 23:46:22.093 15006 15124 I direct  : UML_BACKEND_TRANSPORT_OK
+12-22 23:46:22.094 15006 15125 I direct  : umnet: announcing nameserver 198.18.53.53 (--dns)
+12-22 23:46:22.096 15006 15125 I direct  : umnet: announcing no IPv6 nameserver (--ipv6-dns none)
+12-22 23:46:22.096 15006 15108 I direct  : BACKEND_STDIN echo UML_SHELL_READY
+12-22 23:46:22.096 15006 15125 I direct  : umnet: supervisor socket /data/user/0/dev.debailauncher.direct/files/direct/uml/supervisor.sock ssl0=fd:9
+12-22 23:46:22.097 15006 15125 I direct  : Prepatched mode: retaining caller credentials and filesystem; parent must provide isolation
+12-22 23:46:22.097 15006 15125 I direct  : Unable to open /proc/sys/net/ipv4/ip_local_port_range: Permission denied
+12-22 23:46:22.098 15006 15125 I direct  : MAC:
+12-22 23:46:22.099 15006 15125 I direct  :     host: 9a:55:9a:55:9a:55
+12-22 23:46:22.100 15006 15125 I direct  :     NAT to host ::1: fe80::1
+12-22 23:46:22.101 15006 15125 I direct  : NDP/DHCPv6:
+12-22 23:46:22.101 15006 15125 I direct  :     assign: fd00::2
+12-22 23:46:22.101 15006 15125 I direct  :     router: fe80::1
+12-22 23:46:22.102 15006 15125 I direct  :     our link-local: fe80::1
+12-22 23:46:22.102 15006 15125 I direct  : Inbound forwarding rules (HOST):
+12-22 23:46:22.102 15006 15125 I direct  : Prepatched mode: retaining caller credentials and filesystem; parent must provide isolation
+12-22 23:46:22.102 15006 15125 I direct  : Unable to open /proc/sys/net/ipv4/ip_local_port_range: Permission denied
+12-22 23:46:22.103 15006 15125 I direct  : MAC:
+12-22 23:46:22.103 15006 15125 I direct  :     host: 9a:55:9a:55:9a:55
+12-22 23:46:22.104 15006 15125 I direct  :     NAT to host 127.0.0.1: 10.0.2.2
+12-22 23:46:22.104 15006 15125 I direct  : DHCP:
+12-22 23:46:22.104 15006 15125 I direct  :     assign: 10.0.2.15
+12-22 23:46:22.105 15006 15125 I direct  :     mask: 255.255.255.0
+12-22 23:46:22.105 15006 15125 I direct  :     router: 10.0.2.2
+12-22 23:46:22.105 15006 15125 I direct  : DNS:
+12-22 23:46:22.105 15006 15125 I direct  :     198.18.53.53
+12-22 23:46:22.105 15006 15125 I direct  : Inbound forwarding rules (HOST):
+12-22 23:46:22.496 15006 15125 I direct  : umnet: supervisor client connected
+12-22 23:46:22.502 15006 15125 I direct  : Address space: host top 0x8000000000, stub at 0x7fffff4000, guest TASK_SIZE 0x7fc0000000
+12-22 23:46:22.502 15006 15125 I direct  : Core dump limits :
+12-22 23:46:22.502 15006 15125 I direct  : 	soft - 0
+12-22 23:46:22.502 15006 15125 I direct  : 	hard - NONE
+12-22 23:46:22.502 15006 15125 I direct  : Stub signal stack: 16384 bytes, host AT_MINSIGSTKSZ 4720
+12-22 23:46:22.503 15006 15125 I direct  : Checking environment variables for a tempdir.../data/user/0/dev.debailauncher.direct/files/direct/uml/tmp
+12-22 23:46:22.503 15006 15125 I direct  : Checking if /data/user/0/dev.debailauncher.direct/files/direct/uml/tmp is on tmpfs...no
+12-22 23:46:22.503 15006 15125 I direct  : Warning: tempdir /data/user/0/dev.debailauncher.direct/files/direct/uml/tmp is not on tmpfs
+12-22 23:46:22.503 15006 15125 I direct  : Checking PROT_EXEC mmap in /data/user/0/dev.debailauncher.direct/files/direct/uml/tmp...OK
+12-22 23:46:22.505 15006 15125 I direct  : Checking close_range()...OK
+12-22 23:46:22.506 15006 15125 I direct  : Checking the stub's cycle counter...OK
+12-22 23:46:22.508 15006 15125 I direct  : Checking that seccomp filters can be installed...OK
+12-22 23:46:22.508 15006 15125 I direct  : Userspace mode: SECCOMP
+12-22 23:46:22.633 15006 15115 I direct  : vhost: debai-wl: memory region gpa=0x8d0000 size=4285726720 host=0x7b2206e000 file_offset=Some((9240576, 5))
+12-22 23:46:22.636 15006 15117 I direct  : image: guest RAM fd=141 gpa=0x8d0000 len=4285726720 file_offset=0x8d0000 map=0x741f201000
+12-22 23:46:22.810 15006 15125 I direct  : Linux version 7.2.0-rc4-g32e5e10b81d8-dirty (runner@runnervmee2he) (Android (12027248, +pgo, +bolt, +lto, +mlgo, based on r522817) clang version 18.0.1 (https://android.googlesource.com/toolchain/llvm-project d8003a456d14a3deb8054cdaa529ffbf02d9b262), LLD 18.0.1) #1 SMP Tue Dec 22 22:37:12 UTC 2026
+12-22 23:46:22.811 15006 15125 I direct  : random: crng init done
+12-22 23:46:22.811 15006 15125 I direct  : Zone ranges:
+12-22 23:46:22.812 15006 15125 I direct  :   Normal   [mem 0x0000000000000000-0x000000015fffffff]
+12-22 23:46:22.812 15006 15125 I direct  : Movable zone start for each node
+12-22 23:46:22.812 15006 15125 I direct  : Early memory node ranges
+12-22 23:46:22.812 15006 15125 I direct  :   node   0: [mem 0x0000000000000000-0x00000000ffffffff]
+12-22 23:46:22.813 15006 15125 I direct  : Initmem setup node 0 [mem 0x0000000000000000-0x00000000ffffffff]
+12-22 23:46:22.813 15006 15125 I direct  : percpu: Embedded 4 pages/cpu s31576 r0 d33960 u65536
+12-22 23:46:22.813 15006 15125 I direct  : Kernel command line: ubd0=/data/user/0/dev.debailauncher.direct/files/direct/uml/debian13/debian13.ext4 root=/dev/ubda rw init=/bin/sh con=null con0=fd:0,fd:1 virtio_uml.device=/data/user/0/dev.debailauncher.direct/files/direct/uml/vhost.sock:3736735745 ubd2r=/data/user/0/dev.debailauncher.direct/files/direct/uml/supervisor.ubd ubd3r=/data/user/0/dev.debailauncher.direct/files/direct/uml/init.ubd vec0:transport=fd,fd=3,mac=02:00:00:00:00:01 ssl0=fd:9 console=tty0
+12-22 23:46:22.813 15006 15125 I direct  : printk: log_buf_len individual max cpu contribution: 4096 bytes
+12-22 23:46:22.814 15006 15125 I direct  : printk: log_buf_len total cpu_extra contributions: 12288 bytes
+12-22 23:46:22.814 15006 15125 I direct  : printk: log_buf_len min size: 16384 bytes
+12-22 23:46:22.814 15006 15125 I direct  : printk: log buffer data + meta data: 32768 + 114688 = 147456 bytes
+12-22 23:46:22.814 15006 15125 I direct  : printk: early log buf free: 14888(90%)
+12-22 23:46:22.815 15006 15125 I direct  : Dentry cache hash table entries: 524288 (order: 8, 4194304 bytes, linear)
+12-22 23:46:22.815 15006 15125 I direct  : Inode-cache hash table entries: 262144 (order: 7, 2097152 bytes, linear)
+12-22 23:46:22.815 15006 15125 I direct  : Built 1 zonelists, mobility grouping on.  Total pages: 262144
+12-22 23:46:22.815 15006 15125 I direct  : mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+12-22 23:46:22.816 15006 15125 I direct  : SLUB: HWalign=32, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+12-22 23:46:22.816 15006 15125 I direct  : rcu: Hierarchical RCU implementation.
+12-22 23:46:22.816 15006 15125 I direct  : rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+12-22 23:46:22.816 15006 15125 I direct  : NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 64
+12-22 23:46:22.816 15006 15125 I direct  : rcu: srcu_init: Setting srcu_struct sizes based on contention.
+12-22 23:46:22.817 15006 15125 I direct  : clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+12-22 23:46:22.817 15006 15125 I direct  : clocksource: timer: mask: 0xffffffffffffffff max_cycles: 0x1cd42e205, max_idle_ns: 881590404426 ns
+12-22 23:46:22.817 15006 15125 I direct  : Calibrating delay loop... 3977.21 BogoMIPS (lpj=19886080)
+12-22 23:46:22.817 15006 15125 I direct  : Checking that host ptys support output SIGIO...Yes
+12-22 23:46:22.817 15006 15125 I direct  : pid_max: default: 32768 minimum: 301
+12-22 23:46:22.818 15006 15125 I direct  : Mount-cache hash table entries: 8192 (order: 2, 65536 bytes, linear)
+12-22 23:46:22.818 15006 15125 I direct  : Mountpoint-cache hash table entries: 8192 (order: 2, 65536 bytes, linear)
+12-22 23:46:22.818 15006 15125 I direct  : VFS: Finished mounting rootfs on nullfs
+12-22 23:46:22.818 15006 15125 I direct  : arm64: hwcap host 0xefffffff/0x801af3ff -> guest 0x2fbff7ff/0x0 (masked out 0xc0400800/0x801af3ff)
+12-22 23:46:22.818 15006 15125 I direct  : arm64: host has SVE; not advertised, UML saves only FPSIMD state
+12-22 23:46:22.819 15006 15125 I direct  : rcu: Hierarchical SRCU implementation.
+12-22 23:46:22.819 15006 15125 I direct  : rcu: 	Max phase no-delay instances is 1000.
+12-22 23:46:22.819 15006 15125 I direct  : Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+12-22 23:46:22.819 15006 15125 I direct  : smp: Bringing up secondary CPUs ...
+12-22 23:46:22.820 15006 15125 I direct  : smp: Brought up 1 node, 4 CPUs
+12-22 23:46:22.820 15006 15125 I direct  : Memory: 4156368K/4194304K available (5305K kernel code, 1515K rwdata, 1312K rodata, 203K init, 614K bss, 31968K reserved, 0K cma-reserved)
+12-22 23:46:22.820 15006 15125 I direct  : devtmpfs: initialized
+12-22 23:46:22.820 15006 15125 I direct  : posixtimers hash table entries: 2048 (order: 1, 32768 bytes, linear)
+12-22 23:46:22.820 15006 15125 I direct  : futex hash table entries: 1024 (32768 bytes on 1 NUMA nodes, total 32 KiB, linear).
+12-22 23:46:22.821 15006 15125 I direct  : NET: Registered PF_NETLINK/PF_ROUTE protocol family
+12-22 23:46:22.821 15006 15125 I direct  : pps_core: LinuxPPS API ver. 1 registered
+12-22 23:46:22.821 15006 15125 I direct  : pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+12-22 23:46:22.821 15006 15125 I direct  : PTP clock support registered
+12-22 23:46:22.821 15006 15125 I direct  : clocksource: Switched to clocksource timer
+12-22 23:46:22.821 15006 15125 I direct  : VFS: Disk quotas dquot_6.6.0
+12-22 23:46:22.822 15006 15125 I direct  : VFS: Dquot-cache hash table entries: 2048 (16384 bytes)
+12-22 23:46:22.822 15006 15125 I direct  : NET: Registered PF_INET protocol family
+12-22 23:46:22.822 15006 15125 I direct  : IP idents hash table entries: 65536 (order: 5, 524288 bytes, linear)
+12-22 23:46:22.822 15006 15125 I direct  : tcp_listen_portaddr_hash hash table entries: 2048 (order: 1, 32768 bytes, linear)
+12-22 23:46:22.822 15006 15125 I direct  : Table-perturb hash table entries: 65536 (order: 4, 262144 bytes, linear)
+12-22 23:46:22.822 15006 15125 I direct  : TCP established hash table entries: 32768 (order: 4, 262144 bytes, linear)
+12-22 23:46:22.823 15006 15125 I direct  : TCP bind hash table entries: 32768 (order: 6, 1048576 bytes, linear)
+12-22 23:46:22.823 15006 15125 I direct  : TCP: Hash tables configured (established 32768 bind 32768)
+12-22 23:46:22.823 15006 15125 I direct  : UDP hash table entries: 2048 (order: 3, 131072 bytes, linear)
+12-22 23:46:22.823 15006 15125 I direct  : NET: Registered PF_UNIX/PF_LOCAL protocol family
+12-22 23:46:22.823 15006 15125 I direct  : Registering device virtio-uml.0 id=-558231551 at /data/user/0/dev.debailauncher.direct/files/direct/uml/vhost.sock
+12-22 23:46:22.824 15006 15125 I direct  : printk: legacy console [stderr0] disabled
+12-22 23:46:22.824 15006 15125 I direct  : Checking host MADV_REMOVE support...OK
+12-22 23:46:22.824 15006 15125 I direct  : mconsole (version 2) initialized on /data/user/0/dev.debailauncher.direct/files/direct/uml/.uml/0Vx97M/mconsole
+12-22 23:46:22.824 15006 15125 I direct  : workingset: timestamp_bits=46 (anon: 41) max_order=18 bucket_order=0 (anon: 0)
+12-22 23:46:22.824 15006 15125 I direct  : squashfs: version 4.0 (2009/01/31) Phillip Lougher
+12-22 23:46:22.824 15006 15125 I direct  : fuse: init (API version 7.45)
+12-22 23:46:22.825 15006 15125 I direct  : io scheduler mq-deadline registered
+12-22 23:46:22.825 15006 15125 I direct  : io scheduler kyber registered
+12-22 23:46:22.825 15006 15125 I direct  : io scheduler bfq registered
+12-22 23:46:22.825 15006 15125 I direct  : virtio_debai_wl virtio0: debai-wl ready
+12-22 23:46:22.825 15006 15125 I direct  : loop: module loaded
+12-22 23:46:22.825 15006 15125 I direct  : tun: Universal TUN/TAP device driver, 1.6
+12-22 23:46:22.825 15006 15125 I direct  : PPP generic driver version 2.4.2
+12-22 23:46:22.826 15006 15125 I direct  : SLIP: version 0.8.4-NET3.019-NEWTTY (dynamic channels, max=256).
+12-22 23:46:22.826 15006 15125 I direct  : NET: Registered PF_INET6 protocol family
+12-22 23:46:22.826 15006 15125 I direct  : Segment Routing with IPv6
+12-22 23:46:22.826 15006 15125 I direct  : In-situ OAM (IOAM) with IPv6
+12-22 23:46:22.826 15006 15125 I direct  : sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+12-22 23:46:22.826 15006 15125 I direct  : NET: Registered PF_PACKET protocol family
+12-22 23:46:22.827 15006 15125 I direct  : Initialized stdio console driver
+12-22 23:46:22.827 15006 15125 I direct  : Console initialized on /dev/tty0
+12-22 23:46:22.827 15006 15125 I direct  : printk: legacy console [tty0] enabled
+12-22 23:46:22.827 15006 15125 I direct  : Initializing software serial port version 1
+12-22 23:46:22.827 15006 15125 I direct  : printk: legacy console [mc-1] enabled
+12-22 23:46:22.828 15006 15125 I direct  : echo UML_SHELL_READY
+12-22 23:46:22.862 15006 15125 I direct  : EXT4-fs (ubda): recovery complete
+12-22 23:46:22.863 15006 15125 I direct  : EXT4-fs (ubda): mounted filesystem 8a6de909-bde8-42e7-ad87-9a2d278c8c39 r/w with ordered data mode. Quota mode: none.
+12-22 23:46:22.863 15006 15125 I direct  : VFS: Mounted root (ext4 filesystem) on device 98:0.
+12-22 23:46:22.864 15006 15125 I direct  : devtmpfs: mounted
+12-22 23:46:22.864 15006 15125 I direct  : VFS: Pivoted into new rootfs
+12-22 23:46:22.864 15006 15125 I direct  : Run /bin/sh as init process
+12-22 23:46:22.905 15006 15125 I direct  : /bin/sh: 0: can't access tty; job control turned off
+12-22 23:46:22.906 15006 15125 I direct  : # UML_SHELL_READY
+12-22 23:46:23.004 15006 15108 I direct  : UML_BACKEND_STAGE_SHELL_OK
+12-22 23:46:23.013 15006 15125 I direct  : # export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+12-22 23:46:23.013 15006 15125 I direct  : prepare_debian() (
+12-22 23:46:23.013 15006 15125 I direct  :   set -e
+12-22 23:46:23.014 15006 15125 I direct  :   test -r /proc/self/mounts || mount -t proc proc /proc
+12-22 23:46:23.014 15006 15125 I direct  :   grep -q ' /dev devtmpfs ' /proc/self/mounts || mount -t devtmpfs devtmpfs /dev
+12-22 23:46:23.015 15006 15125 I direct  :   grep -q ' /sys sysfs ' /proc/self/mounts || mount -t sysfs sysfs /sys
+12-22 23:46:23.015 15006 15125 I direct  :   v=$(dpkg-query -W -f='${db:Status-Status} ${Version}' debai-uml-init 2>/dev/null || :)
+12-22 23:46:23.015 15006 15125 I direct  :   if ! test "${v%% *}" = installed || ! dpkg --compare-versions "${v#* }" ge 0.1.1 || ! test -x /usr/lib/debai/uml-init; then
+12-22 23:46:23.015 15006 15125 I direct  :     deb=$(mktemp --suffix=.deb)
+12-22 23:46:23.015 15006 15125 I direct  :     trap 'rm -f "$deb"' EXIT
+12-22 23:46:23.016 15006 15125 I direct  :     cat /dev/ubdd > "$deb"
+12-22 23:46:23.016 15006 15125 I direct  :     dpkg -i "$deb" </dev/null
+12-22 23:46:23.016 15006 15125 I direct  :   fi
+12-22 23:46:23.017 15006 15125 I direct  :   /usr/lib/debai/uml-init
+12-22 23:46:23.017 15006 15125 I direct  : )
+12-22 23:46:23.017 15006 15125 I direct  : prepare_debian
+12-22 23:46:23.017 15006 15125 I direct  : if test "$?" = 0; then
+12-22 23:46:23.017 15006 15125 I direct  :   cat /proc/mounts
+12-22 23:46:23.018 15006 15125 I direct  :   echo UML_STAGE_INIT_OK
+12-22 23:46:23.018 15006 15125 I direct  : else
+12-22 23:46:23.018 15006 15125 I direct  :   echo UML_STAGE_INIT_FAILED
+12-22 23:46:23.018 15006 15125 I direct  : fi
+12-22 23:46:23.674 15006 15125 I direct  : # > > > > > > > > > > > > > # # > > > > > /dev/root / ext4 rw,relatime 0 0
+12-22 23:46:23.676 15006 15125 I direct  : devtmpfs /dev devtmpfs rw,relatime,mode=755 0 0
+12-22 23:46:23.676 15006 15125 I direct  : proc /proc proc rw,relatime 0 0
+12-22 23:46:23.676 15006 15125 I direct  : sysfs /sys sysfs rw,relatime 0 0
+12-22 23:46:23.677 15006 15125 I direct  : devpts /dev/pts devpts rw,nosuid,noexec,relatime,gid=5,mode=620,ptmxmode=666 0 0
+12-22 23:46:23.678 15006 15125 I direct  : tmpfs /dev/shm tmpfs rw,nosuid,nodev,relatime 0 0
+12-22 23:46:23.678 15006 15125 I direct  : tmpfs /run/user/0 tmpfs rw,nosuid,nodev,relatime,mode=700 0 0
+12-22 23:46:23.680 15006 15125 I direct  : UML_STAGE_INIT_OK
+12-22 23:46:23.725 15006 15108 I direct  : UML_BACKEND_STAGE_INIT_OK
+12-22 23:46:23.726 15006 15108 I direct  : BACKEND_STDIN PS1=''; stty -echo && echo 0 > /proc/sys/kernel/printk && echo UML_STAGE_TTY_OK 
+12-22 23:46:23.734 15006 15125 I direct  : # PS1=''; stty -echo && echo 0 > /proc/sys/kernel/printk && echo UML_STAGE_TTY_OK || echo UML_STAGE_TTY_FAILED
+12-22 23:46:23.763 15006 15125 I direct  : UML_STAGE_TTY_OK
+12-22 23:46:23.832 15006 15108 I direct  : UML_BACKEND_STAGE_TTY_OK
+12-22 23:46:23.833 15006 15108 I direct  : BACKEND_STDIN if grep -qx UML_PERSIST_V1 /var/lib/uml-probe-state 2>/dev/null; then echo UML_P
+12-22 23:46:23.880 15006 15125 I direct  : UML_PERSIST_OK
+12-22 23:46:23.886 15006 15125 I direct  : UML_BOOT_WRITTEN
+12-22 23:46:23.938 15006 15108 I direct  : UML_BACKEND_STAGE_PERSIST_OK
+12-22 23:46:23.939 15006 15108 I direct  : BACKEND_STDIN echo UML_STAGE_PING_OK
+12-22 23:46:23.941 15006 15125 I direct  : UML_STAGE_PING_OK
+12-22 23:46:24.044 15006 15108 I direct  : UML_BACKEND_STAGE_PING_OK
+12-22 23:46:24.045 15006 15108 I direct  : BACKEND_STDIN v=$(dpkg-query -W -f='${Version}' debai-uml-supervisor 2>/dev/null); echo instal
+12-22 23:46:24.093 15006 15125 I direct  : installed=0.1.10
+12-22 23:46:24.114 15006 15125 I direct  : UML_KEEP_SUPERVISOR
+12-22 23:46:24.115 15006 15125 I direct  : UML_STAGE_QUERY_DONE
+12-22 23:46:24.150 15006 15108 I direct  : UML_BACKEND_STAGE_QUERY_OK
+12-22 23:46:24.152 15006 15108 I direct  : UML_BACKEND_STAGE_SUPERVISOR_PRESENT_OK
+12-22 23:46:24.153 15006 15108 I direct  : BACKEND_STDIN test -x /usr/lib/debai/uml-shutdown.pl && test -x /usr/lib/debai/uml-supervisor.
+12-22 23:46:24.158 15006 15125 I direct  : UML_STAGE_VERIFY_OK
+12-22 23:46:24.260 15006 15108 I direct  : UML_BACKEND_STAGE_VERIFY_OK
+12-22 23:46:24.262 15006 15108 I direct  : BACKEND_STDIN ls /sys/class/tty; echo ---DEV---; ls -l /dev/ttyS* 2>/dev/null; echo ---DRIVERS
+12-22 23:46:24.283 15006 15125 I direct  : console  ptypd	ptyqc  tty4    ttyS17  ttyS30  ttyS44  ttyS58  ttyp5  ttyq4
+12-22 23:46:24.284 15006 15125 I direct  : ptmx	 ptype	ptyqd  tty5    ttyS18  ttyS31  ttyS45  ttyS59  ttyp6  ttyq5
+12-22 23:46:24.284 15006 15125 I direct  : ptyp0	 ptypf	ptyqe  tty6    ttyS19  ttyS32  ttyS46  ttyS6   ttyp7  ttyq6
+12-22 23:46:24.284 15006 15125 I direct  : ptyp1	 ptyq0	ptyqf  tty7    ttyS2   ttyS33  ttyS47  ttyS60  ttyp8  ttyq7
+12-22 23:46:24.285 15006 15125 I direct  : ptyp2	 ptyq1	tty    tty8    ttyS20  ttyS34  ttyS48  ttyS61  ttyp9  ttyq8
+12-22 23:46:24.285 15006 15125 I direct  : ptyp3	 ptyq2	tty0   tty9    ttyS21  ttyS35  ttyS49  ttyS62  ttypa  ttyq9
+12-22 23:46:24.285 15006 15125 I direct  : ptyp4	 ptyq3	tty1   ttyS0   ttyS22  ttyS36  ttyS5   ttyS63  ttypb  ttyqa
+12-22 23:46:24.285 15006 15125 I direct  : ptyp5	 ptyq4	tty10  ttyS1   ttyS23  ttyS37  ttyS50  ttyS7   ttypc  ttyqb
+12-22 23:46:24.285 15006 15125 I direct  : ptyp6	 ptyq5	tty11  ttyS10  ttyS24  ttyS38  ttyS51  ttyS8   ttypd  ttyqc
+12-22 23:46:24.286 15006 15125 I direct  : ptyp7	 ptyq6	tty12  ttyS11  ttyS25  ttyS39  ttyS52  ttyS9   ttype  ttyqd
+12-22 23:46:24.286 15006 15125 I direct  : ptyp8	 ptyq7	tty13  ttyS12  ttyS26  ttyS4   ttyS53  ttyp0   ttypf  ttyqe
+12-22 23:46:24.286 15006 15125 I direct  : ptyp9	 ptyq8	tty14  ttyS13  ttyS27  ttyS40  ttyS54  ttyp1   ttyq0  ttyqf
+12-22 23:46:24.286 15006 15125 I direct  : ptypa	 ptyq9	tty15  ttyS14  ttyS28  ttyS41  ttyS55  ttyp2   ttyq1
+12-22 23:46:24.286 15006 15125 I direct  : ptypb	 ptyqa	tty2   ttyS15  ttyS29  ttyS42  ttyS56  ttyp3   ttyq2
+12-22 23:46:24.286 15006 15125 I direct  : ptypc	 ptyqb	tty3   ttyS16  ttyS3   ttyS43  ttyS57  ttyp4   ttyq3
+12-22 23:46:24.287 15006 15125 I direct  : ---DEV---
+12-22 23:46:24.313 15006 15125 I direct  : crw------- 1 root root 4,  64 Dec 22 22:46 /dev/ttyS0
+12-22 23:46:24.313 15006 15125 I direct  : crw------- 1 root root 4,  65 Dec 22 22:46 /dev/ttyS1
+12-22 23:46:24.313 15006 15125 I direct  : crw------- 1 root root 4,  74 Dec 22 22:46 /dev/ttyS10
+12-22 23:46:24.314 15006 15125 I direct  : crw------- 1 root root 4,  75 Dec 22 22:46 /dev/ttyS11
+12-22 23:46:24.314 15006 15125 I direct  : crw------- 1 root root 4,  76 Dec 22 22:46 /dev/ttyS12
+12-22 23:46:24.314 15006 15125 I direct  : crw------- 1 root root 4,  77 Dec 22 22:46 /dev/ttyS13
+12-22 23:46:24.314 15006 15125 I direct  : crw------- 1 root root 4,  78 Dec 22 22:46 /dev/ttyS14
+12-22 23:46:24.314 15006 15125 I direct  : crw------- 1 root root 4,  79 Dec 22 22:46 /dev/ttyS15
+12-22 23:46:24.314 15006 15125 I direct  : crw------- 1 root root 4,  80 Dec 22 22:46 /dev/ttyS16
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  81 Dec 22 22:46 /dev/ttyS17
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  82 Dec 22 22:46 /dev/ttyS18
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  83 Dec 22 22:46 /dev/ttyS19
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  66 Dec 22 22:46 /dev/ttyS2
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  84 Dec 22 22:46 /dev/ttyS20
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  85 Dec 22 22:46 /dev/ttyS21
+12-22 23:46:24.315 15006 15125 I direct  : crw------- 1 root root 4,  86 Dec 22 22:46 /dev/ttyS22
+12-22 23:46:24.316 15006 15125 I direct  : crw------- 1 root root 4,  87 Dec 22 22:46 /dev/ttyS23
+12-22 23:46:24.316 15006 15125 I direct  : crw------- 1 root root 4,  88 Dec 22 22:46 /dev/ttyS24
+12-22 23:46:24.316 15006 15125 I direct  : crw------- 1 root root 4,  89 Dec 22 22:46 /dev/ttyS25
+12-22 23:46:24.316 15006 15125 I direct  : crw------- 1 root root 4,  90 Dec 22 22:46 /dev/ttyS26
+12-22 23:46:24.316 15006 15125 I direct  : crw------- 1 root root 4,  91 Dec 22 22:46 /dev/ttyS27
+12-22 23:46:24.316 15006 15125 I direct  : crw------- 1 root root 4,  92 Dec 22 22:46 /dev/ttyS28
+12-22 23:46:24.317 15006 15125 I direct  : crw------- 1 root root 4,  93 Dec 22 22:46 /dev/ttyS29
+12-22 23:46:24.317 15006 15125 I direct  : crw------- 1 root root 4,  67 Dec 22 22:46 /dev/ttyS3
+12-22 23:46:24.317 15006 15125 I direct  : crw------- 1 root root 4,  94 Dec 22 22:46 /dev/ttyS30
+12-22 23:46:24.317 15006 15125 I direct  : crw------- 1 root root 4,  95 Dec 22 22:46 /dev/ttyS31
+12-22 23:46:24.317 15006 15125 I direct  : crw------- 1 root root 4,  96 Dec 22 22:46 /dev/ttyS32
+12-22 23:46:24.318 15006 15125 I direct  : crw------- 1 root root 4,  97 Dec 22 22:46 /dev/ttyS33
+12-22 23:46:24.318 15006 15125 I direct  : crw------- 1 root root 4,  98 Dec 22 22:46 /dev/ttyS34
+12-22 23:46:24.318 15006 15125 I direct  : crw------- 1 root root 4,  99 Dec 22 22:46 /dev/ttyS35
+12-22 23:46:24.318 15006 15125 I direct  : crw------- 1 root root 4, 100 Dec 22 22:46 /dev/ttyS36
+12-22 23:46:24.318 15006 15125 I direct  : crw------- 1 root root 4, 101 Dec 22 22:46 /dev/ttyS37
+12-22 23:46:24.318 15006 15125 I direct  : crw------- 1 root root 4, 102 Dec 22 22:46 /dev/ttyS38
+12-22 23:46:24.319 15006 15125 I direct  : crw------- 1 root root 4, 103 Dec 22 22:46 /dev/ttyS39
+12-22 23:46:24.319 15006 15125 I direct  : crw------- 1 root root 4,  68 Dec 22 22:46 /dev/ttyS4
+12-22 23:46:24.319 15006 15125 I direct  : crw------- 1 root root 4, 104 Dec 22 22:46 /dev/ttyS40
+12-22 23:46:24.319 15006 15125 I direct  : crw------- 1 root root 4, 105 Dec 22 22:46 /dev/ttyS41
+12-22 23:46:24.319 15006 15125 I direct  : crw------- 1 root root 4, 106 Dec 22 22:46 /dev/ttyS42
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 107 Dec 22 22:46 /dev/ttyS43
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 108 Dec 22 22:46 /dev/ttyS44
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 109 Dec 22 22:46 /dev/ttyS45
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 110 Dec 22 22:46 /dev/ttyS46
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 111 Dec 22 22:46 /dev/ttyS47
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 112 Dec 22 22:46 /dev/ttyS48
+12-22 23:46:24.320 15006 15125 I direct  : crw------- 1 root root 4, 113 Dec 22 22:46 /dev/ttyS49
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4,  69 Dec 22 22:46 /dev/ttyS5
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4, 114 Dec 22 22:46 /dev/ttyS50
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4, 115 Dec 22 22:46 /dev/ttyS51
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4, 116 Dec 22 22:46 /dev/ttyS52
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4, 117 Dec 22 22:46 /dev/ttyS53
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4, 118 Dec 22 22:46 /dev/ttyS54
+12-22 23:46:24.321 15006 15125 I direct  : crw------- 1 root root 4, 119 Dec 22 22:46 /dev/ttyS55
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4, 120 Dec 22 22:46 /dev/ttyS56
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4, 121 Dec 22 22:46 /dev/ttyS57
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4, 122 Dec 22 22:46 /dev/ttyS58
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4, 123 Dec 22 22:46 /dev/ttyS59
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4,  70 Dec 22 22:46 /dev/ttyS6
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4, 124 Dec 22 22:46 /dev/ttyS60
+12-22 23:46:24.322 15006 15125 I direct  : crw------- 1 root root 4, 125 Dec 22 22:46 /dev/ttyS61
+12-22 23:46:24.323 15006 15125 I direct  : crw------- 1 root root 4, 126 Dec 22 22:46 /dev/ttyS62
+12-22 23:46:24.323 15006 15125 I direct  : crw------- 1 root root 4, 127 Dec 22 22:46 /dev/ttyS63
+12-22 23:46:24.323 15006 15125 I direct  : crw------- 1 root root 4,  71 Dec 22 22:46 /dev/ttyS7
+12-22 23:46:24.323 15006 15125 I direct  : crw------- 1 root root 4,  72 Dec 22 22:46 /dev/ttyS8
+12-22 23:46:24.323 15006 15125 I direct  : crw------- 1 root root 4,  73 Dec 22 22:46 /dev/ttyS9
+12-22 23:46:24.324 15006 15125 I direct  : ---DRIVERS---
+12-22 23:46:24.334 15006 15125 I direct  : UML serial line      /dev/ttyS       4 64-127 serial
+12-22 23:46:24.335 15006 15125 I direct  : ---CONSOLE---
+12-22 23:46:24.343 15006 15125 I direct  : ../../devices/virtual/tty/console
+12-22 23:46:24.344 15006 15125 I direct  : UML_STAGE_DEVICES_LISTED
+12-22 23:46:24.365 15006 15108 I direct  : UML_BACKEND_STAGE_DEVICES_OK
+12-22 23:46:24.365 15006 15108 I direct  : BACKEND_STDIN dev=; cons=$(readlink /sys/class/tty/console); for d in /sys/class/tty/ttyS*; do
+12-22 23:46:24.401 15006 15125 I direct  : UML_SUPERVISOR_DEVICE=/dev/ttyS0
+12-22 23:46:24.480 15006 15108 I direct  : UML_BACKEND_STAGE_DEVICE_OK /dev/ttyS0
+12-22 23:46:24.481 15006 15108 I direct  : BACKEND_STDIN /usr/lib/debai/uml-supervisor.pl /dev/ttyS0 > /tmp/supervisor.out 2> /tmp/superv
+12-22 23:46:25.605 15006 15125 I direct  : UML_STAGE_SUPERVISOR_STARTED
+12-22 23:46:25.660 15006 15108 I direct  : UML_BACKEND_STAGE_START_OK
+12-22 23:46:25.661 15006 15108 I direct  : UML_BACKEND_HELLO_OK
+12-22 23:46:25.926 15006 15125 I direct  : New guest MAC address observed: 02:00:00:00:00:01
+12-22 23:46:26.244 15006 15108 I direct  : guest: DIRECT_CPUS 4
+12-22 23:46:26.245 15006 15108 I direct  : guest: DIRECT_RAM_MIB 4064
+12-22 23:46:26.245 15006 15108 I direct  : guest: DIRECT_ID 0
+12-22 23:46:26.245 15006 15108 I direct  : guest: DIRECT_MODE
+12-22 23:46:26.245 15006 15108 I direct  : guest: DIRECT_DMESG_EXIT 0
+12-22 23:46:26.246 15006 15108 I direct  : guest: DIRECT_UNAME Linux 7.2.0-rc4-g32e5e10b81d8-dirty aarch64
+12-22 23:46:26.252 15006 15108 I direct  : userspace mode: console=SECCOMP guest=none
+12-22 23:46:26.255 15006 15108 I direct  : UML published: terminal session ready
+12-22 23:46:26.272 15006 15006 I direct  : guest tool debai-wl-test installed in hostfs
+12-22 23:46:26.276 15006 15006 I direct  : guest tool debai-wl-agent installed in hostfs
+12-22 23:46:26.277 15006 15006 I direct  : guest tool g2-keymap.xkb installed in hostfs
+12-22 23:46:26.490 15006 15108 I direct  : graphics: debai-wl agent ready, foot requested
+12-22 23:46:26.563 15006 15124 I direct  : agent: transport: /dev/debai-wl open
+12-22 23:46:26.563 15006 15124 I direct  : agent listening on /tmp/g2-wayland-0 keymap=/mnt/host/g2-keymap.xkb capture=off
+12-22 23:46:26.942 15006 15125 I direct  : NDP: received RS, sending RA
+12-22 23:46:26.953 15006 15124 I direct  : agent: new id=1 iface=0
+12-22 23:46:26.953 15006 15124 I direct  : new id=2 iface=1
+12-22 23:46:26.953 15006 15124 I direct  : new id=3 iface=15
+12-22 23:46:26.953 15006 15124 I direct  : del id=3 iface=15
+12-22 23:46:26.978 15006 15124 I direct  : foot: [33mwarn[0m: [2mwayland.c:1717: [0mcompositor does not implement the primary selection interface
+12-22 23:46:26.978 15006 15124 I direct  : [33mwarn[0m: [2mwayland.c:1720: [0mcompositor does not implement XDG activation, bell.urgent will fall back to coloring the window margins red
+12-22 23:46:26.978 15006 15124 I direct  : [33mwarn[0m: [2mwayland.c:1726: [0mcompositor does not implement fractional scaling
+12-22 23:46:26.978 15006 15124 I direct  : [33mwarn[0m: [2mwayland.c:1729: [0mcompositor does not implement server-side cursors, falling back to client-side cursors
+12-22 23:46:26.978 15006 15124 I direct  : [33mwarn[0m: [2mwayland.c:1734: [0mcompositor does not implement the XDG toplevel icon protocol
+12-22 23:46:26.978 15006 15124 I direct  : [33mwarn[0m: [2mwayland.c:1739: [0mtext input interface not implemented by compositor; IME will be disabled
+12-22 23:46:26.980 15006 15124 I direct  : agent: new id=4 iface=2
+12-22 23:46:26.980 15006 15124 I direct  : new id=5 iface=5
+12-22 23:46:26.980 15006 15124 I direct  : new id=6 iface=11
+12-22 23:46:26.980 15006 15124 I direct  : new id=7 iface=14
+12-22 23:46:26.981 15006 15124 I direct  : agent: new id=8 iface=8
+12-22 23:46:26.981 15006 15124 I direct  : new id=9 iface=16
+12-22 23:46:26.981 15006 15124 I direct  : new id=10 iface=18
+12-22 23:46:26.981 15006 15124 I direct  : new id=11 iface=20
+12-22 23:46:26.981 15006 15124 I direct  : new id=3 iface=15
+12-22 23:46:26.981 15006 15124 I direct  : del id=3 iface=15
+12-22 23:46:26.981 15006 15124 I direct  : new id=12 iface=12
+12-22 23:46:26.981 15006 15124 I direct  : new id=13 iface=3
+12-22 23:46:26.981 15006 15124 I direct  : new id=14 iface=13
+12-22 23:46:27.024 15006 15124 I direct  : foot: [33mwarn[0m: [2mwayland.c:2003: [0mno decoration manager available - using CSDs unconditionally
+12-22 23:46:27.057 15006 15124 I direct  : agent: new id=3 iface=3
+12-22 23:46:27.057 15006 15124 I direct  : new id=15 iface=4
+12-22 23:46:27.057 15006 15124 I direct  : new id=16 iface=9
+12-22 23:46:27.057 15006 15124 I direct  : new id=17 iface=10
+12-22 23:46:27.057 15006 15124 I direct  : new id=18 iface=3
+12-22 23:46:27.057 15006 15124 I direct  : new id=19 iface=17
+12-22 23:46:27.057 15006 15124 I direct  : new id=20 iface=4
+12-22 23:46:27.094 15006 15124 I direct  : agent: new id=21 iface=3
+12-22 23:46:27.098 15006 15124 I direct  : agent: new id=22 iface=17
+12-22 23:46:27.098 15006 15124 I direct  : new id=23 iface=3
+12-22 23:46:27.098 15006 15124 I direct  : new id=24 iface=17
+12-22 23:46:27.098 15006 15124 I direct  : new id=25 iface=3
+12-22 23:46:27.098 15006 15124 I direct  : new id=26 iface=17
+12-22 23:46:27.098 15006 15124 I direct  : new id=27 iface=3
+12-22 23:46:27.100 15006 15124 I direct  : agent: new id=28 iface=17
+12-22 23:46:27.100 15006 15124 I direct  : new id=29 iface=3
+12-22 23:46:27.100 15006 15124 I direct  : new id=30 iface=17
+12-22 23:46:27.100 15006 15124 I direct  : new id=31 iface=3
+12-22 23:46:27.100 15006 15124 I direct  : new id=32 iface=17
+12-22 23:46:27.100 15006 15124 I direct  : new id=33 iface=3
+12-22 23:46:27.100 15006 15124 I direct  : new id=34 iface=17
+12-22 23:46:27.100 15006 15124 I direct  : new id=35 iface=3
+12-22 23:46:27.102 15006 15124 I direct  : agent: new id=36 iface=17
+12-22 23:46:27.102 15006 15124 I direct  : new id=37 iface=6
+12-22 23:46:27.102 15006 15124 I direct  : new id=38 iface=7
+12-22 23:46:27.102 15006 15124 I direct  : new id=39 iface=7
+12-22 23:46:27.102 15006 15124 I direct  : new id=40 iface=7
+12-22 23:46:27.102 15006 15124 I direct  : new id=41 iface=7
+12-22 23:46:27.102 15006 15124 I direct  : new id=42 iface=7
+12-22 23:46:27.105 15006 15124 I direct  : agent: new id=43 iface=7
+12-22 23:46:27.105 15006 15124 I direct  : new id=44 iface=7
+12-22 23:46:27.105 15006 15124 I direct  : new id=45 iface=7
+12-22 23:46:27.105 15006 15124 I direct  : new id=46 iface=4
+12-22 23:46:27.106 15006 15124 I direct  : agent: new id=47 iface=6
+12-22 23:46:27.106 15006 15124 I direct  : new id=48 iface=7
+12-22 23:46:27.106 15006 15124 I direct  : new id=49 iface=15
+12-22 23:46:27.126 15006 15124 I direct  : agent: new id=50 iface=6
+12-22 23:46:27.129 15006 15124 I direct  : agent: new id=51 iface=7
+12-22 23:46:27.129 15006 15124 I direct  : new id=52 iface=15
+12-22 23:46:27.149 15006 15124 I direct  : agent: frame surface=3 buffer=51 696x468 stride=2784 format=1 hash=1f8973854c896762
+12-22 23:46:27.156 15006 15124 I direct  : agent: transport: slot id=0 size=1310720
+12-22 23:46:27.162 15006 15124 I direct  : agent: transport: slot id=1 size=1310720
+12-22 23:46:27.167 15006 15124 I direct  : agent: transport: slot id=2 size=1310720
+12-22 23:46:27.168 15006 15124 I direct  : agent: transport: geometry 696x468 stride=2784, 3 slots
+12-22 23:46:27.195 15006 15124 I direct  : agent: transport: frame slot=0 696x468 stride=2784 copy=0,0 696x468 seq=1 hash=1f8973854c896762 MATCH latency=3642112 ns wall=3881728 ns
+12-22 23:46:27.200 15006 15322 I direct  : image: slot 0 gpa=0x5200000 file=0x5200000 696x468 stride=2784 hash guest=0x1f8973854c896762 mapped=0x1f8973854c896762 MATCH
+12-22 23:46:27.201 15006 15322 I direct  : image: compositor socket fd=153
+12-22 23:46:27.204 15006 15324 I direct  : image: first read 76 bytes
+12-22 23:46:27.204 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.205 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.205 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.205 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.205 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.205 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.206 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.206 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.206 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.206 15006 15324 I direct  : image: event obj=3 op=0
+12-22 23:46:27.206 15006 15324 I direct  : image: event obj=4 op=0
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=1 op=1
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=6 op=0
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=6 op=0
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=7 op=0
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=7 op=1
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=7 op=3
+12-22 23:46:27.207 15006 15324 I direct  : image: event obj=7 op=2
+12-22 23:46:27.208 15006 15324 I direct  : image: event obj=8 op=0
+12-22 23:46:27.208 15006 15324 I direct  : image: event obj=10 op=0
+12-22 23:46:27.219 15006 15006 I direct  : graphics: SurfaceView attached
+12-22 23:46:27.219 15006 15006 I direct  : graphics: SurfaceView window visibility=0
+12-22 23:46:27.226 15006 15324 I direct  : image: event obj=12 op=0
+12-22 23:46:27.226 15006 15324 I direct  : image: event obj=11 op=0
+12-22 23:46:27.227 15006 15322 I direct  : image: configure serial=2
+12-22 23:46:27.227 15006 15322 I direct  : image: surface=10 xdg=11 toplevel=12
+12-22 23:46:27.229 15006 15006 I direct  : graphics: SurfaceView created valid=true
+12-22 23:46:27.229 15006 15006 I direct  : graphics: SurfaceView changed 1440x3120 valid=true
+12-22 23:46:27.230 15006 15324 I direct  : image: event obj=13 op=1
+12-22 23:46:27.230 15006 15324 I direct  : image: event obj=13 op=4
+12-22 23:46:27.230 15006 15324 I direct  : image: event obj=7 op=0
+12-22 23:46:27.231 15006 15324 I direct  : image: event obj=7 op=1
+12-22 23:46:27.231 15006 15324 I direct  : image: event obj=7 op=3
+12-22 23:46:27.231 15006 15324 I direct  : image: event obj=7 op=2
+12-22 23:46:27.231 15006 15324 I direct  : image: event obj=15 op=0
+12-22 23:46:27.231 15006 15324 I direct  : image: event obj=12 op=0
+12-22 23:46:27.232 15006 15324 I direct  : image: event obj=11 op=0
+12-22 23:46:27.232 15006 15324 I direct  : image: event obj=1 op=1
+12-22 23:46:27.236 15006 15324 I direct  : image: event obj=1 op=1
+12-22 23:47:44.052 15006 15324 I direct  : image: event obj=13 op=3
+12-22 23:47:44.054 15006 15324 I direct  : image: event obj=13 op=3
+12-22 23:47:44.073 15006 15124 I direct  : agent: key 35 1
+12-22 23:47:44.073 15006 15124 I direct  : key 35 0
+12-22 23:47:44.074 15006 15124 I direct  : agent: input: key code=35 press
+12-22 23:47:44.075 15006 15124 I direct  : agent: input: key code=35 release
+12-22 23:47:44.091 15006 15124 I direct  : agent: new id=53 iface=15
+12-22 23:47:44.091 15006 15124 I direct  : frame surface=3 buffer=51 696x468 stride=2784 format=1 hash=b203d54be3f6b0ee
+12-22 23:47:44.104 15006 15124 I direct  : agent: transport: frame slot=1 696x468 stride=2784 copy=0,0 696x468 seq=2 hash=b203d54be3f6b0ee MATCH latency=3518208 ns wall=3774976 ns
+12-22 23:47:44.105 15006 15322 I direct  : image: slot 1 gpa=0x5400000 file=0x5400000 696x468 stride=2784 hash guest=0x-4dfc2ab41c094f12 mapped=0x-4dfc2ab41c094f12 MATCH
+12-22 23:47:44.108 15006 15324 I direct  : image: event obj=17 op=0
+12-22 23:47:44.109 15006 15324 I direct  : image: event obj=1 op=1
+12-22 23:47:44.109 15006 15324 I direct  : image: event obj=1 op=1
+12-22 23:47:45.254 15006 15006 I direct  : graphics: SurfaceView destroyed
+12-22 23:47:45.256 15006 15006 I direct  : graphics: SurfaceView window visibility=8
+12-22 23:47:45.256 15006 15006 I direct  : graphics: SurfaceView detached
