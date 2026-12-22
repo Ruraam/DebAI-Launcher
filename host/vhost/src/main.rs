@@ -274,12 +274,13 @@ impl Backend {
         }
         if let Some(control) = self.control.as_mut() {
             let line = format!(
-                "slot {} {} {} {} {}\n",
+                "slot {} {} {} {} {} {}\n",
                 hdr.slot,
                 gpa0,
-                total,
+                wanted,
                 contiguous as u8,
-                hash
+                hash,
+                hdr.flags
             );
             control.line(&line);
         }

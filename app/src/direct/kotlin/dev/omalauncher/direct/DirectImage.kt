@@ -9,8 +9,19 @@ import dev.omalauncher.wayland.Native
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.collections.ArrayDeque
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+internal data class SlotGeometry(val width: Int, val height: Int, val stride: Int)
+
+internal fun slotGeometry(flags: Long, size: Long): SlotGeometry? {
+    val width = (flags and 0xffff).toInt()
+    val height = (flags ushr 16).toInt()
+    if (width <= 0 || height <= 0 || size <= 0 || size % height != 0L) return null
+    val stride = size / height
+    if (stride % 4 != 0L || stride < width * 4L || stride > Int.MAX_VALUE) return null
+    return SlotGeometry(width, height, stride.toInt())
+}
 
 /**
  * A small Wayland client for the shared compositor: it turns a debai-wl slot into a wl_shm
@@ -20,16 +31,40 @@ internal class DirectImage(
     private val socketPath: File,
     private val log: (String) -> Unit,
 ) {
+    var onKey: ((Int, Boolean) -> Unit)? = null
+
     private var ramFd = -1
     private var regionGpa = 0L
     private var regionLen = 0L
     private var mmapOffset = 0L
     private var ramMap = 0L
 
-    private val jobs = LinkedBlockingQueue<Slot>()
+    private val jobs = LinkedBlockingQueue<Any>()
     private var thread: Thread? = null
+    private var session: Session? = null
+    private val sessionLock = Any()
 
-    private data class Slot(val id: Long, val gpa: Long, val size: Long, val contiguous: Boolean, val hash: Long)
+    private object Reset
+
+    fun reset() {
+        jobs.put(Reset)
+    }
+
+    private fun closeSession() {
+        synchronized(sessionLock) {
+            session?.close()
+            session = null
+        }
+    }
+
+    private data class Slot(
+        val id: Long,
+        val gpa: Long,
+        val size: Long,
+        val contiguous: Boolean,
+        val hash: Long,
+        val flags: Long,
+    )
 
     fun onMemory(fd: Int, gpa: Long, len: Long, offset: Long) {
         if (ramFd >= 0) Native.close(ramFd)
@@ -42,8 +77,8 @@ internal class DirectImage(
         log("image: guest RAM fd=$fd gpa=0x${gpa.toString(16)} len=$len file_offset=0x${offset.toString(16)} map=0x${ramMap.toString(16)}")
     }
 
-    fun onSlot(id: Long, gpa: Long, size: Long, contiguous: Boolean, hash: Long) {
-        jobs.put(Slot(id, gpa, size, contiguous, hash))
+    fun onSlot(id: Long, gpa: Long, size: Long, contiguous: Boolean, hash: Long, flags: Long) {
+        jobs.put(Slot(id, gpa, size, contiguous, hash, flags))
         ensureThread()
     }
 
@@ -52,8 +87,14 @@ internal class DirectImage(
         thread =
             Thread({
                 while (true) {
-                    val job = jobs.take()
-                    runCatching { run(job) }.onFailure { log("image: ${it.message}") }
+                    when (val job = jobs.take()) {
+                        is Reset -> closeSession()
+                        is Slot ->
+                            runCatching { run(job) }.onFailure {
+                                log("image: ${it.message}")
+                                closeSession()
+                            }
+                    }
                 }
             }, "direct-image").apply { isDaemon = true; start() }
     }
@@ -73,62 +114,36 @@ internal class DirectImage(
             return
         }
         val fileOffset = mmapOffset + (job.gpa - regionGpa)
-        if (fileOffset % page != 0L || job.size % page != 0L || job.size == 0L) {
-            log("image: slot ${job.id} not 16 KiB aligned, refused")
+        if (fileOffset % page != 0L || job.size <= 0L) {
+            log("image: slot ${job.id} not aligned or empty, refused")
             return
         }
-        val stride = 2048L
-        val height = (job.size / stride).toInt()
-        if (height < 1 || stride * height > job.size) {
-            log("image: slot ${job.id} too small")
+        val geometry = slotGeometry(job.flags, job.size)
+        if (geometry == null) {
+            log("image: slot ${job.id} has no usable geometry (flags=0x${job.flags.toString(16)} size=${job.size}), refused")
             return
         }
         val poolEnd = fileOffset + job.size
-        if (poolEnd > 0xFFFFFFFFL) {
+        if (poolEnd > Int.MAX_VALUE) {
             log("image: slot ${job.id} beyond the 32-bit pool")
             return
         }
         val measured = Native.fnv(ramMap + fileOffset, job.size)
         log(
             "image: slot ${job.id} gpa=0x${job.gpa.toString(16)} file=0x${fileOffset.toString(16)} " +
-                "${stride / 4}x$height hash guest=0x${job.hash.toString(16)} mapped=0x${measured.toString(16)} " +
-                if (measured == job.hash) "MATCH" else "MISMATCH",
+                "${geometry.width}x${geometry.height} stride=${geometry.stride} hash guest=0x${job.hash.toString(16)} " +
+                "mapped=0x${measured.toString(16)} " + if (measured == job.hash) "MATCH" else "MISMATCH",
         )
-        val client = WlClient(connect(), log)
-        client.start()
-        try {
-            val globals = client.roundtrip()
-            val compositor = globals["wl_compositor"] ?: error("no wl_compositor")
-            val shm = globals["wl_shm"] ?: error("no wl_shm")
-            val xdgBase = globals["xdg_wm_base"] ?: error("no xdg_wm_base")
-            val surface = client.newId()
-            client.request(compositor.id, 0) { int(surface) }
-            val xdgSurface = client.newId()
-            client.request(xdgBase.id, 2) { int(xdgSurface); int(surface) }
-            val toplevel = client.newId()
-            client.request(xdgSurface, 1) { int(toplevel) }
-            client.request(toplevel, 2) { string("debai-wl slot ${job.id}") }
-            client.expectConfigure(xdgSurface = xdgSurface, xdgBase = xdgBase.id)
-            client.request(surface, 6) {}
-            client.awaitConfigure()
-            val pool = client.newId()
-            client.request(shm.id, 0, ramFd) { int(pool); fd(ramFd); int(poolEnd.toInt()) }
-            val buffer = client.newId()
-            client.request(pool, 0) {
-                int(buffer)
-                int(fileOffset.toInt())
-                int((stride / 4).toInt())
-                int(height)
-                int(stride.toInt())
-                uint(1)
-            }
-            client.expectRelease(buffer)
-            client.request(surface, 1) { int(buffer); int(0); int(0) }
-            client.request(surface, 9) { int(0); int(0); int(stride.toInt()); int(height) }
-            client.request(surface, 6) {}
-            client.awaitRelease()
-        } finally {
-            client.close()
+        if (measured != job.hash) return
+        synchronized(sessionLock) {
+            val s =
+                session ?: Session(connect(), log) { code, pressed -> onKey?.invoke(code, pressed) }
+                    .also {
+                        it.start()
+                        it.setup()
+                        session = it
+                    }
+            s.show(ramFd, fileOffset, geometry.width, geometry.height, geometry.stride)
         }
     }
 
@@ -139,6 +154,71 @@ internal class DirectImage(
         socket.close()
         return fd
     }
+}
+
+private class Session(
+    fd: Int,
+    private val log: (String) -> Unit,
+    onKey: (Int, Boolean) -> Unit,
+) {
+    private val client = WlClient(fd, log, onKey)
+    private var compositor = -1
+    private var shm = -1
+    private var xdgBase = -1
+    private var surface = -1
+    private var xdgSurface = -1
+    private var toplevel = -1
+
+    fun start() = client.start()
+
+    fun setup() {
+        val globals = client.roundtrip()
+        compositor = globals["wl_compositor"]?.id ?: error("no wl_compositor")
+        shm = globals["wl_shm"]?.id ?: error("no wl_shm")
+        xdgBase = globals["xdg_wm_base"]?.id ?: error("no xdg_wm_base")
+        surface = client.newId()
+        client.request(compositor, 0) { int(surface) }
+        xdgSurface = client.newId()
+        client.request(xdgBase, 2) { int(xdgSurface); int(surface) }
+        toplevel = client.newId()
+        client.request(xdgSurface, 1) { int(toplevel) }
+        client.request(toplevel, 2) { string("debai-wl") }
+        client.expectConfigure(xdgSurface = xdgSurface, xdgBase = xdgBase)
+        client.request(surface, 6) {}
+        client.awaitConfigure()
+        val seat = globals["wl_seat"]
+        if (seat != null) {
+            val keyboard = client.newId()
+            client.expectKeyboard(keyboard)
+            client.request(seat.id, 1) { int(keyboard) }
+        } else {
+            log("image: no wl_seat, the window gets no input")
+        }
+    }
+
+    fun show(ramFd: Int, offset: Long, width: Int, height: Int, stride: Int) {
+        val pool = client.newId()
+        val end = offset + stride.toLong() * height
+        client.request(shm, 0, ramFd) { int(pool); fd(ramFd); int(end.toInt()) }
+        val buffer = client.newId()
+        client.request(pool, 0) {
+            int(buffer)
+            int(offset.toInt())
+            int(width)
+            int(height)
+            int(stride)
+            uint(1)
+        }
+        client.expectRelease(buffer)
+        client.request(surface, 1) { int(buffer); int(0); int(0) }
+        client.request(surface, 9) { int(0); int(0); int(stride); int(height) }
+        client.request(surface, 6) {}
+        client.awaitRelease()
+        client.request(buffer, 0) {}
+        client.request(pool, 1) {}
+    }
+
+    fun close() = client.close()
 }
 
 internal class Global(val name: Int, val id: Int)
@@ -160,6 +240,7 @@ private sealed interface WlEvent {
 private class WlClient(
     private val fd: Int,
     private val log: (String) -> Unit,
+    private val onKey: (Int, Boolean) -> Unit,
 ) {
     private var nextId = 3
     private val events = LinkedBlockingQueue<WlEvent>()
@@ -168,6 +249,7 @@ private class WlClient(
     private var xdgBaseId = -1
     private var xdgSurfaceId = -1
     private var bufferId = -1
+    private var keyboardId = -1
 
     fun newId() = nextId++
 
@@ -234,6 +316,19 @@ private class WlClient(
                 events.put(WlEvent.Configure(serial))
             }
             objectId == bufferId && opcode == 0 -> events.put(WlEvent.Release(objectId))
+            objectId == keyboardId && opcode == 0 -> {
+                args.int()
+                val keymapFd = args.fd()
+                args.int()
+                if (keymapFd >= 0) Native.close(keymapFd)
+            }
+            objectId == keyboardId && opcode == 3 -> {
+                args.int()
+                args.int()
+                val key = args.int()
+                val state = args.int()
+                onKey(key, state == 1)
+            }
         }
     }
 
@@ -255,7 +350,7 @@ private class WlClient(
         callbackId = newId()
         request(1, 0) { int(callbackId) }
         while (true) {
-            when (val event = events.take()) {
+            when (val event = events.poll(5, TimeUnit.SECONDS) ?: error("registry roundtrip timed out")) {
                 is WlEvent.Global -> {
                     val wanted = mapOf(
                         "wl_compositor" to 4, "wl_shm" to 1, "xdg_wm_base" to 1, "wl_seat" to 1, "wl_output" to 3,
@@ -283,7 +378,7 @@ private class WlClient(
 
     fun awaitConfigure() {
         while (true) {
-            when (val event = events.take()) {
+            when (val event = events.poll(5, TimeUnit.SECONDS) ?: error("no configure in time")) {
                 is WlEvent.Configure -> {
                     request(xdgSurfaceId, 4) { int(event.serial) }
                     return
@@ -295,13 +390,22 @@ private class WlClient(
         }
     }
 
+    fun expectKeyboard(id: Int) {
+        keyboardId = id
+    }
+
     fun expectRelease(buffer: Int) {
         bufferId = buffer
     }
 
     fun awaitRelease() {
         while (true) {
-            when (val event = events.take()) {
+            val event = events.poll(2, TimeUnit.SECONDS)
+            if (event == null) {
+                log("image: the compositor did not release the buffer in time")
+                return
+            }
+            when (event) {
                 is WlEvent.Release -> if (event.id == bufferId) return
                 is WlEvent.Failure -> return
                 else -> {}

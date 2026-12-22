@@ -5,8 +5,10 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import dev.omalauncher.R
+import dev.omalauncher.linux.BackendJob
 import dev.omalauncher.linux.GIB
 import dev.omalauncher.linux.UML_STORAGE_CHOICES
+import dev.omalauncher.linux.UmlBackend
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlRuntime
 import dev.omalauncher.linux.ext4Usage
@@ -96,6 +98,8 @@ internal class DirectRuntime private constructor(
         )
 
     private var boot: DirectBoot? = null
+    private var agentJob: BackendJob? = null
+    private var footJob: BackendJob? = null
 
     @Volatile private var terminal: BackendTerminalSession? = null
     private var lastGrid: IntArray? = null
@@ -237,7 +241,7 @@ internal class DirectRuntime private constructor(
                 boot = session
                 withContext(Dispatchers.IO) { session.boot() }
                 _state.update { it.copy(screen = Screen.Terminal, phase = Phase.Ready, effective = session.effective) }
-                installTestBinary()
+                installGuestTools()
                 watch(session)
                 if (_state.value.graphics) startGraphics()
             } catch (e: CancellationException) {
@@ -260,16 +264,27 @@ internal class DirectRuntime private constructor(
         startNow(manual = true)
     }
 
-    private fun installTestBinary() {
-        val target = File(dir, "hostfs/debai-wl-test")
-        val copied = runCatching {
-            context.assets.open("debai-wl/debai-wl-test").use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+    private fun installGuestTools() {
+        val hostfs = File(dir, "hostfs").apply { mkdirs() }
+        val tools = listOf(
+            Triple("debai-wl/debai-wl-test", "debai-wl-test", true),
+            Triple("debai-wl/debai-wl-agent", "debai-wl-agent", true),
+            Triple("debai-wl/g2-keymap.xkb", "g2-keymap.xkb", false),
+        )
+        for ((asset, name, executable) in tools) {
+            val target = File(hostfs, name)
+            val copied = runCatching {
+                context.assets.open(asset).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }.isSuccess
+            if (!copied) {
+                log("guest tool $asset not installed")
+                continue
             }
-        }.isSuccess
-        if (!copied) return
-        target.setExecutable(true)
-        log("debai-wl-test installed in hostfs")
+            if (executable) target.setExecutable(true)
+            log("guest tool $name installed in hostfs")
+        }
     }
 
     private fun watch(session: DirectBoot) {
@@ -456,9 +471,17 @@ internal class DirectRuntime private constructor(
         scope.launch(Dispatchers.IO) {
             try {
                 waylandHost.start()
-                if (waypipe.start(waylandHost.socket)) {
+                val backend = boot?.backend()
+                if (backend != null && guestHasDebaiWl(backend)) {
+                    if (startDebaiWl(backend)) {
+                        _state.update { it.copy(graphicsOn = true, screen = Screen.Graphics) }
+                    } else {
+                        log("graphics: debai-wl did not start, no other transport is tried")
+                        _state.update { it.copy(graphicsOn = false) }
+                    }
+                } else if (waypipe.start(waylandHost.socket)) {
                     _state.update { it.copy(graphicsOn = true, screen = Screen.Graphics) }
-                    log("graphics: waypipe started, foot requested")
+                    log("graphics: no /dev/debai-wl, waypipe started, foot requested")
                 } else {
                     log("graphics: waypipe failed")
                     _state.update { it.copy(graphicsOn = false) }
@@ -470,7 +493,55 @@ internal class DirectRuntime private constructor(
         }
     }
 
+    private fun guestHasDebaiWl(backend: UmlBackend): Boolean =
+        runCatching { backend.exec("test -e /dev/debai-wl").future.get(15, TimeUnit.SECONDS).exit == 0 }
+            .getOrDefault(false)
+
+    private fun startDebaiWl(backend: UmlBackend): Boolean {
+        image.onKey = { code, pressed ->
+            val id = agentJob?.id
+            if (id != null) backend.ptyInputBytes(id, "key $code ${if (pressed) 1 else 0}\n".toByteArray())
+        }
+        val mount = "mkdir -p /mnt/host; mount -t hostfs none /mnt/host 2>/dev/null; "
+        agentJob =
+            backend.pty(
+                mount + "exec /mnt/host/debai-wl-agent /tmp/g2-wayland-0 - /mnt/host/g2-keymap.xkb",
+                30,
+                120,
+            ) { bytes -> log("agent: " + bytes.decodeToString().trim()) }
+        val ready =
+            runCatching {
+                backend.exec(
+                    "i=0; while [ ! -S /tmp/g2-wayland-0 ] && [ \$i -lt 100 ]; do i=\$((i+1)); sleep 0.1; done; " +
+                        "[ -S /tmp/g2-wayland-0 ]",
+                ).future.get(20, TimeUnit.SECONDS).exit == 0
+            }.getOrDefault(false)
+        if (!ready) {
+            log("graphics: agent socket /tmp/g2-wayland-0 missing")
+            stopGuestGraphics(backend)
+            return false
+        }
+        footJob =
+            backend.pty(
+                mount + "cd /root; exec env WAYLAND_DISPLAY=/tmp/g2-wayland-0 XDG_RUNTIME_DIR=/run/user/0 foot",
+                40,
+                100,
+            ) { bytes -> log("foot: " + bytes.decodeToString().trim()) }
+        log("graphics: debai-wl agent ready, foot requested")
+        return true
+    }
+
+    private fun stopGuestGraphics(backend: UmlBackend?) {
+        footJob?.let { job -> runCatching { backend?.kill(job.id) } }
+        agentJob?.let { job -> runCatching { backend?.kill(job.id) } }
+        footJob = null
+        agentJob = null
+        image.onKey = null
+        image.reset()
+    }
+
     fun stopGraphics() {
+        stopGuestGraphics(boot?.backend())
         waypipe.stop()
         waylandHost.closeAll()
         _state.update { it.copy(graphicsOn = false, screen = if (it.screen == Screen.Graphics) Screen.Terminal else it.screen) }

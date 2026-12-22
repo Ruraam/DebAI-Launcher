@@ -14,7 +14,7 @@ internal class DirectVhost(
     private val log: (String) -> Unit,
 ) {
     var onMemory: ((Int, Long, Long, Long) -> Unit)? = null
-    var onSlot: ((Long, Long, Long, Boolean, Long) -> Unit)? = null
+    var onSlot: ((Long, Long, Long, Boolean, Long, Long) -> Unit)? = null
 
     private var process: Process? = null
     private var connection: LocalSocket? = null
@@ -101,6 +101,7 @@ internal class DirectVhost(
                                 parts[3].toLong(),
                                 parts.getOrNull(4) == "1",
                                 parts[5].toULong().toLong(),
+                                parts.getOrNull(6)?.toULong()?.toLong() ?: 0L,
                             )
                         }
                     }.onFailure { log("vhost control line: ${it.message}") }
