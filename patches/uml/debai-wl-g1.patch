@@ -25,10 +25,10 @@ index eefcfe90d..149f0d8ee 100644
 +obj-$(CONFIG_VIRTIO_DEBAI_WL) += virtio_debai_wl.o
 diff --git a/drivers/virtio/virtio_debai_wl.c b/drivers/virtio/virtio_debai_wl.c
 new file mode 100644
-index 000000000..677502505
+index 000000000..8cf032276
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
-@@ -0,0 +1,476 @@
+@@ -0,0 +1,480 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/fs.h>
 +#include <linux/idr.h>
@@ -333,6 +333,10 @@ index 000000000..677502505
 +			return -ENOENT;
 +		}
 +		if (!send.size || send.size > slot->size) {
++			mutex_unlock(&d->ioctl_lock);
++			return -EINVAL;
++		}
++		if (send.cmd != DEBAI_WL_CMD_READ && send.cmd != DEBAI_WL_CMD_WRITE) {
 +			mutex_unlock(&d->ioctl_lock);
 +			return -EINVAL;
 +		}

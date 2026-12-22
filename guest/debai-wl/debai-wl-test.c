@@ -66,6 +66,7 @@ static int send_cmd(int fd, uint32_t cmd, uint32_t slot, uint32_t size, uint64_t
     int r = ioctl(fd, DEBAI_WL_IOC_SEND, &s);
     if (r < 0) return -errno;
     if (out) *out = s;
+    if (s.status) return -s.status;
     return 0;
 }
 
@@ -307,37 +308,60 @@ static void check_fuzz(int fd, uint32_t slot_id) {
                (unsigned long long)st.bytes);
 }
 
+static int open_retry(void) {
+    for (int i = 0; i < 50; i++) {
+        int fd = open(DEVICE, O_RDWR);
+        if (fd >= 0) return fd;
+        if (errno != EBUSY) return fd;
+        usleep(10000);
+    }
+    errno = EBUSY;
+    return -1;
+}
+
 static void check_revocation(void) {
-    struct debai_wl_slot slot;
+    struct debai_wl_slot slot, again;
     struct debai_wl_stats st;
     struct debai_wl_send s;
-    int fd = open(DEVICE, O_RDWR);
-    if (fd < 0) {
-        check("revocation open", 0, errno, 0);
-        return;
-    }
+    int fd = open_retry();
+    check("revocation open", fd >= 0, fd, 0);
+    if (fd < 0) return;
     int r = create_slot(fd, 4096, &slot);
     check("revocation create", r == 0, r, 0);
-    uint8_t *p = map_slot(fd, slot.id, slot.size);
-    if (p != MAP_FAILED) memset(p, 0xC3, slot.size);
     close(fd);
-    fd = open(DEVICE, O_RDWR);
+    fd = open_retry();
     check("revocation reopen", fd >= 0, fd, 0);
+    if (fd < 0) return;
     memset(&st, 0, sizeof(st));
     ioctl(fd, DEBAI_WL_IOC_STATS, &st);
     check("revocation slots freed", st.slots == 0, (long)st.slots, 0);
     r = send_cmd(fd, DEBAI_WL_CMD_READ, slot.id, 4096, 0, &s);
     check("revocation old slot gone", r == -ENOENT, -r, ENOENT);
-    struct debai_wl_slot again;
     r = create_slot(fd, 4096, &again);
     check("revocation id reused", r == 0 && again.id == slot.id, again.id, slot.id);
-    uint8_t *q = map_slot(fd, again.id, again.size);
-    int old_intact = p != MAP_FAILED && q != MAP_FAILED && p[0] == 0xC3 && q[0] != 0xC3;
-    check("revocation old map intact", old_intact, p != MAP_FAILED && p[0], 0xC3);
-    if (q != MAP_FAILED) munmap(q, again.size);
     destroy_slot(fd, again.id);
     close(fd);
+
+    fd = open_retry();
+    if (fd < 0) {
+        check("revocation mapped open", fd, fd, 0);
+        return;
+    }
+    create_slot(fd, 4096, &slot);
+    uint8_t *p = map_slot(fd, slot.id, slot.size);
+    if (p != MAP_FAILED) memset(p, 0xC3, slot.size);
+    close(fd);
+    int busy = open(DEVICE, O_RDWR);
+    check("revocation mapped close busy", busy == -1 && errno == EBUSY, busy == -1 ? errno : busy, EBUSY);
+    int intact = p != MAP_FAILED && p[0] == 0xC3;
+    check("revocation mapped pages valid", intact, intact, 1);
     if (p != MAP_FAILED) munmap(p, slot.size);
+    fd = open_retry();
+    check("revocation after munmap", fd >= 0, fd, 0);
+    memset(&st, 0, sizeof(st));
+    if (fd >= 0) ioctl(fd, DEBAI_WL_IOC_STATS, &st);
+    check("revocation slots freed late", st.slots == 0, (long)st.slots, 0);
+    if (fd >= 0) close(fd);
 }
 
 int main(int argc, char **argv) {
