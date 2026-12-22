@@ -65,8 +65,10 @@ fonctionne.
 - Backend vhost-user : transmet sur socket de contrôle le fd de la RAM invitée, la traduction
   GPA → offset fichier hôte (`mmap_offset + (gpa - région)`) et chaque slot contigu avec son
   hachage invité, sa **taille exacte hachée** et ses **flags de géométrie**.
-- App : reçoit le fd, mappe la RAM, valide appartenance au slot, alignement 16 Kio de
-  l'offset, taille et commande, compare le hachage octet par octet avec celui de l'invité, puis
+- App : reçoit le fd de chaque région de RAM invitée (toutes les régions sont gardées, un slot
+  est traduit depuis celle qui le contient), mappe la RAM, valide appartenance au slot,
+  alignement 16 Kio de l'offset, taille et commande, compare le hachage octet par octet avec
+  celui de l'invité, puis
   présente le slot au compositeur existant comme un `wl_shm` dont le pool **est** le fichier de
   RAM invitée (`wl_shm_pool` sur le fd, offset du slot dans le pool), via un client Wayland in-app.
   Sur l'appareil, le fd et la traduction sont vérifiés (`image: guest RAM fd=139 gpa=0x8d0000
@@ -122,9 +124,9 @@ géométries vides ou incohérentes), vert.
 
 ## Reprise exacte sur le S24+
 
-État de départ : branche `feat/debai-direct-spike`, commit intermédiaire
-`G2 slot transport: the agent sends frames through debai-wl slots with geometry in flags`
-(voir `git log`).
+État de départ : branche `feat/debai-direct-spike`, dernier jalon local
+`a1e0472c` (« G2 agent: frames go through debai-wl slots with the geometry in flags… »),
+suivi des correctifs Android et de ce document (voir `git log`).
 
 ```sh
 # 1. outils invités et backend
