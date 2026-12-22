@@ -52,6 +52,7 @@ enum iface {
 
 struct object {
     uint32_t id;
+    uint32_t version;
     enum iface iface;
     int ref;           // pool fd, buffer pool index
     uint32_t off;      // buffer offset
@@ -65,6 +66,12 @@ struct object {
     int32_t dx0, dy0, dx1, dy1;
 };
 
+struct retired_pool {
+    uint32_t id;
+    void *map;
+    size_t size;
+};
+
 struct client {
     int fd;
     uint32_t next_id;
@@ -74,6 +81,8 @@ struct client {
     size_t len;
     int fds[MAX_FDS];
     int nfds;
+    struct retired_pool retired[8];
+    int nretired;
 };
 
 static struct client clients[MAX_CLIENTS];
@@ -88,13 +97,13 @@ static uint32_t next_serial(void) { return serial_counter++; }
 
 static void seat_announce(struct client *c, struct object *seat);
 static void send_enter(struct client *c, int keyboard, uint32_t surface);
-static void send_pointer_enter(struct client *c, uint32_t surface);
 
 static int keyboard_id = -1;
 static int focus_surface = -1;
 static uint32_t focus_serial;
 static int pointer_id = -1;
 static int pointer_surface = -1;
+static uint32_t pointer_version;
 static int32_t pointer_x, pointer_y;
 
 static void logmsg(const char *fmt, ...) {
@@ -533,17 +542,32 @@ static void tx_close(void) {
     tx.fd = -1;
 }
 
+static int pool_mapping(struct client *c, uint32_t id, void **map, size_t *size) {
+    for (int i = 0; i < c->nobjects; i++)
+        if (c->objects[i].iface == I_POOL && c->objects[i].id == id) {
+            *map = c->objects[i].map;
+            *size = c->objects[i].map_size;
+            return *map != NULL;
+        }
+    for (int i = 0; i < c->nretired; i++)
+        if (c->retired[i].id == id) {
+            *map = c->retired[i].map;
+            *size = c->retired[i].size;
+            return 1;
+        }
+    return 0;
+}
+
 static void frame_commit(struct client *c, struct object *surface) {
     struct object *buffer = NULL;
     for (int i = 0; i < c->nobjects; i++)
         if (c->objects[i].iface == I_BUFFER && c->objects[i].id == (uint32_t)surface->ref) buffer = &c->objects[i];
     if (!buffer) return;
-    struct object *pool = NULL;
-    for (int i = 0; i < c->nobjects; i++)
-        if (c->objects[i].iface == I_POOL && c->objects[i].id == (uint32_t)buffer->ref) pool = &c->objects[i];
-    if (!pool || !pool->map) return;
-    if ((size_t)buffer->off + (size_t)buffer->stride * buffer->h > pool->map_size) return;
-    const uint8_t *pixels = (const uint8_t *)pool->map + buffer->off;
+    void *pool_map = NULL;
+    size_t pool_size = 0;
+    if (!pool_mapping(c, (uint32_t)buffer->ref, &pool_map, &pool_size)) return;
+    if ((size_t)buffer->off + (size_t)buffer->stride * buffer->h > pool_size) return;
+    const uint8_t *pixels = (const uint8_t *)pool_map + buffer->off;
     uint64_t hash = fnv(pixels, (size_t)buffer->stride * buffer->h);
     logmsg("frame surface=%u buffer=%u %ux%u stride=%u format=%u hash=%016llx",
            surface->id, buffer->id, buffer->w, buffer->h, buffer->stride, buffer->format,
@@ -655,8 +679,8 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
             if (name < 1 || name > sizeof(globals) / sizeof(globals[0])) break;
             enum iface want = globals[name - 1].iface;
             struct object *no = obj_new(c, id, want);
-            (void)version;
             if (!no) break;
+            no->version = version;
             if (want == I_SEAT) seat_announce(c, no);
         }
         break;
@@ -752,7 +776,15 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
             buf->stride = arg_u32(a);
             buf->format = arg_u32(a);
         } else if (opcode == 1) { // destroy
-            if (o->map) munmap(o->map, o->map_size);
+            int used = 0;
+            for (int i = 0; i < c->nobjects; i++)
+                if (c->objects[i].iface == I_BUFFER && c->objects[i].ref == (int)o->id) used = 1;
+            if (used && c->nretired < 8 && o->map) {
+                c->retired[c->nretired++] = (struct retired_pool){o->id, o->map, o->map_size};
+                o->map = NULL;
+            } else if (o->map) {
+                munmap(o->map, o->map_size);
+            }
             if (o->ref >= 0) close(o->ref);
             obj_del(c, o);
         } else if (opcode == 2) { // resize
@@ -809,6 +841,7 @@ static void handle_request(struct client *c, struct object *o, uint16_t opcode, 
             uint32_t id = arg_u32(a);
             obj_new(c, id, I_POINTER);
             pointer_id = (int)id;
+            pointer_version = o->version;
             break;
         }
         case 1: { // get_keyboard
@@ -946,38 +979,32 @@ static void send_enter(struct client *c, int keyboard, uint32_t surface) {
     event_send(c, &b, 1);
 }
 
-static void send_pointer_enter(struct client *c, uint32_t surface) {
+static void pointer_frame(void) {
+    if (pointer_id < 0 || nclients < 1 || pointer_version < 5) return;
     struct wbuf b;
-    pointer_surface = (int)surface;
-    event_begin(&b, pointer_id, 0);
-    put_u32(&b, next_serial());
-    put_u32(&b, surface);
-    put_i32(&b, pointer_x);
-    put_i32(&b, pointer_y);
-    event_send(c, &b, 0);
+    event_begin(&b, pointer_id, 5);
+    event_send(&clients[0], &b, 5);
 }
 
-static void pointer_ensure(void) {
-    if (pointer_id < 0 || nclients < 1 || focus_surface < 0 || pointer_surface == focus_surface) return;
-    send_pointer_enter(&clients[0], (uint32_t)focus_surface);
+static int pointer_ready(void) {
+    return pointer_id >= 0 && nclients > 0 && pointer_surface == focus_surface;
 }
 
 static void pointer_motion(int32_t x, int32_t y) {
     pointer_x = x;
     pointer_y = y;
-    pointer_ensure();
-    if (pointer_id < 0 || nclients < 1) return;
+    if (!pointer_ready()) return;
     struct wbuf b;
     event_begin(&b, pointer_id, 2);
     put_u32(&b, 0);
     put_i32(&b, x);
     put_i32(&b, y);
     event_send(&clients[0], &b, 2);
+    pointer_frame();
 }
 
 static void pointer_button(uint32_t button, int press) {
-    pointer_ensure();
-    if (pointer_id < 0 || nclients < 1) return;
+    if (!pointer_ready()) return;
     struct wbuf b;
     event_begin(&b, pointer_id, 3);
     put_u32(&b, next_serial());
@@ -985,17 +1012,18 @@ static void pointer_button(uint32_t button, int press) {
     put_u32(&b, button);
     put_u32(&b, press ? 1 : 0);
     event_send(&clients[0], &b, 3);
+    pointer_frame();
 }
 
 static void pointer_axis(uint32_t axis, int32_t value) {
-    pointer_ensure();
-    if (pointer_id < 0 || nclients < 1) return;
+    if (!pointer_ready()) return;
     struct wbuf b;
     event_begin(&b, pointer_id, 4);
     put_u32(&b, 0);
     put_u32(&b, axis);
     put_i32(&b, value);
     event_send(&clients[0], &b, 4);
+    pointer_frame();
 }
 
 static void send_key(struct client *c, uint32_t code, int press) {
@@ -1076,6 +1104,8 @@ static void client_close(struct client *c) {
             munmap(c->objects[i].map, c->objects[i].map_size);
         if (c->objects[i].ref >= 0 && c->objects[i].iface == I_POOL) close(c->objects[i].ref);
     }
+    for (int i = 0; i < c->nretired; i++)
+        if (c->retired[i].map) munmap(c->retired[i].map, c->retired[i].size);
     close(c->fd);
     *c = clients[--nclients];
 }

@@ -131,6 +131,17 @@ fd dupliqué détaché, configure xdg envoyée dès le focus avec la taille de
 sortie, et SurfaceView forcée à un dessin (`invalidate`) pour que son
 `mHaveFrame` passe.
 
+Après ce jalon, sur la même session matérielle : l'acquittement des slots est
+vérifié sur l'appareil (`transport: slot 0 released by the compositor`) ; l'essai
+sous charge (corruption/tearing, trames perdues) reste à faire.
+Le pointeur (tactile/souris) a été câblé jusqu'à l'agent : les événements
+`motion`, `button` et `axis` du compositeur Android arrivent bien (`agent: motion`,
+`agent: axis`). Mais `wl_pointer.enter` fait cesser les redessins de foot,
+reproduit localement : foot reste en `epoll_wait` sans plus committer sa surface
+principale. L'injection pointeur est donc retenue (aucun événement envoyé sans
+enter) tant que ce point n'est pas compris ; le clavier n'est pas affecté.
+Tactile et souris restent à faire.
+
 ### Preuve locale du transport (sans S24+)
 
 `scripts/test-debai-wl-agent.sh` construit l'agent et un faux `/dev/debai-wl`
@@ -251,9 +262,11 @@ l'entrée clavier Android → agent et la présentation sont prouvés sur matér
   ne cible que `clients[0]`).
 - Pas de presse-papiers fonctionnel, pas de décoration gérée, pas de fractional scaling, pas de
   text input : foot s'en passe, d'autres applications non.
-- Pas d'acquittement compositeur → agent : le buffer est libéré côté Android avant la trame
-  suivante, mais un slot peut être réécrit pendant que le compositeur lit encore l'ancien
-  (anneau de 3, à mesurer sous charge).
+- L'acquittement compositeur → agent existe (le slot n'est réutilisé qu'après
+  `wl_buffer.release` relayé par `DirectImage`), mais l'anneau reste borné à 3 slots : au-delà,
+  les trames sont perdues (journalisées) plutôt que réécrites.
+- Pointeur neutralisé : `wl_pointer.enter` bloque les redessins de foot ; tactile et souris
+  ne sont donc pas encore fonctionnels.
 - L'agent copie la trame de l'application vers le slot (une copie d'ingestion) ; le transport
   Debian → Android est à zéro copie, la composition et l'upload GPU suivent le compositeur
   existant.
