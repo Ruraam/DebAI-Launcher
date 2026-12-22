@@ -523,7 +523,7 @@ internal class DirectRuntime private constructor(
         }
         footJob =
             backend.pty(
-                mount + "cd /root; exec env WAYLAND_DISPLAY=/tmp/g2-wayland-0 XDG_RUNTIME_DIR=/run/user/0 foot",
+                mount + "cd /root; exec env HOME=/root WAYLAND_DISPLAY=/tmp/g2-wayland-0 XDG_RUNTIME_DIR=/run/user/0 foot",
                 40,
                 100,
             ) { bytes -> log("foot: " + bytes.decodeToString().trim()) }

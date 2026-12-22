@@ -70,11 +70,8 @@ internal class DirectImage(
         synchronized(regionsLock) {
             val old = regions.filter { it.gpa == gpa }
             regions.removeAll(old)
-            for (region in old) {
-                Native.close(region.fd)
-                if (region.map != 0L) Native.munmap(region.map, region.len)
-            }
-            regions += Region(gpa, len, offset, fd, map)
+            for (region in old) Native.close(region.fd)
+            regions.add(0, Region(gpa, len, offset, fd, map))
         }
         log("image: guest RAM fd=$fd gpa=0x${gpa.toString(16)} len=$len file_offset=0x${offset.toString(16)} map=0x${map.toString(16)}")
     }
