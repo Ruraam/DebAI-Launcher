@@ -32,3 +32,4 @@ store/collage/raw/
 
 # Clones daudit Phase 0 (ne jamais modifier les dépôts de référence)
 references/
+host/vhost/target/
