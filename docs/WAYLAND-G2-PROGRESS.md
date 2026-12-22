@@ -149,6 +149,40 @@ il prouve la logique de slot, de dommage, de géométrie et de synchronisation d
 Test unitaire Android : `SlotGeometryTest` (décodage largeur/hauteur/stride, refus des
 géométries vides ou incohérentes), vert.
 
+### Comptage des copies
+
+Pour une trame pleine de 696×468 (1 302 912 octets) :
+
+| Étape | Copie | Octets |
+| --- | --- | --- |
+| foot dessine dans son pool `wl_shm` | rendu, pas une copie de trame | - |
+| agent : pool foot → slot debai-wl | **1 copie d'ingestion**, seulement le dommage | ~3 Kio typique (36×21×4), 1,3 Mio en pleine trame |
+| pilote noyau : liste sg des pages du slot | 0 | 0 |
+| backend vhost : hachage FNV | 1 lecture-copie dans un tampon de 64 Kio | 1,3 Mio |
+| DirectImage : `mmap` de la RAM invitée + FNV | 0 copie (lecture sur le mapping) | - |
+| compositeur Android : ShmBuffer → PixelStore | **1 copie de composition** | 1,3 Mio |
+| WindowRenderer : PixelStore → SurfaceView | **1 copie de présentation** | 1,3 Mio |
+| SurfaceFlinger | composition GPU, hors CPU de ce chemin | - |
+
+**Transport invité → Android : zéro copie** (les mêmes pages physiques sont lues par
+le compositeur via `wl_shm` sur le fd de RAM invitée). **Rendu de bout en bout : pas
+zéro copie** - ingestion partielle, staging du compositeur et blit de présentation,
+plus la lecture de hachage du backend. Supprimer la copie d'ingestion demanderait un
+`wl_shm` de l'agent adossé directement aux slots.
+
+### Trois échecs préexistants de la suite Direct
+
+Reproduits dans un worktree propre sur la base `14b13fb2` (21 tests ciblés, 3 échecs),
+donc pas des régressions G2 :
+
+- `CommentPolicyTest.commentsOnlyShrink` : la baseline de commentaires n'a pas d'entrée
+  pour les fichiers ajoutés par la branche (`guest/debai-wl/agent.c`, `DirectImage.kt`…),
+  qui avaient déjà des commentaires de protocole avant ce lot.
+- `WebSocketConnectTest.fallsBackQuickly` : `java.net.SocketTimeoutException: no answer
+  from 192.0.2.1 in 15000 ms`, déjà consigné pour ce proot.
+- `TerminalSessionTest.typesAndPressesKeys` : `AssertionError: expected:<0> but was:<129>`,
+  instabilité sous charge (il passe seul sur la tête courante).
+
 ## Reste à faire pour la preuve matérielle
 
 1. ~~Câbler la sortie de l'agent vers `debai-wl`~~ (fait localement : slot, géométrie dans
