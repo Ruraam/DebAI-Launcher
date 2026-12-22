@@ -35,6 +35,10 @@ fonctionne.
   taille et commande, compare le hachage octet par octet avec celui de l'invité, puis présente
   le slot au compositeur existant comme un `wl_shm` dont le pool **est** le fichier de RAM
   invitée (`wl_shm_pool` sur le fd, offset du slot dans le pool), via un client Wayland in-app.
+  Sur l'appareil, le fd et la traduction sont vérifiés (`image: guest RAM fd=139 gpa=0x8d0000
+  len=4285726720 file_offset=0x8d0000 map=…`) ; la présentation effective de la fenêtre et le
+  MATCH du hachage côté compositeur ne sont pas encore vérifiés (deux bugs corrigés depuis,
+  dernière campagne interrompue par la mort du backend).
 - Modifications mutualisées du compositeur, sans duplication : `mmap`/`munmap` en 64 bits,
   tailles et offsets de pool en 64 bits non signés, `storeCopy` en offset 64 bits.
 
