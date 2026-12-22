@@ -157,7 +157,7 @@ internal class DirectWaypipe(
         tcp = null
         relayId = null
         serverId = null
-        hostfs.listFiles()?.forEach { runCatching { it.deleteRecursively() } }
+        listOf("relay.pl", "waypipe").forEach { runCatching { File(hostfs, it).delete() } }
     }
 
     private companion object {

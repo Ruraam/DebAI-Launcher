@@ -10,8 +10,8 @@ mkdir -p "$out"
 adb -s "$serial" exec-out screencap -p >"$out/screen.png"
 adb -s "$serial" logcat -d -s direct >"$out/direct.log"
 adb -s "$serial" shell run-as "$pkg" cat files/direct/boot.log >"$out/boot.log" 2>/dev/null || true
-adb -s "$serial" shell run-as "$pkg" ls -l files/direct/hostfs >"$out/hostfs.txt" 2>/dev/null || true
-adb -s "$serial" shell ps -A | grep -E 'foot|debai-wl-agent|debai-vhost|libuml' >"$out/processes.txt" || true
+adb -s "$serial" shell run-as "$pkg" ls -l files/direct/uml/hostfs >"$out/hostfs.txt" 2>/dev/null || true
+adb -s "$serial" shell ps -A | grep -E 'foot|debai|libuml|umlrun|umnet|umpasst|vhost' >"$out/processes.txt" || true
 {
   echo "commit $(git -C "$ROOT" rev-parse HEAD)"
   echo "date $(date -u +%Y-%m-%dT%H:%M:%SZ)"
