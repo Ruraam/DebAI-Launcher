@@ -25,10 +25,10 @@ index eefcfe90d..149f0d8ee 100644
 +obj-$(CONFIG_VIRTIO_DEBAI_WL) += virtio_debai_wl.o
 diff --git a/drivers/virtio/virtio_debai_wl.c b/drivers/virtio/virtio_debai_wl.c
 new file mode 100644
-index 000000000..e0a2674e2
+index 000000000..79e256e46
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
-@@ -0,0 +1,484 @@
+@@ -0,0 +1,487 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/fs.h>
 +#include <linux/idr.h>
@@ -106,6 +106,7 @@ index 000000000..e0a2674e2
 +	struct debai_wl_stats stats;
 +	bool removed;
 +	bool failed;
++	unsigned int timeouts;
 +};
 +
 +
@@ -200,9 +201,11 @@ index 000000000..e0a2674e2
 +	*latency = ktime_to_ns(ktime_sub(ktime_get(), start));
 +	if (left == 0) {
 +		d->stats.timeouts++;
-+		d->failed = true;
++		if (++d->timeouts >= 3)
++			d->failed = true;
 +		return -ETIMEDOUT;
 +	}
++	d->timeouts = 0;
 +	if (left < 0)
 +		return -ERESTARTSYS;
 +	spin_lock(&d->lock);

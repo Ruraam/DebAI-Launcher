@@ -87,21 +87,23 @@ internal class DirectVhost(
                     val line = pending.substring(0, end)
                     pending.delete(0, end + 1)
                     val parts = line.split(' ')
-                    when (parts.getOrNull(0)) {
-                        "mem" -> {
-                            val fd = fds?.getOrNull(fdIndex++)
-                            if (fd != null) {
-                                onMemory?.invoke(ParcelFileDescriptor.dup(fd).detachFd(), parts[1].toLong(), parts[2].toLong(), parts[3].toLong())
+                    runCatching {
+                        when (parts.getOrNull(0)) {
+                            "mem" -> {
+                                val fd = fds?.getOrNull(fdIndex++)
+                                if (fd != null) {
+                                    onMemory?.invoke(ParcelFileDescriptor.dup(fd).detachFd(), parts[1].toLong(), parts[2].toLong(), parts[3].toLong())
+                                }
                             }
+                            "slot" -> onSlot?.invoke(
+                                parts[1].toLong(),
+                                parts[2].toLong(),
+                                parts[3].toLong(),
+                                parts.getOrNull(4) == "1",
+                                parts[5].toULong().toLong(),
+                            )
                         }
-                        "slot" -> onSlot?.invoke(
-                            parts[1].toLong(),
-                            parts[2].toLong(),
-                            parts[3].toLong(),
-                            parts.getOrNull(4) == "1",
-                            parts[5].toLong(),
-                        )
-                    }
+                    }.onFailure { log("vhost control line: ${it.message}") }
                 }
             }
         } catch (e: Exception) {
