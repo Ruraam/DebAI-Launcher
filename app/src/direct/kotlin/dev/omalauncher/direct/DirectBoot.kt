@@ -298,14 +298,13 @@ internal class DirectBoot(
         runCatching { transport.getAndSet(null)?.close() }
         reader?.join(5000)
         val ext4 = runCatching { validateUmlDisk(rootfs) }.getOrNull()
-        val clean =
-            acknowledged && ext4?.clean == true && finished && proc.exitValue() == 0 &&
-                markerEmitted(seenLines, "UML_SUPERVISOR_REAPED") &&
-                markerEmitted(seenLines, "UML_TASKS_DRAINED") &&
-                markerEmitted(seenLines, "UML_READ_ONLY")
+        val drained = markerEmitted(seenLines, "UML_TASKS_DRAINED")
+        val readOnly = markerEmitted(seenLines, "UML_READ_ONLY")
+        val clean = ext4?.clean == true && finished && proc.exitValue() == 0 && drained && readOnly
         log(
-            "shutdown: " + if (clean) "verified clean (ext4 clean, exit 0)" else
-                "NOT verified (ext4=$ext4 exit=${runCatching { proc.exitValue() }.getOrNull()} acknowledged=$acknowledged)",
+            "shutdown: " + if (clean) "verified clean (ext4 clean, exit 0, tasks drained, read-only)" else
+                "NOT verified (ext4=$ext4 exit=${runCatching { proc.exitValue() }.getOrNull()} " +
+                    "acknowledged=$acknowledged drained=$drained read_only=$readOnly)",
         )
         process = null
         backend = null

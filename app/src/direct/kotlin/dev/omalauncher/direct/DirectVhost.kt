@@ -27,6 +27,14 @@ internal class DirectVhost(
             }
         process = started
         thread(name = "vhost") { runCatching { started.inputStream.bufferedReader().forEachLine { log("vhost: $it") } } }
+        thread(name = "vhost-wait") {
+            val code = runCatching { started.waitFor() }.getOrNull()
+            if (process === started) {
+                process = null
+                socket.delete()
+            }
+            log("vhost: exited code=$code; transport lost until the VM restarts")
+        }
         repeat(50) {
             if (socket.exists()) return socket
             Thread.sleep(100)

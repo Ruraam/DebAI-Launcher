@@ -5,7 +5,6 @@
 #include <linux/types.h>
 #include <linux/ioctl.h>
 
-/* Private experimental VirtIO device ID (0xDEBA1001); not assigned by the VirtIO spec. */
 #define VIRTIO_ID_DEBAI_WL 0xDEBA1001
 
 #define DEBAI_WL_VERSION 1

@@ -4,7 +4,7 @@ Rapport de la preuve G1 du transport `debai-wl` (VirtIO UML + vhost-user, sans D
 sur la branche expérimentale K5. Rien n'est fusionné : ce document accompagne la branche
 `feat/debai-direct-spike` et sert à décider d'un Go/No-Go pour G2.
 
-Date : 22 décembre 2026 · Appareil : Samsung SM-S926B (S24+), aarch64, Android 14 (noyau 6.1.157).
+Date : 22 décembre 2026 · Appareil : Samsung SM-S926B (S24+), aarch64, Android 16 (SDK 36), noyau 6.1.157-android14-11.
 
 ## 1. Ce qui est prouvé
 
