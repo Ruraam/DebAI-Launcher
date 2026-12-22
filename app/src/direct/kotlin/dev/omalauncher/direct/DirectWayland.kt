@@ -103,15 +103,19 @@ private class DirectWindowSurface(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         window.renderer = renderer
+        android.util.Log.i("direct", "graphics: SurfaceView attached")
     }
 
     override fun onDetachedFromWindow() {
         if (window.renderer === renderer) window.renderer = null
         renderer.release()
         super.onDetachedFromWindow()
+        android.util.Log.i("direct", "graphics: SurfaceView detached")
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        android.util.Log.i("direct", "graphics: SurfaceView created valid=${holder.surface.isValid}")
+    }
 
     override fun surfaceChanged(
         holder: SurfaceHolder,
@@ -119,6 +123,7 @@ private class DirectWindowSurface(
         width: Int,
         height: Int,
     ) {
+        android.util.Log.i("direct", "graphics: SurfaceView changed ${width}x$height valid=${holder.surface.isValid}")
         val metrics = resources.displayMetrics
         val mmPerPx = 25.4f / metrics.xdpi
         server.updateOutput(
@@ -134,5 +139,8 @@ private class DirectWindowSurface(
         wm.applyAppLayout(window, width, height)
     }
 
-    override fun surfaceDestroyed(holder: SurfaceHolder) = renderer.detach()
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        android.util.Log.i("direct", "graphics: SurfaceView destroyed")
+        renderer.detach()
+    }
 }

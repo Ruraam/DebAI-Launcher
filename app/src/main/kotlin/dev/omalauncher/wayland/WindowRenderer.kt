@@ -91,6 +91,7 @@ class WindowRenderer(
             buffers = BufferDamage()
             redrawAll = true
         }
+        android.util.Log.i("wl.render", "attach ${w}x$h native=$native")
         requestFrame()
     }
 
