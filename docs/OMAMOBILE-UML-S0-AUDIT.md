@@ -1,9 +1,10 @@
 # Rapport S0 Omamobile-UML
 
-**Statut** : rapport S0 demandé par `docs/OMAMOBILE-UML-S0-MANDAT.md`, produit comme contre-audit indépendant puis accepté par Rom le 2026-12-23 comme rapport S0. Les réserves R1–R17 et leurs preuves sont celles de l'audit indépendant, inchangées ; les décisions de Rom sont en section 6.
+**Statut** : rapport S0 demandé par `docs/OMAMOBILE-UML-S0-MANDAT.md`, produit comme contre-audit indépendant puis accepté par Rom le 2026-12-23 comme rapport S0. Les réserves R1–R17 et leurs preuves sont issues de l'audit indépendant, reprises ici sans modification ; les décisions de Rom sont en section 6.
 
 **Date** : 2026-12-23, sources lues jusqu'à 18:12 UTC.
-**Head vérifié** : `Ruraam/DebAI-Launcher`, branche `feat/omamobile-uml-s0-audit`, **`ab0dfdb66e134c986c6069d03d0d6de117713b8d`** (un commit au-dessus de `main` `a336218c00a6da53686752c50cd898f126f23eaf`).
+**Head audité** : `Ruraam/DebAI-Launcher`, branche `feat/omamobile-uml-s0-audit`, **`ab0dfdb66e134c986c6069d03d0d6de117713b8d`** (un commit au-dessus de `main` `a336218c00a6da53686752c50cd898f126f23eaf`).
+**Head du rapport** : **`de9b000b1952f4c3da392ff5575c3dba08b4ab16`** (commit documentaire de ce rapport sur le head audité).
 **Sources primaires épinglées** : `omamobile/omamobile` **`f3aeb4b79a40a16c2b2f149f56b83c21af7ddb7c`** ; `zweck/omdroid` **`d5b981b66a53777021030815c1eddec8843e556b`** ; `Ruraam/DebAI-Launcher` branche `feat/debai-direct` **`84bcda1dca5b995bc59f2acf058390f4f96d8fe4`** (config K3-4) ; noyau `zalexdev/linux-um-arm64` **`32e5e10b81d8882bdaf77b71e4106a941840c750`**.
 Aucune modification GitHub n'a été faite pendant l'audit : lecture et clones locaux uniquement.
 
