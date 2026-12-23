@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import dev.omalauncher.linux.UmlBackend
+import dev.omalauncher.linux.UmlBootMode
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlRuntime
 import dev.omalauncher.linux.probePackageDisk
@@ -31,6 +32,7 @@ internal class DirectBoot(
     private val runtime: UmlRuntime,
     private val dir: File,
     private val log: (String) -> Unit,
+    private val bootMode: UmlBootMode = UmlBootMode.Shell,
 ) {
     private val seenLines = Collections.synchronizedList(mutableListOf<String>())
     private val transport = AtomicReference<LocalSocket?>(null)
@@ -99,7 +101,7 @@ internal class DirectBoot(
         connect(client, proc, supervisorSock)
         startReader(proc)
 
-        runBackendStages(client, proc, seenLines, supervisorDeb.size.toLong(), log)
+        runBackendStages(client, proc, seenLines, supervisorDeb.size.toLong(), log, bootMode = bootMode)
         val config = umlNetConfigScript(net, diagnostics = false)
         val result = client.exec(config).future.get(30, TimeUnit.SECONDS)
         check(result.exit == 0) { "Guest network setup exited ${result.exit}" }
@@ -257,6 +259,7 @@ internal class DirectBoot(
         val proc = process ?: return true
         runtime.stop()
         val client = backend
+        if (bootMode == UmlBootMode.Systemd) return shutdownSystemd(proc, client)
         var acknowledged = false
         if (client != null) {
             runCatching { client.quit().get(6, TimeUnit.SECONDS) }
@@ -300,6 +303,38 @@ internal class DirectBoot(
         log(
             "shutdown: " + if (clean) "verified clean (ext4 clean, exit 0)" else
                 "NOT verified (ext4=$ext4 exit=${runCatching { proc.exitValue() }.getOrNull()} acknowledged=$acknowledged)",
+        )
+        process = null
+        backend = null
+        return clean
+    }
+
+    private fun shutdownSystemd(proc: Process, client: UmlBackend?): Boolean {
+        var requested = false
+        if (client != null && client.accepting) {
+            runCatching {
+                client.exec("sync; systemctl poweroff --no-block")
+                requested = true
+                log("systemd poweroff requested")
+            }.onFailure { log("systemd poweroff request failed: ${it.message}") }
+        }
+        val finished = proc.waitFor(120, TimeUnit.SECONDS)
+        if (!finished) {
+            log("shutdown timeout, killing UML")
+            proc.destroy()
+            if (!proc.waitFor(10, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+                proc.waitFor(10, TimeUnit.SECONDS)
+            }
+        }
+        client?.disconnect()
+        runCatching { transport.getAndSet(null)?.close() }
+        reader?.join(5000)
+        val ext4 = runCatching { validateUmlDisk(rootfs) }.getOrNull()
+        val clean = requested && ext4?.clean == true && finished && proc.exitValue() == 0
+        log(
+            "shutdown: " + if (clean) "verified clean (systemd, ext4 clean, exit 0)" else
+                "NOT verified (systemd ext4=$ext4 exit=${runCatching { proc.exitValue() }.getOrNull()} requested=$requested)",
         )
         process = null
         backend = null

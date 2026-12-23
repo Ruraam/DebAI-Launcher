@@ -34,7 +34,34 @@ internal fun probeDebupDisk(dir: File): File {
     return block
 }
 
-internal fun umlGuestInitScript(okMarker: String = "UML_GUEST_INIT_OK"): String {
+internal fun umlGuestInitScript(
+    okMarker: String = "UML_GUEST_INIT_OK",
+    bootMode: UmlBootMode = UmlBootMode.Shell,
+): String {
+    if (bootMode == UmlBootMode.Systemd) {
+        val failedMarker = okMarker.replace("OK", "FAILED")
+        return """
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            prepare_systemd() (
+              set -e
+              test -r /proc/self/mounts || mount -t proc proc /proc
+              grep -q ' /dev devtmpfs ' /proc/self/mounts || mount -t devtmpfs devtmpfs /dev
+              grep -q ' /sys sysfs ' /proc/self/mounts || mount -t sysfs sysfs /sys
+              mkdir -p /dev/pts /dev/shm /run
+              grep -q ' /dev/pts devpts ' /proc/self/mounts || mount -t devpts devpts /dev/pts
+              grep -q ' /dev/shm tmpfs ' /proc/self/mounts || mount -t tmpfs tmpfs /dev/shm
+              grep -q ' /run tmpfs ' /proc/self/mounts || mount -t tmpfs tmpfs /run
+            )
+            prepare_systemd
+            if test "${'$'}?" = 0; then
+              cat /proc/mounts
+              echo $okMarker
+              exec /usr/lib/systemd/systemd
+            else
+              echo $failedMarker
+            fi
+        """.trimIndent() + "\n"
+    }
     val failedMarker = okMarker.replace("OK", "FAILED")
     return """
         export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin

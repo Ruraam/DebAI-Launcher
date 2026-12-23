@@ -1,5 +1,6 @@
 package dev.omalauncher.direct
 
+import dev.omalauncher.linux.UmlBootMode
 import java.io.File
 
 internal const val DIRECT_KERNEL_LABEL = "K3-4"
@@ -16,7 +17,15 @@ internal fun directMemoryChoice(saved: Int?): Int =
 internal fun directCpuChoice(saved: Int?): Int =
     saved?.takeIf { it in DIRECT_CPU_CHOICES } ?: DIRECT_CPU_DEFAULT
 
-internal fun diskDirectory(base: File): File = File(base, "direct/uml").apply { mkdirs() }
+internal fun defaultBootMode(flavor: String): UmlBootMode =
+    if (flavor == "s1") UmlBootMode.Systemd else UmlBootMode.Shell
+
+internal fun bootModeChoice(saved: String?): UmlBootMode = UmlBootMode.fromName(saved)
+
+internal fun provisionsFromAsset(flavor: String): Boolean = flavor != "s1"
+
+internal fun diskDirectory(base: File, flavor: String = "direct"): File =
+    File(base, if (flavor == "s1") "s1/uml" else "direct/uml").apply { mkdirs() }
 
 internal enum class DirectLaunch { Provision, Boot, Recovery, Error }
 

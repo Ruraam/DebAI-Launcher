@@ -1,0 +1,15 @@
+[Unit]
+Description=DebAI UML supervisor
+Documentation=file:/usr/share/doc/debai-uml-supervisor/copyright
+# Only the systemd boot profile of the S1 bench wants this unit: the shell
+# profile starts the supervisor from its own shell and the console stays a shell.
+ConditionPathExists=/etc/debai-uml-systemd
+After=dev-ttyS0.device dev-ttyS1.device dev-ttyS2.device dev-ttyS3.device
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/debai/uml-supervisor-systemd
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

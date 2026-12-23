@@ -11,6 +11,8 @@ install -Dm755 guest/uml/xdg-open "$stage/usr/lib/debai/bin/xdg-open"
 install -m755 guest/uml/callback.pl "$stage/usr/lib/debai/uml-callback"
 ln -s xdg-open "$stage/usr/lib/debai/bin/x-www-browser"
 install -m 755 guest/uml/shutdown.pl "$stage/usr/lib/debai/uml-shutdown.pl"
+install -m 755 guest/uml/supervisor-systemd "$stage/usr/lib/debai/uml-supervisor-systemd"
+install -Dm644 guest/uml/debai-uml-supervisor.service "$stage/usr/lib/systemd/system/debai-uml-supervisor.service"
 install -m 644 guest/uml/copyright "$stage/usr/share/doc/debai-uml-supervisor/copyright"
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: debai-uml-supervisor

@@ -5,6 +5,9 @@
     <string name="direct_kernel" translatable="false">Kernel</string>
     <string name="direct_memory" translatable="false">RAM</string>
     <string name="direct_cpus" translatable="false">vCPU</string>
+    <string name="direct_boot_mode" translatable="false">Boot</string>
+    <string name="direct_boot_mode_shell" translatable="false">Debian shell</string>
+    <string name="direct_boot_mode_systemd" translatable="false">Arch systemd</string>
     <string name="direct_mode" translatable="false">Mode</string>
     <string name="direct_seccomp" translatable="false">SECCOMP</string>
     <string name="direct_fixed" translatable="false">fixed in this build</string>

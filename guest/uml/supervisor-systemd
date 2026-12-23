@@ -1,0 +1,33 @@
+#!/bin/sh
+# Starts the UML supervisor on the guest's non-console serial port.
+# The console belongs to systemd in this boot profile; the supervisor keeps
+# the framed control channel on its own tty, as it does in the shell profile.
+set -eu
+
+dev=
+if [ -n "${DEBAI_SUPERVISOR_TTY:-}" ]; then
+    dev=/dev/$DEBAI_SUPERVISOR_TTY
+else
+    cons=$(basename "$(readlink -f /sys/class/tty/console 2>/dev/null)" 2>/dev/null || true)
+    for d in /sys/class/tty/ttyS*; do
+        [ -e "$d" ] || continue
+        n=${d##*/}
+        [ "$n" = "$cons" ] && continue
+        candidate=/dev/$n
+        if [ ! -e "$candidate" ]; then
+            mm=$(cat "$d/dev")
+            mknod "$candidate" c "${mm%%:*}" "${mm##*:}" 2>/dev/null || true
+        fi
+        if [ -c "$candidate" ]; then
+            dev=$candidate
+            break
+        fi
+    done
+fi
+
+if [ -z "$dev" ] || [ ! -c "$dev" ]; then
+    echo "debai-uml-supervisor: no serial device" >&2
+    exit 1
+fi
+
+exec /usr/lib/debai/uml-supervisor.pl "$dev"

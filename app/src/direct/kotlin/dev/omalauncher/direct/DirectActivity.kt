@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import dev.omalauncher.BuildConfig
+import dev.omalauncher.linux.UmlBootMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -278,6 +280,25 @@ private fun SettingsScreen(
         if (state.running) {
             Info(stringResource(R.string.direct_active), "${state.activeCpus}")
             BasicText(stringResource(R.string.direct_next_boot), style = style(Muted, 12.sp))
+        }
+
+        if (BuildConfig.FLAVOR == "s1") {
+            Spacer(Modifier.height(10.dp))
+            BasicText(stringResource(R.string.direct_boot_mode), style = style(Fg, 15.sp, FontWeight.Bold))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (mode in UmlBootMode.entries) {
+                    Action(
+                        when (mode) {
+                            UmlBootMode.Shell -> stringResource(R.string.direct_boot_mode_shell)
+                            UmlBootMode.Systemd -> stringResource(R.string.direct_boot_mode_systemd)
+                        },
+                        if (mode == state.bootMode) Accent else Muted,
+                    ) { runtime.setBootMode(mode) }
+                }
+            }
+            if (state.running) {
+                BasicText(stringResource(R.string.direct_next_boot), style = style(Muted, 12.sp))
+            }
         }
 
         Spacer(Modifier.height(10.dp))

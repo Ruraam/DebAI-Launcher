@@ -4,9 +4,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import dev.omalauncher.BuildConfig
 import dev.omalauncher.R
 import dev.omalauncher.linux.GIB
 import dev.omalauncher.linux.UML_STORAGE_CHOICES
+import dev.omalauncher.linux.UmlBootMode
 import dev.omalauncher.linux.UmlDisk
 import dev.omalauncher.linux.UmlRuntime
 import dev.omalauncher.linux.ext4Usage
@@ -39,6 +41,7 @@ internal class DirectRuntime private constructor(
         val phase: Phase = Phase.Idle,
         val memoryMib: Int = DIRECT_MEMORY_DEFAULT,
         val cpus: Int = DIRECT_CPU_DEFAULT,
+        val bootMode: UmlBootMode = defaultBootMode(BuildConfig.FLAVOR),
         val activeMemoryMib: Int = 0,
         val activeCpus: Int = 0,
         val kernel: String = DIRECT_KERNEL_LABEL,
@@ -64,7 +67,7 @@ internal class DirectRuntime private constructor(
 
     private val prefs = context.getSharedPreferences("direct", Context.MODE_PRIVATE)
 
-    private val dir = diskDirectory(context.filesDir)
+    private val dir = diskDirectory(context.filesDir, BuildConfig.FLAVOR)
     private val logFile = File(context.filesDir, "direct/boot.log")
 
     private val _state =
@@ -72,6 +75,7 @@ internal class DirectRuntime private constructor(
             State(
                 memoryMib = directMemoryChoice(prefs.getInt(MEMORY, DIRECT_MEMORY_DEFAULT)),
                 cpus = directCpuChoice(prefs.getInt(CPUS, DIRECT_CPU_DEFAULT)),
+                bootMode = prefs.getString(BOOT_MODE, null)?.let(::bootModeChoice) ?: defaultBootMode(BuildConfig.FLAVOR),
                 uncleanStop = prefs.getBoolean(RUNNING, false),
             ),
         )
@@ -160,8 +164,13 @@ internal class DirectRuntime private constructor(
         }
     }
 
-    private suspend fun provision(): Boolean =
-        withContext(Dispatchers.IO) {
+    private suspend fun provision(): Boolean {
+        if (!provisionsFromAsset(BuildConfig.FLAVOR)) {
+            val message = context.getString(R.string.direct_error_disk) + ": " + dir.resolve("arch.img").path
+            showError(message)
+            return false
+        }
+        return withContext(Dispatchers.IO) {
             _state.update { it.copy(screen = Screen.Boot, phase = Phase.Provisioning, error = null) }
             log("disk provisioning: signed Debian UML image, resumable")
             try {
@@ -179,6 +188,7 @@ internal class DirectRuntime private constructor(
                 false
             }
         }
+    }
 
     private fun startNow(manual: Boolean) {
         if (_state.value.busy) return
@@ -220,7 +230,7 @@ internal class DirectRuntime private constructor(
                 umlRuntime.bootSeccomp = DIRECT_SECCOMP
                 umlRuntime.begin(terminal = true)
                 _state.update { it.copy(activeMemoryMib = umlRuntime.activeMemoryMib, activeCpus = umlRuntime.activeCpus) }
-                val session = DirectBoot(context, umlRuntime, dir, ::log)
+                val session = DirectBoot(context, umlRuntime, dir, ::log, bootMode = _state.value.bootMode)
                 boot = session
                 withContext(Dispatchers.IO) { session.boot() }
                 _state.update { it.copy(screen = Screen.Terminal, phase = Phase.Ready, effective = session.effective) }
@@ -386,6 +396,11 @@ internal class DirectRuntime private constructor(
         _state.update { it.copy(cpus = cpus) }
     }
 
+    fun setBootMode(mode: UmlBootMode) {
+        prefs.edit().putString(BOOT_MODE, mode.name).apply()
+        _state.update { it.copy(bootMode = mode) }
+    }
+
     fun openSettings() {
         settingsReturn = _state.value.screen
         _state.update { it.copy(screen = Screen.Settings) }
@@ -436,6 +451,7 @@ internal class DirectRuntime private constructor(
         private const val TAG = "direct"
         private const val MEMORY = "memoryMib"
         private const val CPUS = "cpus"
+        private const val BOOT_MODE = "bootMode"
         private const val RUNNING = "running"
         private const val MAX_LOG_LINES = 500
         private const val MAX_LOG_FILE = 4194304L
@@ -449,6 +465,6 @@ internal class DirectRuntime private constructor(
 
         fun active(): DirectRuntime? = instance
 
-        fun diskDir(context: Context): File = File(context.filesDir, "direct/uml")
+        fun diskDir(context: Context): File = diskDirectory(context.filesDir, BuildConfig.FLAVOR)
     }
 }

@@ -31,7 +31,10 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
 
     dependenciesInfo {
         includeInApk = false
@@ -50,6 +53,20 @@ android {
             dimension = "store"
             applicationIdSuffix = ".direct"
             versionNameSuffix = "-direct"
+        }
+        create("s1") {
+            dimension = "store"
+            applicationIdSuffix = ".s1"
+            versionNameSuffix = "-s1"
+            resValue("string", "direct_app_name", "DebAI S1")
+        }
+    }
+
+    sourceSets {
+        getByName("s1") {
+            kotlin.srcDir("src/direct/kotlin")
+            res.srcDir("src/direct/res")
+            manifest.srcFile("src/direct/AndroidManifest.xml")
         }
     }
 

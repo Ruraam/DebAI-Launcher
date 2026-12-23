@@ -50,6 +50,7 @@ import dev.omalauncher.linux.probeSupervisorDisk
 import dev.omalauncher.linux.selectGuestDns
 import dev.omalauncher.linux.supervisorDeviceFrom
 import dev.omalauncher.linux.umlDiagnostics
+import dev.omalauncher.linux.UmlBootMode
 import dev.omalauncher.linux.umlGuestInitScript
 import dev.omalauncher.linux.umlKernelCommand
 import dev.omalauncher.linux.umlManifest
@@ -872,6 +873,7 @@ internal fun runBackendStages(
     seen: List<String>,
     debSize: Long,
     log: (String) -> Unit,
+    bootMode: UmlBootMode = UmlBootMode.Shell,
 ) {
     fun sendLine(line: String) {
         log("BACKEND_STDIN ${line.take(80)}")
@@ -909,7 +911,7 @@ internal fun runBackendStages(
     }
     log("UML_BACKEND_STAGE_SHELL_OK")
     synchronized(proc.outputStream) {
-        proc.outputStream.write(umlGuestInitScript("UML_STAGE_INIT_OK").toByteArray())
+        proc.outputStream.write(umlGuestInitScript("UML_STAGE_INIT_OK", bootMode).toByteArray())
         proc.outputStream.flush()
     }
     var initOk = false
@@ -925,6 +927,18 @@ internal fun runBackendStages(
         throw IllegalStateException("guest init failed")
     }
     log("UML_BACKEND_STAGE_INIT_OK")
+    if (bootMode == UmlBootMode.Systemd) {
+        log("UML_BACKEND_STAGE_SYSTEMD_EXEC")
+        val hello =
+            runCatching { backend.hello.get(180, TimeUnit.SECONDS) }
+                .onFailure { log("UML_BACKEND_SYSTEMD_HELLO_FAILED ${it.javaClass.simpleName}: ${it.message}") }
+        if (hello.isFailure) {
+            log("UML_BACKEND_DEBUG ${backendDebugState(proc, seen)}")
+            throw IllegalStateException("systemd did not start the supervisor")
+        }
+        log("UML_BACKEND_HELLO_OK")
+        return
+    }
     sendLine("PS1=''; stty -echo && echo 0 > /proc/sys/kernel/printk && echo UML_STAGE_TTY_OK || echo UML_STAGE_TTY_FAILED")
     var ttyOk = false
     var ttyFailed = false
