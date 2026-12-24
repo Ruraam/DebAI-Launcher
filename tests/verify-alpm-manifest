@@ -1,0 +1,152 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# S1-ter R2: manifest/ALPM closure verifier (fixtures).
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+fail() { echo "not ok - $*" >&2; exit 1; }
+pass() { echo "ok - $*"; }
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+
+cat > "$t/manifest.ok" <<'M'
+# Omamobile root image
+version: test
+device: d (pkg)
+built: 2026-01-01T00:00:00Z
+repository commit: abc
+arch linux arm tarball sha256: deadbeef
+omarchy channel: stable
+omamobile channel: dev
+kernel modules: none
+omarchy patches applied: none
+omarchy patches already in omarchy: none
+omarchy packages not built for aarch64: none
+omarchy packages skipped: none
+omamobile packages missing (allowed): none
+omamobile packages not in the repository yet: none
+install link: none
+
+# packages (name version repository)
+bash 5.3.15-1 core
+pacman 7.1.0.r9.g54d9411-2 core
+M
+
+cat > "$t/a.ok" <<'A'
+bash 5.3.15-1
+pacman 7.1.0.r9.g54d9411-2
+A
+
+cat > "$t/sync.ok" <<'S'
+core bash 5.3.15-1 [installed]
+core pacman 7.1.0.r9.g54d9411-2 [installed]
+S
+
+mkdir -p "$t/local/bash-5.3.15-1" "$t/local/pacman-7.1.0.r9.g54d9411-2"
+printf '%s\n' '%NAME%' 'bash' '' '%VERSION%' '5.3.15-1' '' > "$t/local/bash-5.3.15-1/desc"
+printf '%s\n' '%NAME%' 'pacman' '' '%VERSION%' '7.1.0.r9.g54d9411-2' '' > "$t/local/pacman-7.1.0.r9.g54d9411-2/desc"
+
+python3 tools/verify-alpm-manifest.py --manifest "$t/manifest.ok" --pacman-q "$t/a.ok" --local-db "$t/local" --sync-list "$t/sync.ok" --strict-repo >"$t/out1" 2>&1 || { cat "$t/out1" >&2; fail "nominal case should pass"; }
+grep -c "ok: verification passed" "$t/out1" >/dev/null || fail "nominal pass marker missing"
+
+# grammar: duplicate name
+cat > "$t/manifest.dup" <<'M'
+# packages (name version repository)
+bash 5.3.15-1 core
+bash 5.3.15-1 core
+M
+if python3 tools/verify-alpm-manifest.py --manifest "$t/manifest.dup" >"$t/out2" 2>&1; then fail "duplicate name must fail"; fi
+grep -c "duplicate package name" "$t/out2" >/dev/null || { cat "$t/out2" >&2; fail "duplicate name reason missing"; }
+
+# grammar: bad whitespace / tab
+printf '# packages (name version repository)\nbash\t5.3.15-1 core\n' > "$t/manifest.tab"
+if python3 tools/verify-alpm-manifest.py --manifest "$t/manifest.tab" >"$t/out3" 2>&1; then fail "tab must fail"; fi
+
+# local repo forbidden
+cat > "$t/manifest.local" <<'M'
+# packages (name version repository)
+bash 5.3.15-1 local
+M
+if python3 tools/verify-alpm-manifest.py --manifest "$t/manifest.local" >"$t/out4" 2>&1; then fail "local repo must fail"; fi
+
+# A/B mismatch
+printf '%s\n' '%NAME%' 'bash' '' '%VERSION%' '5.3.15-2' '' > "$t/local/bash-5.3.15-1/desc"
+if python3 tools/verify-alpm-manifest.py --pacman-q "$t/a.ok" --local-db "$t/local" >"$t/out5" 2>&1; then fail "A/B mismatch must fail"; fi
+grep -c "version mismatch" "$t/out5" >/dev/null || { cat "$t/out5" >&2; fail "mismatch reason missing"; }
+
+# E1/E2/E3 comparison + replacement classification
+cat > "$t/e1" <<'E'
+base 1-1
+foo 1-1
+E
+cat > "$t/e2" <<'E'
+base 1-1
+foo 2-1
+E
+cat > "$t/e3" <<'E'
+base 1-1
+foo 2-1
+E
+cat > "$t/a.e" <<'A'
+base 1-1
+foo 2-1
+A
+python3 tools/verify-alpm-manifest.py --pacman-q "$t/a.e" --e1 "$t/e1" --e2 "$t/e2" --e3 "$t/e3" >"$t/out6" 2>&1 || { cat "$t/out6" >&2; fail "E1/E2/E3 nominal should pass"; }
+grep -c "replacement: E1->E2 foo: 1-1 -> 2-1 \[upgrade; repo-origin=indeterminable-from-E-state\]" "$t/out6" >/dev/null || { cat "$t/out6" >&2; fail "replacement classification missing"; }
+
+# E final mismatch must fail
+cat > "$t/e3bad" <<'E'
+base 1-1
+foo 1-1
+E
+if python3 tools/verify-alpm-manifest.py --pacman-q "$t/a.e" --e1 "$t/e1" --e2 "$t/e2" --e3 "$t/e3bad" >"$t/out7" 2>&1; then fail "E3!=A must fail"; fi
+grep -c "version mismatch foo: A=2-1 E3(final)=1-1" "$t/out7" >/dev/null || { cat "$t/out7" >&2; fail "E3 mismatch reason missing"; }
+
+# unsorted sync list must fail (LC_ALL=C)
+cat > "$t/sync.unsorted" <<'S'
+core pacman 7.1.0.r9.g54d9411-2 [installed]
+core bash 5.3.15-1 [installed]
+S
+if python3 tools/verify-alpm-manifest.py --pacman-q "$t/a.ok" --sync-list "$t/sync.unsorted" >"$t/out8" 2>&1; then fail "unsorted sync list must fail"; fi
+grep -c "not LC_ALL=C sorted" "$t/out8" >/dev/null || { cat "$t/out8" >&2; fail "unsorted sync reason missing"; }
+
+# duplicate package name in sync list must fail
+cat > "$t/sync.dup" <<'S'
+core bash 5.3.15-1 [installed]
+extra bash 5.3.15-1 [installed]
+S
+if python3 tools/verify-alpm-manifest.py --pacman-q "$t/a.ok" --sync-list "$t/sync.dup" >"$t/out9" 2>&1; then fail "duplicate sync name must fail"; fi
+grep -c "duplicate package name" "$t/out9" >/dev/null || { cat "$t/out9" >&2; fail "duplicate sync reason missing"; }
+
+# local db fail-closed: orphan value outside %FIELD%
+mkdir -p "$t/localbad/orphan-1-1"
+printf '%s\n' '%NAME%' 'orphan' '' 'oops' '%VERSION%' '1-1' '' > "$t/localbad/orphan-1-1/desc"
+if python3 tools/verify-alpm-manifest.py --local-db "$t/localbad" >"$t/out10" 2>&1; then fail "orphan local-db value must fail"; fi
+grep -c "value outside a %FIELD% section" "$t/out10" >/dev/null || { cat "$t/out10" >&2; fail "orphan reason missing"; }
+
+# local db fail-closed: duplicate %NAME%
+mkdir -p "$t/localdup/dup-1-1"
+printf '%s\n' '%NAME%' 'dup' '' '%NAME%' 'dup2' '' '%VERSION%' '1-1' '' > "$t/localdup/dup-1-1/desc"
+if python3 tools/verify-alpm-manifest.py --local-db "$t/localdup" >"$t/out11" 2>&1; then fail "duplicate %NAME% must fail"; fi
+grep -c "duplicate %NAME%" "$t/out11" >/dev/null || { cat "$t/out11" >&2; fail "duplicate NAME reason missing"; }
+
+# empty A list must fail
+printf '' > "$t/empty"
+if python3 tools/verify-alpm-manifest.py --pacman-q "$t/empty" >"$t/out12" 2>&1; then fail "empty A must fail"; fi
+
+# downgrade classification
+cat > "$t/e1d" <<'E'
+foo 2-1
+E
+cat > "$t/e2d" <<'E'
+foo 1-1
+E
+cat > "$t/e3d" <<'E'
+foo 1-1
+E
+cat > "$t/a.d" <<'A'
+foo 1-1
+A
+python3 tools/verify-alpm-manifest.py --pacman-q "$t/a.d" --e1 "$t/e1d" --e2 "$t/e2d" --e3 "$t/e3d" >"$t/out13" 2>&1 || { cat "$t/out13" >&2; fail "downgrade case should pass verification"; }
+grep -c "replacement: E1->E2 foo: 2-1 -> 1-1 \[downgrade; repo-origin=indeterminable-from-E-state\]" "$t/out13" >/dev/null || { cat "$t/out13" >&2; fail "downgrade classification missing"; }
+
+pass "verify-alpm-manifest validates grammar, A/B/C/manifest and E1/E2/E3 replacements"

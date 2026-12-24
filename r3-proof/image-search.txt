@@ -1,0 +1,23 @@
+Recherche image OMAMobile v2 (lecture seule) - 2026-12-24
+Autorisation: recherche + extraction sous /tmp seulement si image v2 existante trouvée.
+
+Emplacements/résultats:
+- find /root /sdcard /tmp /var /opt /home /usr/local -maxdepth 5 -type f (patterns omamobile*v2*/omamobile*image*/rootfs* etc.) => aucun résultat.
+- find / -maxdepth 4 -type f (name *rootfs*.img|*system*.img|*omamobile*) => aucun résultat.
+- find / -maxdepth 5 -type d -name '*omamobile*v2*' => aucun résultat.
+- find / -maxdepth 5 -type f (*.img|*.ext4|*.erofs|*.squashfs|*.raw) size>100M => uniquement:
+  /root/work/debian13-ext4.ext4
+  /root/work/debian13-image/debian13.ext4
+  /root/work/probes-unkernel/data.img
+  /root/work/uml-install-check/snapshot-17713000102629337055/debian13.ext4
+  /sdcard/Download/debian13-uml-arm64.ext4
+  /tmp/opencode/uml-s1/arch-ea-test.img
+  /tmp/opencode/uml-s1/arch-s1.img
+  /tmp/opencode/uml-s1/arch.img
+
+Candidats Arch inspectés (non OMAMobile v2):
+- /tmp/opencode/uml-s1/arch-s1.img (ext4, volume archs1, UUID dfcc618e-...)
+- /tmp/opencode/uml-s1/arch.img / arch-ea-test.img (ext4, volume archs1, UUID 6d7b474f-...)
+- Racine déjà présente /tmp/opencode/uml-s1/arch-root: Arch Linux ARM (os-release), /etc/omamobile absent, aucun marqueur *omamobile* trouvé, 166 entrées pacman local. Échantillon S1/non-v2.
+
+Conclusion: aucune image/racine OMAMobile v2 existante trouvée. Aucune extraction effectuée. Aucun build lancé.

@@ -1,0 +1,155 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# S1-ter R3: mtree parser/validator (fixtures).
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+fail() { echo "not ok - $*" >&2; exit 1; }
+pass() { echo "ok - $*"; }
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+
+make_mtree() {
+  local out=$1
+  shift
+  python3 - "$out" "$@" <<'PY'
+import gzip, sys, pathlib
+out = pathlib.Path(sys.argv[1])
+text = sys.argv[2]
+out.write_bytes(gzip.compress(text.encode()))
+PY
+}
+
+good="#mtree
+/set type=file uid=0 gid=0 mode=644
+./.BUILDINFO time=1781156286.0 size=10 sha256digest=$(printf 'a%.0s' {1..64})
+./usr time=1781156286.0 mode=755 type=dir
+"
+# fix the sha in a portable way
+good=$(python3 - <<'PY'
+sha='a'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'./.BUILDINFO time=1781156286.0 size=10 sha256digest={sha}')
+print('./usr time=1781156286.0 mode=755 type=dir')
+PY
+)
+make_mtree "$t/good.mtree" "$good"
+
+python3 tools/verify-mtree.py "$t/good.mtree" >"$t/out1" 2>&1 || { cat "$t/out1" >&2; fail "good mtree should pass"; }
+grep -c "ok: verification passed" "$t/out1" >/dev/null || fail "pass marker missing"
+
+# /unset then missing required attr on critical -> FAIL (S1 profile)
+bad_unset=$(python3 - <<'PY'
+sha='b'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print('/unset mode')
+print(f'./bin/sh time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_unset.mtree" "$bad_unset"
+printf './bin/sh\n' > "$t/crit"
+if python3 tools/verify-mtree.py "$t/bad_unset.mtree" --critical-list "$t/crit" >"$t/out2" 2>&1; then fail "unset missing mode on critical must fail"; fi
+grep -c "missing mode" "$t/out2" >/dev/null || { cat "$t/out2" >&2; fail "missing mode reason missing"; }
+
+# invalid #XX escape
+bad_esc=$(python3 - <<'PY'
+sha='c'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'./bad#2Gname time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_esc.mtree" "$bad_esc"
+if python3 tools/verify-mtree.py "$t/bad_esc.mtree" >"$t/out3" 2>&1; then fail "bad #XX must fail"; fi
+
+# duplicate normalized path
+bad_dup=$(python3 - <<'PY'
+sha='d'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'./usr/bin/foo time=1.0 size=2 sha256digest={sha}')
+print(f'./usr/bin/foo time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_dup.mtree" "$bad_dup"
+if python3 tools/verify-mtree.py "$t/bad_dup.mtree" >"$t/out4" 2>&1; then fail "duplicate path must fail"; fi
+grep -c "duplicate normalized path" "$t/out4" >/dev/null || { cat "$t/out4" >&2; fail "duplicate reason missing"; }
+
+# unknown attribute on non-critical => PARTIAL, not FAIL
+bad_unknown=$(python3 - <<'PY'
+sha='e'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'./usr/bin/foo time=1.0 size=2 sha256digest={sha} xattr=foo')
+PY
+)
+make_mtree "$t/bad_unknown.mtree" "$bad_unknown"
+python3 tools/verify-mtree.py "$t/bad_unknown.mtree" >"$t/out5" 2>&1 || { cat "$t/out5" >&2; fail "unknown attr on non-critical should pass as partial"; }
+grep -c "PARTIAL" "$t/out5" >/dev/null || fail "partial note missing"
+grep -c "ok: verification passed" "$t/out5" >/dev/null || fail "should pass with partial"
+
+# unknown attribute on critical => FAIL
+if python3 tools/verify-mtree.py "$t/bad_unknown.mtree" --critical-list <(printf './usr/bin/foo\n') >"$t/out6" 2>&1; then fail "unknown attr on critical must fail"; fi
+
+# path traversal rejected
+bad_trav=$(python3 - <<'PY'
+sha='f'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'./../etc/passwd time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_trav.mtree" "$bad_trav"
+if python3 tools/verify-mtree.py "$t/bad_trav.mtree" >"$t/out7" 2>&1; then fail "path traversal must fail"; fi
+
+# uname/gname are known ALPM mtree attrs (no partial/FAIL)
+good_ug=$(python3 - <<'PY'
+sha='1'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644 uname=root gname=root')
+print(f'./usr/bin/foo time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/good_ug.mtree" "$good_ug"
+python3 tools/verify-mtree.py "$t/good_ug.mtree" >"$t/out8" 2>&1 || { cat "$t/out8" >&2; fail "uname/gname should be accepted"; }
+grep -c "PARTIAL" "$t/out8" >/dev/null && { cat "$t/out8" >&2; fail "uname/gname should not be partial"; }
+grep -c "ok: verification passed" "$t/out8" >/dev/null || fail "uname/gname pass marker missing"
+
+# root '.' must be dir
+bad_root=$(python3 - <<'PY'
+sha='2'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'. time=1.0 size=0 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_root.mtree" "$bad_root"
+if python3 tools/verify-mtree.py "$t/bad_root.mtree" >"$t/out9" 2>&1; then fail "root '.' as file must fail"; fi
+grep -c "root entry '.' must be type=dir" "$t/out9" >/dev/null || { cat "$t/out9" >&2; fail "root type reason missing"; }
+
+# trailing slash on non-dir must fail
+bad_slash=$(python3 - <<'PY'
+sha='3'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=644')
+print(f'./usr/bin/foo/ time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_slash.mtree" "$bad_slash"
+if python3 tools/verify-mtree.py "$t/bad_slash.mtree" >"$t/out10" 2>&1; then fail "trailing slash on non-dir must fail"; fi
+grep -c "trailing slash on non-dir" "$t/out10" >/dev/null || { cat "$t/out10" >&2; fail "trailing slash reason missing"; }
+
+# invalid mode (too many digits / not 3-4 octal)
+bad_mode=$(python3 - <<'PY'
+sha='4'*64
+print('#mtree')
+print('/set type=file uid=0 gid=0 mode=64400')
+print(f'./usr/bin/foo time=1.0 size=2 sha256digest={sha}')
+PY
+)
+make_mtree "$t/bad_mode.mtree" "$bad_mode"
+if python3 tools/verify-mtree.py "$t/bad_mode.mtree" >"$t/out11" 2>&1; then fail "mode with 5 digits must fail"; fi
+grep -c "invalid mode" "$t/out11" >/dev/null || { cat "$t/out11" >&2; fail "invalid mode reason missing"; }
+
+pass "verify-mtree validates order, #XX, /set-/unset, paths/types/digests and partial status"

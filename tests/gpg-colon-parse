@@ -1,0 +1,108 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# S1-ter R1: narrow gpg colon parser (primary fpr extraction) is fail-closed.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+fail() { echo "not ok - $*" >&2; exit 1; }
+pass() { echo "ok - $*"; }
+
+# shellcheck source=tools/lib/gpg-colon.sh
+source tools/lib/gpg-colon.sh
+
+expect_ok() {
+  local name=$1 input=$2 want=$3 got
+  got=$(printf '%s' "$input" | gpg_primary_fpr_from_colon) || fail "$name: expected success"
+  [[ $got == "$want" ]] || fail "$name: got $got want $want"
+}
+expect_fail() {
+  local name=$1 input=$2
+  if got=$(printf '%s' "$input" | gpg_primary_fpr_from_colon 2>/dev/null); then
+    fail "$name: expected failure, got $got"
+  fi
+}
+
+good_pub="pub:-:255:22:68B3537F39A313B3:0:0:::-:::scESC:::+:::23::0:"
+good_fpr="fpr:::::::::68B3537F39A313B3E574D06777193F152BDBE6A6:"
+sub="sub:-:255:18:DEADBEEFDEADBEEF:0:0:::::e:::+:::23:"
+sub_fpr="fpr:::::::::1111111111111111111111111111111111111111:"
+uid="uid:-::::0::AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA::User <u@example.org>::::::::::0:"
+
+expect_ok "primary pub+fpr" "$good_pub
+$good_fpr
+" "68B3537F39A313B3E574D06777193F152BDBE6A6"
+
+expect_ok "primary with uid and sub" "$good_pub
+$good_fpr
+$uid
+$sub
+$sub_fpr
+" "68B3537F39A313B3E574D06777193F152BDBE6A6"
+
+expect_fail "missing fpr" "$good_pub
+$uid
+"
+expect_fail "fpr before pub" "$good_fpr
+$good_pub
+"
+expect_fail "sub before primary fpr" "$good_pub
+$sub
+$sub_fpr
+$good_fpr
+"
+expect_fail "multiple pub blocks" "$good_pub
+$good_fpr
+pub:-:255:22:AAAAAAAAAAAAAAAA:0:0:::-:::scESC:::+:::23::0:
+fpr:::::::::AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:
+"
+expect_fail "duplicate fpr for primary" "$good_pub
+$good_fpr
+$good_fpr
+"
+expect_fail "bad fpr length" "$good_pub
+fpr:::::::::68B3537F39A313B3:
+"
+expect_fail "non-hex fpr" "$good_pub
+fpr:::::::::ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ:
+"
+expect_fail "unknown record type" "$good_pub
+$good_fpr
+wat:foo
+"
+expect_fail "empty input" ""
+expect_fail "sub without fpr at eof" "$good_pub
+$good_fpr
+$sub
+"
+expect_ok "two subkeys" "$good_pub
+$good_fpr
+$uid
+$sub
+$sub_fpr
+sub:-:255:18:CAFEBABECAFEBABE:0:0:::::e:::+:::23:
+fpr:::::::::2222222222222222222222222222222222222222:
+" "68B3537F39A313B3E574D06777193F152BDBE6A6"
+expect_ok "lowercase fpr normalized" "pub:-:255:22:68B3537F39A313B3:0:0:::-:::scESC:::+:::23::0:
+fpr:::::::::68b3537f39a313b3e574d06777193f152bdbe6a6:
+" "68B3537F39A313B3E574D06777193F152BDBE6A6"
+
+expect_fail "revocation on primary is rejected" "$good_pub
+$good_fpr
+$uid
+rev:::::::::
+"
+
+expect_fail "revocation on subkey is rejected" "$good_pub
+$good_fpr
+$uid
+$sub
+$sub_fpr
+rev:::::::::
+"
+
+expect_fail "revocation before primary fpr is rejected" "$good_pub
+rev:::::::::
+$good_fpr
+"
+
+pass "gpg colon parser rejects ambiguous structures and extracts pinned primary fpr"
+
