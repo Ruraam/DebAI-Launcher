@@ -28,7 +28,7 @@ new file mode 100644
 index 000000000..79e256e46
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
-@@ -0,0 +1,529 @@
+@@ -0,0 +1,531 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/fs.h>
 +#include <linux/idr.h>
@@ -52,6 +52,7 @@ index 000000000..79e256e46
 +#define DEBWL_MAX_EVENTS 8
 +#define DEBWL_MAX_SLOT (64ULL << 20)
 +#define DEBWL_TIMEOUT HZ
++#define DEBWL_STATUS_EMPTY 7
 +
 +struct debwl_sg {
 +	__u64 gpa;
@@ -181,7 +182,8 @@ index 000000000..79e256e46
 +	if (!msg)
 +		return -ENOMEM;
 +	memcpy(msg, hdr, sizeof(*hdr));
-+	memcpy(msg + 1, sg, sg_count * sizeof(*sg));
++	if (sg_count)
++		memcpy(msg + 1, sg, sg_count * sizeof(*sg));
 +	hdr->seq = ++d->seq;
 +	msg->seq = hdr->seq;
 +
@@ -382,7 +384,7 @@ index 000000000..79e256e46
 +		hdr.version = DEBWL_VERSION;
 +		hdr.cmd = DEBAI_WL_CMD_RELEASE_WAIT;
 +		ret = debwl_send_locked(d, &hdr, NULL, 0, &done, &latency);
-+		if (!ret && done.status == 7)
++		if (!ret && done.status == DEBWL_STATUS_EMPTY)
 +			ret = -EAGAIN;
 +		else if (!ret && done.status != 0)
 +			ret = -EIO;
