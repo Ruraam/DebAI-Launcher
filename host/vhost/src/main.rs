@@ -138,7 +138,7 @@ impl Control {
 struct Release { slot: u32, frame_seq: u64 }
 
 fn parse_release_line(line: &[u8]) -> Option<Release> {
-    let line = line.strip_suffix(b"\\r").unwrap_or(line);
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
     let text = std::str::from_utf8(line).ok()?;
     let fields: Vec<&str> = text.split_ascii_whitespace().collect();
     if fields.len() != 3 || fields[0] != "release2" { return None; }
@@ -160,7 +160,7 @@ fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release
             Err(_) => break,
         };
         for byte in &chunk[..count] {
-            if *byte == b'\\n' {
+            if *byte == b'\n' {
                 if !discarding {
                     if let Some(release) = parse_release_line(&line) {
                         let mut pending = queue.lock().unwrap();
