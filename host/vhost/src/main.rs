@@ -331,6 +331,10 @@ impl Backend {
             self.stats.rejects += 1;
             return Done::new(STATUS_CMD, hdr.seq);
         }
+        if self.slots.get(&hdr.slot).copied().unwrap_or(0) != 0 {
+            self.stats.rejects += 1;
+            return Done::new(STATUS_SLOT, hdr.seq);
+        }
         let contiguous = ranges
             .iter()
             .enumerate()
