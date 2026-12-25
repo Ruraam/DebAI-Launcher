@@ -76,6 +76,9 @@ index 000000000..79e256e46
 +	__u64 seq;
 +	__u64 hash;
 +	__u64 bytes;
++	__u32 slot;
++	__u32 pad;
++	__u64 frame_seq;
 +};
 +
 +struct debwl_slot {
@@ -254,6 +257,7 @@ index 000000000..79e256e46
 +	void __user *ptr = (void __user *)arg;
 +	struct debai_wl_slot req;
 +	struct debai_wl_send send;
++	struct debai_wl_release release;
 +	struct debwl_slot *slot;
 +	struct debwl_done done;
 +	struct debwl_hdr hdr;
@@ -368,6 +372,44 @@ index 000000000..79e256e46
 +				ret = -EFAULT;
 +			d->stats.bytes += done.bytes;
 +		}
++		mutex_unlock(&d->ioctl_lock);
++		return ret;
++
++	case DEBAI_WL_IOC_WAIT_RELEASE:
++		mutex_lock(&d->ioctl_lock);
++		memset(&hdr, 0, sizeof(hdr));
++		hdr.magic = DEBWL_MSG_MAGIC;
++		hdr.version = DEBWL_VERSION;
++		hdr.cmd = DEBAI_WL_CMD_RELEASE_WAIT;
++		ret = debwl_send_locked(d, &hdr, NULL, 0, &done, &latency);
++		if (!ret && done.status == 7)
++			ret = -EAGAIN;
++		else if (!ret && done.status != 0)
++			ret = -EIO;
++		if (!ret) {
++			release.slot = done.slot;
++			release.frame_seq = done.frame_seq;
++			if (copy_to_user(ptr, &release, sizeof(release)))
++				ret = -EFAULT;
++		}
++		mutex_unlock(&d->ioctl_lock);
++		return ret;
++
++	case DEBAI_WL_IOC_ACK_RELEASE:
++		if (copy_from_user(&release, ptr, sizeof(release)))
++			return -EFAULT;
++		if (release.slot >= DEBAI_WL_MAX_SLOTS || !release.frame_seq)
++			return -EINVAL;
++		mutex_lock(&d->ioctl_lock);
++		memset(&hdr, 0, sizeof(hdr));
++		hdr.magic = DEBWL_MSG_MAGIC;
++		hdr.version = DEBWL_VERSION;
++		hdr.cmd = DEBAI_WL_CMD_RELEASE_ACK;
++		hdr.slot = release.slot;
++		hdr.seed = release.frame_seq;
++		ret = debwl_send_locked(d, &hdr, NULL, 0, &done, &latency);
++		if (!ret && done.status != 0)
++			ret = -ESTALE;
 +		mutex_unlock(&d->ioctl_lock);
 +		return ret;
 +
@@ -545,6 +587,8 @@ index 000000000..704479db4
 +	DEBAI_WL_CMD_READ = 0,
 +	DEBAI_WL_CMD_WRITE = 1,
 +	DEBAI_WL_CMD_DESTROY = 2,
++	DEBAI_WL_CMD_RELEASE_WAIT = 3,
++	DEBAI_WL_CMD_RELEASE_ACK = 4,
 +};
 +
 +struct debai_wl_send {
@@ -561,6 +605,12 @@ index 000000000..704479db4
 +	__u32 pad;
 +};
 +
++struct debai_wl_release {
++	__u32 slot;
++	__u32 pad;
++	__u64 frame_seq;
++};
++
 +struct debai_wl_stats {
 +	__u64 slots;
 +	__u64 sends;
@@ -573,5 +623,7 @@ index 000000000..704479db4
 +#define DEBAI_WL_IOC_DESTROY _IOW('W', 2, struct debai_wl_slot)
 +#define DEBAI_WL_IOC_SEND _IOWR('W', 3, struct debai_wl_send)
 +#define DEBAI_WL_IOC_STATS _IOR('W', 4, struct debai_wl_stats)
++#define DEBAI_WL_IOC_WAIT_RELEASE _IOR('W', 5, struct debai_wl_release)
++#define DEBAI_WL_IOC_ACK_RELEASE _IOW('W', 6, struct debai_wl_release)
 +
 +#endif
