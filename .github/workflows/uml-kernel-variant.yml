@@ -145,12 +145,12 @@ jobs:
             llvm-readelf -h "$binary" | grep -q "Type:.*EXEC" || { echo "$binary is not ET_EXEC"; exit 1; }
             if llvm-readelf -l "$binary" | grep -q INTERP; then echo "$binary has PT_INTERP"; exit 1; fi
             if llvm-readelf -d "$binary" 2>/dev/null | grep -q NEEDED; then echo "$binary has dynamic dependencies"; exit 1; fi
-            for align in $(llvm-readelf -l "$binary" | awk '$1 == "LOAD" { print $NF }'); do
+            for align in $(llvm-readelf -lW "$binary" | awk '$1 == "LOAD" { print $NF }'); do
               [ "$((align))" -ge 16384 ] || { echo "$binary LOAD alignment below 16 KiB: $align"; exit 1; }
             done
           done
           cp .config ../uml-build-$VARIANT.config
-          sha256sum ../libuml.so ../libumlstub.so > ../uml-binaries-$VARIANT.sha256
+          (cd .. && sha256sum libuml.so libumlstub.so > uml-binaries-$VARIANT.sha256)
           {
             echo "variant: $VARIANT"
             echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
