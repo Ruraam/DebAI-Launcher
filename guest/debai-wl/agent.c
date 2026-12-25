@@ -1226,16 +1226,14 @@ int main(int argc, char **argv) {
     logmsg("agent listening on %s keymap=%s capture=%s", path, keymap_path, capture_path ? capture_path : "off");
     while (running) {
         tx_poll_release();
-        struct pollfd fds[MAX_CLIENTS + 2];
+        struct pollfd fds[MAX_CLIENTS + 1];
         fds[0].fd = listen_fd;
         fds[0].events = POLLIN;
-        fds[1].fd = 0;
-        fds[1].events = POLLIN;
         for (int i = 0; i < nclients; i++) {
-            fds[i + 2].fd = clients[i].fd;
-            fds[i + 2].events = POLLIN;
+            fds[i + 1].fd = clients[i].fd;
+            fds[i + 1].events = POLLIN;
         }
-        int n = poll(fds, (nfds_t)(nclients + 2), 5);
+        int n = poll(fds, (nfds_t)(nclients + 1), 5);
         if (n < 0 && errno != EINTR) break;
         if (n <= 0) continue;
         if (fds[0].revents & POLLIN) {
@@ -1250,35 +1248,8 @@ int main(int argc, char **argv) {
                 close(fd);
             }
         }
-        if (fds[1].revents & POLLIN) {
-            char line[256];
-            if (fgets(line, sizeof(line), stdin)) {
-                size_t n = strlen(line);
-                while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
-                if (strncmp(line, "type ", 5) == 0) {
-                    type_text(line + 5);
-                } else if (strncmp(line, "key ", 4) == 0) {
-                    unsigned code;
-                    int press;
-                    if (sscanf(line + 4, "%u %d", &code, &press) == 2) key_event(code, press != 0);
-                } else if (strncmp(line, "motion ", 7) == 0) {                } else if (strncmp(line, "motion ", 7) == 0) {
-                    int x, y;
-                    if (sscanf(line + 7, "%d %d", &x, &y) == 2) pointer_motion(x, y);
-                } else if (strncmp(line, "button ", 7) == 0) {
-                    unsigned button;
-                    int press;
-                    if (sscanf(line + 7, "%u %d", &button, &press) == 2) pointer_button(button, press != 0);
-                } else if (strncmp(line, "axis ", 5) == 0) {
-                    unsigned axis;
-                    int value;
-                    if (sscanf(line + 5, "%u %d", &axis, &value) == 2) pointer_axis(axis, value);
-                } else {
-                    type_text(line);
-                }
-            }
-        }
         for (int i = nclients - 1; i >= 0; i--) {
-            if (fds[i + 2].revents & (POLLIN | POLLHUP | POLLERR)) {
+            if (fds[i + 1].revents & (POLLIN | POLLHUP | POLLERR)) {
                 if (client_read(&clients[i]) < 0) client_close(&clients[i]);
             }
         }
