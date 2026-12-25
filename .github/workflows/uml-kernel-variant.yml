@@ -121,20 +121,36 @@ jobs:
           esac
           for o in STATIC_LINK LD_SCRIPT_STATIC UML_NET_VECTOR IPV6; do check "$o"; done
 
-      - name: Build bionic kernel
+      - name: Build Android UML kernel and stub
         working-directory: kernel
         env:
           NDK: ${{ env.NDK }}
-        run: make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
-
-      - name: Record provenance
-        working-directory: kernel
         run: |
-          file linux
-          llvm-strip linux || strip linux || true
-          readelf -h linux | grep -q "Type:.*EXEC" || { echo "kernel is not ET_EXEC"; exit 1; }
-          if readelf -l linux | grep -q INTERP; then echo "kernel has PT_INTERP"; exit 1; fi
-          if readelf -d linux 2>/dev/null | grep -q NEEDED; then echo "kernel has dynamic dependencies"; exit 1; fi
+          sed -i 's/-Wl,-n -Wl,--no-rosegment -static/-Wl,--no-rosegment -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -static/' arch/um/kernel/skas/Makefile
+          grep -q 'max-page-size=16384' arch/um/kernel/skas/Makefile
+          make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 CC="$RUNNER_TEMP/clang-no-pie" HOSTCC=clang HOSTCXX=clang++ KBUILD_LDFLAGS="-z norelro" -j"$(nproc)"
+          find . -maxdepth 8 -name stub_exe -type f -print -exec cp {} ../libumlstub.so \;
+          test -s linux
+          test -s ../libumlstub.so
+          cp linux ../libuml.so
+
+      - name: Verify Android UML binaries and record provenance
+        working-directory: kernel
+        env:
+          NDK: ${{ env.NDK }}
+        run: |
+          for binary in ../libuml.so ../libumlstub.so; do
+            file "$binary"
+            llvm-strip "$binary" || true
+            llvm-readelf -h "$binary" | grep -q "Type:.*EXEC" || { echo "$binary is not ET_EXEC"; exit 1; }
+            if llvm-readelf -l "$binary" | grep -q INTERP; then echo "$binary has PT_INTERP"; exit 1; fi
+            if llvm-readelf -d "$binary" 2>/dev/null | grep -q NEEDED; then echo "$binary has dynamic dependencies"; exit 1; fi
+            for align in $(llvm-readelf -l "$binary" | awk '$1 == "LOAD" { print $NF }'); do
+              [ "$((align))" -ge 16384 ] || { echo "$binary LOAD alignment below 16 KiB: $align"; exit 1; }
+            done
+          done
+          cp .config ../uml-build-$VARIANT.config
+          sha256sum ../libuml.so ../libumlstub.so > ../uml-binaries-$VARIANT.sha256
           {
             echo "variant: $VARIANT"
             echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
@@ -143,8 +159,9 @@ jobs:
             case "$VARIANT" in K1bis|K2|K3|K4|K5) patch=cpu-accounting-k1bis.patch ;; esac
             echo "patch: $(sha256sum ../launcher/patches/uml/$patch)"
             if [ "$VARIANT" = K5 ]; then echo "debai-wl-patch: $(sha256sum ../launcher/patches/uml/debai-wl-g1.patch)"; fi
-            echo "kernel: $(sha256sum linux)"
-            echo "kernel size: $(stat -c %s linux)"
+            cat ../uml-binaries-$VARIANT.sha256
+            echo "libuml.so size: $(stat -c %s ../libuml.so)"
+            echo "libumlstub.so size: $(stat -c %s ../libumlstub.so)"
             echo "config: $(sha256sum ../$VARIANT.config)"
             echo "--- toolchain"
             clang --version | head -1
@@ -153,18 +170,19 @@ jobs:
             "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang" --version | head -1
             echo "--- build parameters"
             echo "make ARCH=um SUBARCH=arm64 LLVM=1 CLANG_TARGET_FLAGS_arm64=aarch64-linux-android30 KBUILD_LDFLAGS=-z norelro"
+            echo "minimum_load_alignment=16384"
           } > ../provenance-$VARIANT.txt
           cat ../provenance-$VARIANT.txt
-          cp .config ../uml-build-$VARIANT.config
 
       - name: Upload kernel variant
         uses: actions/upload-artifact@v4
         with:
           name: uml-kernel-${{ env.VARIANT }}
           path: |
-            kernel/linux
+            libuml.so
+            libumlstub.so
+            uml-binaries-${{ env.VARIANT }}.sha256
             ${{ env.VARIANT }}.config
             uml-build-${{ env.VARIANT }}.config
             provenance-${{ env.VARIANT }}.txt
-            config-K0-K1.diff
           if-no-files-found: error
