@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: K0, K1, K2, K3 or K4
+        description: K0, K1, K2, K3, K4 or K5
         required: true
         default: K1
   push:
     branches:
       - feat/linux-runtime-experimental
+      - feat/debai-direct-spike
     paths:
       - .github/workflows/uml-kernel-variant.yml
       - scripts/uml-kernel-variant.sh
@@ -25,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      VARIANT: ${{ inputs.variant || 'K2' }}
+      VARIANT: ${{ inputs.variant || (github.event_name == 'push' && 'K5') || 'K2' }}
     steps:
       - name: Checkout pinned linux-um-arm64
         uses: actions/checkout@v4
@@ -105,13 +106,14 @@ jobs:
               grep -q "set_in_guest_user(1)" arch/um/os-Linux/skas/process.c
               grep -q "void set_in_guest_user" arch/um/kernel/skas/process.c
               ;;
-            K2|K3|K4)
+            K2|K3|K4|K5)
               for o in NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS CGROUPS SECCOMP SECCOMP_FILTER FUSE_FS SQUASHFS SQUASHFS_XATTR SQUASHFS_ZLIB SQUASHFS_ZSTD SQUASHFS_XZ SQUASHFS_LZ4 SQUASHFS_LZO OVERLAY_FS BLK_DEV_LOOP MEMCG CGROUP_PIDS; do check "$o"; done
               ;;
           esac
           case "$VARIANT" in
             K3) check SMP; check CPUSETS; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; }; ! grep -q "^CONFIG_UML_TIME_TRAVEL_SUPPORT=y" .config || { echo "time travel must be off under SMP"; exit 1; } ;;
             K4) check SMP; check CPUSETS; check PREEMPT; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; }; ! grep -q "^CONFIG_PREEMPT_VOLUNTARY=y" .config || { echo "PREEMPT_VOLUNTARY survived"; exit 1; }; ! grep -q "^CONFIG_UML_TIME_TRAVEL_SUPPORT=y" .config || { echo "time travel must be off under SMP"; exit 1; } ;;
+            K5) check SMP; check CPUSETS; check VIRTIO; check VIRTIO_UML; check VIRTIO_DEBAI_WL; grep -q "^CONFIG_NR_CPUS=4$" .config || { echo "NR_CPUS is not 4"; exit 1; }; grep -q "#define VIRTIO_ID_DEBAI_WL 0xDEBA1001" include/uapi/linux/debai_wl.h || { echo "DebAI VirtIO ID missing"; exit 1; }; test -s drivers/virtio/virtio_debai_wl.c || { echo "DebAI VirtIO driver missing"; exit 1; }; ! grep -q "^CONFIG_UML_TIME_TRAVEL_SUPPORT=y" .config || { echo "time travel must be off under SMP"; exit 1; } ;;
           esac
           grep -q "^CONFIG_HZ=100$" .config || { echo "HZ is not 100"; exit 1; }
           case "$VARIANT" in
@@ -138,8 +140,9 @@ jobs:
             echo "source: zalexdev/linux-um-arm64 32e5e10b81d8882bdaf77b71e4106a941840c750"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             patch=cpu-accounting.patch
-            case "$VARIANT" in K1bis|K2|K3|K4) patch=cpu-accounting-k1bis.patch ;; esac
+            case "$VARIANT" in K1bis|K2|K3|K4|K5) patch=cpu-accounting-k1bis.patch ;; esac
             echo "patch: $(sha256sum ../launcher/patches/uml/$patch)"
+            if [ "$VARIANT" = K5 ]; then echo "debai-wl-patch: $(sha256sum ../launcher/patches/uml/debai-wl-g1.patch)"; fi
             echo "kernel: $(sha256sum linux)"
             echo "kernel size: $(stat -c %s linux)"
             echo "config: $(sha256sum ../$VARIANT.config)"
