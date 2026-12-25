@@ -323,6 +323,7 @@ impl Backend {
         }
         if hdr.cmd == CMD_DESTROY {
             self.slots.remove(&hdr.slot);
+            self.delivered_releases.remove(&hdr.slot);
             return Done::new(STATUS_OK, hdr.seq);
         }
         if hdr.cmd != CMD_READ && hdr.cmd != CMD_WRITE {
