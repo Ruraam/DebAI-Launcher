@@ -137,6 +137,17 @@ impl Control {
 #[derive(Clone, Copy)]
 struct Release { slot: u32, frame_seq: u64 }
 
+fn parse_release_line(line: &[u8]) -> Option<Release> {
+    let line = line.strip_suffix(b"\\r").unwrap_or(line);
+    let text = std::str::from_utf8(line).ok()?;
+    let fields: Vec<&str> = text.split_ascii_whitespace().collect();
+    if fields.len() != 3 || fields[0] != "release2" { return None; }
+    let slot = fields[1].parse::<u32>().ok()?;
+    let frame_seq = fields[2].parse::<u64>().ok()?;
+    if slot >= 64 || frame_seq == 0 { return None; }
+    Some(Release { slot, frame_seq })
+}
+
 fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>) {
     let mut chunk = [0u8; 256];
     let mut line = Vec::with_capacity(128);
@@ -151,19 +162,9 @@ fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release
         for byte in &chunk[..count] {
             if *byte == b'\\n' {
                 if !discarding {
-                    if line.last() == Some(&b'\\r') { line.pop(); }
-                    if let Ok(text) = std::str::from_utf8(&line) {
-                        let fields: Vec<&str> = text.split_ascii_whitespace().collect();
-                        if fields.len() == 3 && fields[0] == "release2" {
-                            if let (Ok(slot), Ok(frame_seq)) = (fields[1].parse::<u32>(), fields[2].parse::<u64>()) {
-                                if slot < 64 && frame_seq != 0 {
-                                    let mut pending = queue.lock().unwrap();
-                                    if pending.len() < MAX_PENDING_RELEASES {
-                                        pending.push_back(Release { slot, frame_seq });
-                                    }
-                                }
-                            }
-                        }
+                    if let Some(release) = parse_release_line(&line) {
+                        let mut pending = queue.lock().unwrap();
+                        if pending.len() < MAX_PENDING_RELEASES { pending.push_back(release); }
                     }
                 }
                 line.clear();
@@ -561,4 +562,60 @@ fn main() -> io::Result<()> {
         VhostUserDaemon::new("debai-wl".to_string(), backend, mem).map_err(|e| io::Error::other(e.to_string()))?;
     eprintln!("debai-wl: listening on {path}");
     daemon.serve(&path).map_err(|e| io::Error::other(e.to_string()))
+}
+
+#[cfg(test)]
+mod release_tests {
+    use super::*;
+
+    fn request(cmd: u32, slot: u32, seed: u64, seq: u64) -> Vec<u8> {
+        let mut b = vec![0u8; Hdr::SIZE];
+        b[0..4].copy_from_slice(&MAGIC.to_ne_bytes());
+        b[4..8].copy_from_slice(&VERSION.to_ne_bytes());
+        b[8..12].copy_from_slice(&cmd.to_ne_bytes());
+        b[16..20].copy_from_slice(&slot.to_ne_bytes());
+        b[32..40].copy_from_slice(&seed.to_ne_bytes());
+        b[40..48].copy_from_slice(&seq.to_ne_bytes());
+        b
+    }
+
+    #[test]
+    fn parses_only_bounded_versioned_release_identity() {
+        assert_eq!(parse_release_line(b"release2 7 42"), Some(Release { slot: 7, frame_seq: 42 }));
+        assert_eq!(parse_release_line(b"release2 64 42"), None);
+        assert_eq!(parse_release_line(b"release2 7 0"), None);
+        assert_eq!(parse_release_line(b"release 7 42"), None);
+        assert_eq!(parse_release_line(b"release2 7 nope"), None);
+    }
+
+    #[test]
+    fn matching_release_requires_wait_then_ack() {
+        let queue = Arc::new(Mutex::new(VecDeque::from([Release { slot: 7, frame_seq: 42 }])));
+        let mut backend = Backend::new(queue);
+        backend.slots.insert(7, 42);
+
+        let event = backend.handle_msg(&request(CMD_RELEASE_WAIT, 0, 0, 100));
+        assert_eq!(event.status, STATUS_OK);
+        assert_eq!(event.slot, 7);
+        assert_eq!(event.frame_seq, 42);
+        assert_eq!(backend.delivered_releases.get(&7), Some(&42));
+
+        let ack = backend.handle_msg(&request(CMD_RELEASE_ACK, 7, 42, 101));
+        assert_eq!(ack.status, STATUS_OK);
+        assert_eq!(backend.slots.get(&7), Some(&0));
+        assert!(!backend.delivered_releases.contains_key(&7));
+
+        let duplicate = backend.handle_msg(&request(CMD_RELEASE_ACK, 7, 42, 102));
+        assert_eq!(duplicate.status, STATUS_SLOT);
+    }
+
+    #[test]
+    fn stale_release_is_discarded_without_releasing_current_frame() {
+        let queue = Arc::new(Mutex::new(VecDeque::from([Release { slot: 7, frame_seq: 41 }])));
+        let mut backend = Backend::new(queue);
+        backend.slots.insert(7, 42);
+        let event = backend.handle_msg(&request(CMD_RELEASE_WAIT, 0, 0, 100));
+        assert_eq!(event.status, STATUS_EMPTY);
+        assert_eq!(backend.slots.get(&7), Some(&42));
+    }
 }
