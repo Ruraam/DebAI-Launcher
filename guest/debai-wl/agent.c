@@ -303,6 +303,7 @@ static uint64_t fnv(const uint8_t *p, size_t n) {
 struct tx_slot {
     int live;
     int busy;
+    uint64_t frame_seq;
     struct debai_wl_slot desc;
     uint8_t *map;
     size_t map_size;
@@ -424,14 +425,49 @@ static void tx_union(struct tx_slot *s, int32_t x0, int32_t y0, int32_t x1, int3
     if (y1 > s->y1) s->y1 = y1;
 }
 
-static void tx_release(uint32_t id) {
+static int tx_release(uint32_t id, uint64_t frame_seq) {
     for (int i = 0; i < TX_SLOTS; i++) {
-        if (!tx.slots[i].live || tx.slots[i].desc.id != id) continue;
-        if (!tx.slots[i].busy) return;
-        tx.slots[i].busy = 0;
-        logmsg("transport: slot %u released by the compositor", id);
+        struct tx_slot *s = &tx.slots[i];
+        if (!s->live || s->desc.id != id) continue;
+        if (!s->busy || s->frame_seq != frame_seq) return -1;
+        s->busy = 0;
+        s->frame_seq = 0;
+        logmsg("transport: slot %u frame %llu released", id, (unsigned long long)frame_seq);
+        return 0;
+    }
+    return -1;
+}
+
+static void tx_poll_release(void) {
+    if (tx.fd < 0) return;
+    struct debai_wl_release release = {0};
+    if (ioctl(tx.fd, DEBAI_WL_IOC_WAIT_RELEASE, &release) < 0) {
+        if (errno != EAGAIN && errno != EINTR && errno != ENODEV)
+            logmsg("transport: wait release: %s", strerror(errno));
         return;
     }
+    int valid = 0;
+    for (int i = 0; i < TX_SLOTS; i++) {
+        struct tx_slot *s = &tx.slots[i];
+        if (s->live && s->desc.id == release.slot && s->busy
+                && s->frame_seq == release.frame_seq) {
+            valid = 1;
+            break;
+        }
+    }
+    if (!valid) {
+        logmsg("transport: stale release slot=%u seq=%llu", release.slot,
+               (unsigned long long)release.frame_seq);
+        return;
+    }
+    if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release) < 0) {
+        logmsg("transport: acknowledge release slot=%u seq=%llu: %s", release.slot,
+               (unsigned long long)release.frame_seq, strerror(errno));
+        return;
+    }
+    if (tx_release(release.slot, release.frame_seq) < 0)
+        logmsg("transport: release raced with slot state slot=%u seq=%llu", release.slot,
+               (unsigned long long)release.frame_seq);
 }
 
 static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stride,
@@ -511,6 +547,7 @@ static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stri
            (unsigned long long)msg.latency_ns, (unsigned long long)elapsed);
     s->valid = 1;
     s->busy = 1;
+    s->frame_seq = msg.seq;
     s->x0 = s->y0 = s->x1 = s->y1 = 0;
     for (int i = 0; i < TX_SLOTS; i++)
         if (&tx.slots[i] != s) tx_union(&tx.slots[i], dx0, dy0, dx1, dy1);
@@ -1188,6 +1225,7 @@ int main(int argc, char **argv) {
     }
     logmsg("agent listening on %s keymap=%s capture=%s", path, keymap_path, capture_path ? capture_path : "off");
     while (running) {
+        tx_poll_release();
         struct pollfd fds[MAX_CLIENTS + 2];
         fds[0].fd = listen_fd;
         fds[0].events = POLLIN;
@@ -1197,7 +1235,7 @@ int main(int argc, char **argv) {
             fds[i + 2].fd = clients[i].fd;
             fds[i + 2].events = POLLIN;
         }
-        int n = poll(fds, (nfds_t)(nclients + 2), 1000);
+        int n = poll(fds, (nfds_t)(nclients + 2), 5);
         if (n < 0 && errno != EINTR) break;
         if (n <= 0) continue;
         if (fds[0].revents & POLLIN) {
@@ -1223,10 +1261,7 @@ int main(int argc, char **argv) {
                     unsigned code;
                     int press;
                     if (sscanf(line + 4, "%u %d", &code, &press) == 2) key_event(code, press != 0);
-                } else if (strncmp(line, "release ", 8) == 0) {
-                    unsigned id;
-                    if (sscanf(line + 8, "%u", &id) == 1) tx_release(id);
-                } else if (strncmp(line, "motion ", 7) == 0) {
+                } else if (strncmp(line, "motion ", 7) == 0) {                } else if (strncmp(line, "motion ", 7) == 0) {
                     int x, y;
                     if (sscanf(line + 7, "%d %d", &x, &y) == 2) pointer_motion(x, y);
                 } else if (strncmp(line, "button ", 7) == 0) {
