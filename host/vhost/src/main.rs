@@ -1,6 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::io;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{Read, Write};
 use std::mem::size_of;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -137,34 +137,56 @@ impl Control {
 #[derive(Clone, Copy)]
 struct Release { slot: u32, frame_seq: u64 }
 
-fn read_release_stream(stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>) {
-    let mut reader = BufReader::new(stream);
+fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>) {
+    let mut chunk = [0u8; 256];
+    let mut line = Vec::with_capacity(128);
+    let mut discarding = false;
     loop {
-        let mut line = String::new();
-        match reader.read_line(&mut line) {
+        let count = match stream.read(&mut chunk) {
             Ok(0) => break,
-            Ok(n) if n <= 128 => {
-                let fields: Vec<&str> = line.trim().split_ascii_whitespace().collect();
-                if fields.len() != 3 || fields[0] != "release2" { continue; }
-                let slot = match fields[1].parse::<u32>() { Ok(v) if v < 64 => v, _ => continue };
-                let frame_seq = match fields[2].parse::<u64>() { Ok(v) if v != 0 => v, _ => continue };
-                let mut pending = queue.lock().unwrap();
-                if pending.len() < MAX_PENDING_RELEASES {
-                    pending.push_back(Release { slot, frame_seq });
-                }
-            }
-            Ok(_) => break,
+            Ok(n) => n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(_) => break,
+        };
+        for byte in &chunk[..count] {
+            if *byte == b'\\n' {
+                if !discarding {
+                    if line.last() == Some(&b'\\r') { line.pop(); }
+                    if let Ok(text) = std::str::from_utf8(&line) {
+                        let fields: Vec<&str> = text.split_ascii_whitespace().collect();
+                        if fields.len() == 3 && fields[0] == "release2" {
+                            if let (Ok(slot), Ok(frame_seq)) = (fields[1].parse::<u32>(), fields[2].parse::<u64>()) {
+                                if slot < 64 && frame_seq != 0 {
+                                    let mut pending = queue.lock().unwrap();
+                                    if pending.len() < MAX_PENDING_RELEASES {
+                                        pending.push_back(Release { slot, frame_seq });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                line.clear();
+                discarding = false;
+            } else if !discarding {
+                if line.len() >= 128 {
+                    line.clear();
+                    discarding = true;
+                } else {
+                    line.push(*byte);
+                }
+            }
         }
     }
 }
+
 
 struct Backend {
     control: Option<Control>,
     release_queue: Arc<Mutex<VecDeque<Release>>>,
     mem: GuestMemoryAtomic<GuestMemoryMmap>,
     slots: HashMap<u32, u64>,
+    delivered_releases: HashMap<u32, u64>,
     stats: Stats,
     acked: u64,
     event_idx: bool,
@@ -193,6 +215,7 @@ impl Backend {
             release_queue,
             mem: GuestMemoryAtomic::new(Default::default()),
             slots: HashMap::new(),
+            delivered_releases: HashMap::new(),
             stats: Stats::default(),
             acked: 0,
             event_idx: false,
@@ -277,6 +300,7 @@ impl Backend {
             while let Some(release) = queue.pop_front() {
                 if self.slots.get(&release.slot).copied() == Some(release.frame_seq) {
                     let mut done = Done::new(STATUS_OK, hdr.seq);
+                    self.delivered_releases.insert(release.slot, release.frame_seq);
                     done.slot = release.slot;
                     done.frame_seq = release.frame_seq;
                     return done;
@@ -286,7 +310,8 @@ impl Backend {
         }
         if hdr.cmd == CMD_RELEASE_ACK {
             match self.slots.get_mut(&hdr.slot) {
-                Some(current) if *current == hdr.seed && hdr.seed != 0 => {
+                Some(current) if *current == hdr.seed && hdr.seed != 0
+                    && self.delivered_releases.remove(&hdr.slot) == Some(hdr.seed) => {
                     *current = 0;
                     return Done::new(STATUS_OK, hdr.seq);
                 }
