@@ -16,7 +16,7 @@ use vmm_sys_util::epoll::EventSet;
 
 const MAGIC: u32 = 0x314c_5742;
 const DONE_MAGIC: u32 = 0x314c_5744;
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const MAX_SG: u32 = 16384;
 const MAX_MSG: usize = 512 * 1024;
 const VIRTIO_F_VERSION_1: u64 = 1 << 32;
@@ -145,7 +145,7 @@ fn read_release_stream(stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>)
             Ok(0) => break,
             Ok(n) if n <= 128 => {
                 let fields: Vec<&str> = line.trim().split_ascii_whitespace().collect();
-                if fields.len() != 3 || fields[0] != "release" { continue; }
+                if fields.len() != 3 || fields[0] != "release2" { continue; }
                 let slot = match fields[1].parse::<u32>() { Ok(v) if v < 64 => v, _ => continue };
                 let frame_seq = match fields[2].parse::<u64>() { Ok(v) if v != 0 => v, _ => continue };
                 let mut pending = queue.lock().unwrap();
@@ -336,7 +336,7 @@ impl Backend {
         }
         if let Some(control) = self.control.as_mut() {
             let line = format!(
-                "slot {} {} {} {} {} {} {}\n",
+                "slot2 {} {} {} {} {} {} {}\n",
                 hdr.slot,
                 gpa0,
                 wanted,
