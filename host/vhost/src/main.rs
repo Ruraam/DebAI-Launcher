@@ -396,6 +396,7 @@ impl Backend {
             seq: hdr.seq,
             hash,
             bytes: wanted,
+            ..Default::default()
         }
     }
 
