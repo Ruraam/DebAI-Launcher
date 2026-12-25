@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::mem::size_of;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -32,6 +32,10 @@ const STATUS_CMD: u32 = 6;
 const CMD_READ: u32 = 0;
 const CMD_WRITE: u32 = 1;
 const CMD_DESTROY: u32 = 2;
+const CMD_RELEASE_WAIT: u32 = 3;
+const CMD_RELEASE_ACK: u32 = 4;
+const STATUS_EMPTY: u32 = 7;
+const MAX_PENDING_RELEASES: usize = 128;
 
 #[derive(Clone, Copy, Default)]
 struct Hdr {
@@ -74,6 +78,9 @@ struct Done {
     seq: u64,
     hash: u64,
     bytes: u64,
+    slot: u32,
+    pad: u32,
+    frame_seq: u64,
 }
 
 impl Done {
@@ -93,6 +100,9 @@ impl Done {
         b[8..16].copy_from_slice(&self.seq.to_ne_bytes());
         b[16..24].copy_from_slice(&self.hash.to_ne_bytes());
         b[24..32].copy_from_slice(&self.bytes.to_ne_bytes());
+        b[32..36].copy_from_slice(&self.slot.to_ne_bytes());
+        b[36..40].copy_from_slice(&self.pad.to_ne_bytes());
+        b[40..48].copy_from_slice(&self.frame_seq.to_ne_bytes());
         b
     }
 }
@@ -124,10 +134,37 @@ impl Control {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Release { slot: u32, frame_seq: u64 }
+
+fn read_release_stream(stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>) {
+    let mut reader = BufReader::new(stream);
+    loop {
+        let mut line = String::new();
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(n) if n <= 128 => {
+                let fields: Vec<&str> = line.trim().split_ascii_whitespace().collect();
+                if fields.len() != 3 || fields[0] != "release" { continue; }
+                let slot = match fields[1].parse::<u32>() { Ok(v) if v < 64 => v, _ => continue };
+                let frame_seq = match fields[2].parse::<u64>() { Ok(v) if v != 0 => v, _ => continue };
+                let mut pending = queue.lock().unwrap();
+                if pending.len() < MAX_PENDING_RELEASES {
+                    pending.push_back(Release { slot, frame_seq });
+                }
+            }
+            Ok(_) => break,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        }
+    }
+}
+
 struct Backend {
     control: Option<Control>,
+    release_queue: Arc<Mutex<VecDeque<Release>>>,
     mem: GuestMemoryAtomic<GuestMemoryMmap>,
-    slots: HashMap<u32, bool>,
+    slots: HashMap<u32, u64>,
     stats: Stats,
     acked: u64,
     event_idx: bool,
@@ -150,9 +187,10 @@ fn pattern(seed: u64, off: u64) -> u8 {
 }
 
 impl Backend {
-    fn new() -> Self {
+    fn new(release_queue: Arc<Mutex<VecDeque<Release>>>) -> Self {
         Backend {
             control: None,
+            release_queue,
             mem: GuestMemoryAtomic::new(Default::default()),
             slots: HashMap::new(),
             stats: Stats::default(),
@@ -234,6 +272,30 @@ impl Backend {
             self.stats.rejects += 1;
             return Done::new(STATUS_RANGE, hdr.seq);
         }
+        if hdr.cmd == CMD_RELEASE_WAIT {
+            let mut queue = self.release_queue.lock().unwrap();
+            while let Some(release) = queue.pop_front() {
+                if self.slots.get(&release.slot).copied() == Some(release.frame_seq) {
+                    let mut done = Done::new(STATUS_OK, hdr.seq);
+                    done.slot = release.slot;
+                    done.frame_seq = release.frame_seq;
+                    return done;
+                }
+            }
+            return Done::new(STATUS_EMPTY, hdr.seq);
+        }
+        if hdr.cmd == CMD_RELEASE_ACK {
+            match self.slots.get_mut(&hdr.slot) {
+                Some(current) if *current == hdr.seed && hdr.seed != 0 => {
+                    *current = 0;
+                    return Done::new(STATUS_OK, hdr.seq);
+                }
+                _ => {
+                    self.stats.rejects += 1;
+                    return Done::new(STATUS_SLOT, hdr.seq);
+                }
+            }
+        }
         if hdr.cmd == CMD_DESTROY {
             self.slots.remove(&hdr.slot);
             return Done::new(STATUS_OK, hdr.seq);
@@ -274,17 +336,18 @@ impl Backend {
         }
         if let Some(control) = self.control.as_mut() {
             let line = format!(
-                "slot {} {} {} {} {} {}\n",
+                "slot {} {} {} {} {} {} {}\n",
                 hdr.slot,
                 gpa0,
                 wanted,
                 contiguous as u8,
                 hash,
-                hdr.flags
+                hdr.flags,
+                hdr.seq
             );
             control.line(&line);
         }
-        self.slots.insert(hdr.slot, true);
+        self.slots.insert(hdr.slot, hdr.seq);
         self.stats.msgs += 1;
         self.stats.bytes += wanted;
         if self.stats.msgs % 1000 == 0 {
@@ -378,8 +441,8 @@ impl Backend {
 }
 
 impl Backend {
-    fn with_control(control: Option<Control>) -> Self {
-        Backend { control, ..Backend::new() }
+    fn with_control(control: Option<Control>, release_queue: Arc<Mutex<VecDeque<Release>>>) -> Self {
+        Backend { control, ..Backend::new(release_queue) }
     }
 }
 
@@ -458,8 +521,16 @@ fn main() -> io::Result<()> {
         Some(p) => Some(Control::accept(&p)?),
         None => None,
     };
+    let release_queue = Arc::new(Mutex::new(VecDeque::new()));
+    if let Some(control) = control.as_ref() {
+        let reader = control.stream.try_clone()?;
+        let queue = Arc::clone(&release_queue);
+        std::thread::Builder::new().name("debai-release-reader".into()).spawn(move || {
+            read_release_stream(reader, queue);
+        })?;
+    }
     let mem = GuestMemoryAtomic::new(Default::default());
-    let backend = Arc::new(Mutex::new(Backend::with_control(control)));
+    let backend = Arc::new(Mutex::new(Backend::with_control(control, release_queue)));
     let mut daemon =
         VhostUserDaemon::new("debai-wl".to_string(), backend, mem).map_err(|e| io::Error::other(e.to_string()))?;
     eprintln!("debai-wl: listening on {path}");
