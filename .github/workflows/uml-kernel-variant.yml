@@ -1,4 +1,5 @@
 name: UML kernel variant
+# Keep checksum paths relative to the uploaded artifact root.
 
 on:
   workflow_dispatch:
