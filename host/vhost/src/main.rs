@@ -134,7 +134,7 @@ impl Control {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Release { slot: u32, frame_seq: u64 }
 
 fn parse_release_line(line: &[u8]) -> Option<Release> {
