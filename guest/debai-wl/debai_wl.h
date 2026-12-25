@@ -7,7 +7,7 @@
 
 #define VIRTIO_ID_DEBAI_WL 0xDEBA1001
 
-#define DEBAI_WL_VERSION 1
+#define DEBAI_WL_VERSION 2
 #define DEBAI_WL_MAX_SLOTS 64
 #define DEBAI_WL_SLOT_STRIDE (1ULL << 32)
 
@@ -21,6 +21,8 @@ enum {
 	DEBAI_WL_CMD_READ = 0,
 	DEBAI_WL_CMD_WRITE = 1,
 	DEBAI_WL_CMD_DESTROY = 2,
+	DEBAI_WL_CMD_RELEASE_WAIT = 3,
+	DEBAI_WL_CMD_RELEASE_ACK = 4,
 };
 
 struct debai_wl_send {
@@ -37,6 +39,12 @@ struct debai_wl_send {
 	__u32 pad;
 };
 
+struct debai_wl_release {
+	__u32 slot;
+	__u32 pad;
+	__u64 frame_seq;
+};
+
 struct debai_wl_stats {
 	__u64 slots;
 	__u64 sends;
@@ -49,5 +57,7 @@ struct debai_wl_stats {
 #define DEBAI_WL_IOC_DESTROY _IOW('W', 2, struct debai_wl_slot)
 #define DEBAI_WL_IOC_SEND _IOWR('W', 3, struct debai_wl_send)
 #define DEBAI_WL_IOC_STATS _IOR('W', 4, struct debai_wl_stats)
+#define DEBAI_WL_IOC_WAIT_RELEASE _IOR('W', 5, struct debai_wl_release)
+#define DEBAI_WL_IOC_ACK_RELEASE _IOW('W', 6, struct debai_wl_release)
 
 #endif
