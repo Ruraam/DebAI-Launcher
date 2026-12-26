@@ -28,8 +28,9 @@ new file mode 100644
 index 000000000..79e256e46
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
-@@ -0,0 +1,531 @@
+@@ -0,0 +1,573 @@
 +// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/device.h>
 +#include <linux/fs.h>
 +#include <linux/idr.h>
 +#include <linux/ktime.h>
@@ -102,17 +103,26 @@ index 000000000..79e256e46
 +	wait_queue_head_t wait;
 +	struct {
 +		bool done;
++		u64 expected_seq;
 +		struct debwl_done value;
 +	} completion;
 +	struct idr slots;
 +	unsigned long opened;
 +	u64 seq;
 +	struct debai_wl_stats stats;
++	u64 stale_completions;
 +	bool removed;
 +	bool failed;
 +	unsigned int timeouts;
 +};
 +
++
++static bool debwl_completion_matches(const struct debwl_done *done,
++				     u64 expected_seq)
++{
++	return expected_seq && done->magic == DEBWL_DONE_MAGIC &&
++	       done->seq == expected_seq;
++}
 +
 +static void debwl_ctrl_done(struct virtqueue *vq)
 +{
@@ -132,14 +142,34 @@ index 000000000..79e256e46
 +	int posted = 0;
 +
 +	while ((buf = virtqueue_get_buf(vq, &len))) {
-+		if (len >= sizeof(*buf)) {
-+			spin_lock(&d->lock);
++		bool matched = false;
++		u64 expected_seq = 0;
++		u64 stale_count;
++
++		spin_lock(&d->lock);
++		expected_seq = d->completion.expected_seq;
++		if (len >= sizeof(*buf) && !d->completion.done &&
++		    debwl_completion_matches(buf, expected_seq)) {
 +			d->completion.value = *buf;
 +			d->completion.done = true;
 +			d->stats.completions++;
-+			spin_unlock(&d->lock);
-+			wake_up(&d->wait);
++			matched = true;
++		} else {
++			stale_count = ++d->stale_completions;
 +		}
++		spin_unlock(&d->lock);
++		if (matched)
++			wake_up(&d->wait);
++		else if (len >= sizeof(*buf))
++			dev_warn_ratelimited(&d->vdev->dev,
++				"debai-wl: ignored stale completion count=%llu magic=%08x seq=%llu expected=%llu\\n",
++				(unsigned long long)stale_count, buf->magic,
++				(unsigned long long)buf->seq,
++				(unsigned long long)expected_seq);
++		else
++			dev_warn_ratelimited(&d->vdev->dev,
++				"debai-wl: ignored short completion count=%llu len=%u\\n",
++				(unsigned long long)stale_count, len);
 +		sg_init_one(&sg, buf, sizeof(*buf));
 +		if (!virtqueue_add_inbuf(vq, &sg, 1, buf, GFP_ATOMIC))
 +			posted++;
@@ -189,11 +219,16 @@ index 000000000..79e256e46
 +
 +	spin_lock(&d->lock);
 +	d->completion.done = false;
++	d->completion.expected_seq = msg->seq;
 +	spin_unlock(&d->lock);
 +
 +	sg_init_one(&sgl, msg, len);
 +	ret = virtqueue_add_outbuf(d->ctrl, &sgl, 1, msg, GFP_KERNEL);
 +	if (ret) {
++		spin_lock(&d->lock);
++		if (d->completion.expected_seq == msg->seq)
++			d->completion.expected_seq = 0;
++		spin_unlock(&d->lock);
 +		kvfree(msg);
 +		return ret;
 +	}
@@ -204,6 +239,16 @@ index 000000000..79e256e46
 +					       READ_ONCE(d->completion.done),
 +					       DEBWL_TIMEOUT);
 +	*latency = ktime_to_ns(ktime_sub(ktime_get(), start));
++	spin_lock(&d->lock);
++	if (d->completion.done &&
++	    debwl_completion_matches(&d->completion.value, msg->seq)) {
++		*done = d->completion.value;
++		d->completion.done = false;
++		left = max_t(long, left, 1);
++	}
++	if (d->completion.expected_seq == msg->seq)
++		d->completion.expected_seq = 0;
++	spin_unlock(&d->lock);
 +	if (left == 0) {
 +		d->stats.timeouts++;
 +		if (++d->timeouts >= 3)
@@ -213,10 +258,7 @@ index 000000000..79e256e46
 +	d->timeouts = 0;
 +	if (left < 0)
 +		return -ERESTARTSYS;
-+	spin_lock(&d->lock);
-+	*done = d->completion.value;
-+	spin_unlock(&d->lock);
-+	if (done->magic != DEBWL_DONE_MAGIC || done->seq != msg->seq)
++	if (!debwl_completion_matches(done, msg->seq))
 +		return -EPROTO;
 +	return 0;
 +}
