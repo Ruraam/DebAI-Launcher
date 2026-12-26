@@ -28,7 +28,7 @@ new file mode 100644
 index 000000000..79e256e46
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
-@@ -0,0 +1,573 @@
+@@ -0,0 +1,574 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/device.h>
 +#include <linux/fs.h>
