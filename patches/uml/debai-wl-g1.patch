@@ -144,7 +144,7 @@ index 000000000..79e256e46
 +	while ((buf = virtqueue_get_buf(vq, &len))) {
 +		bool matched = false;
 +		u64 expected_seq = 0;
-+		u64 stale_count;
++		u64 stale_count = 0;
 +
 +		spin_lock(&d->lock);
 +		expected_seq = d->completion.expected_seq;
