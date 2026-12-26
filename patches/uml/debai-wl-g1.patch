@@ -148,11 +148,12 @@ index 000000000..79e256e46
 +
 +		spin_lock(&d->lock);
 +		expected_seq = d->completion.expected_seq;
++		if (len >= sizeof(*buf))
++			d->stats.completions++;
 +		if (len >= sizeof(*buf) && !d->completion.done &&
 +		    debwl_completion_matches(buf, expected_seq)) {
 +			d->completion.value = *buf;
 +			d->completion.done = true;
-+			d->stats.completions++;
 +			matched = true;
 +		} else {
 +			stale_count = ++d->stale_completions;
