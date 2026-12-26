@@ -162,13 +162,13 @@ index 000000000..79e256e46
 +			wake_up(&d->wait);
 +		else if (len >= sizeof(*buf))
 +			dev_warn_ratelimited(&d->vdev->dev,
-+				"debai-wl: ignored stale completion count=%llu magic=%08x seq=%llu expected=%llu\\n",
++				"debai-wl: ignored stale completion count=%llu magic=%08x seq=%llu expected=%llu\n",
 +				(unsigned long long)stale_count, buf->magic,
 +				(unsigned long long)buf->seq,
 +				(unsigned long long)expected_seq);
 +		else
 +			dev_warn_ratelimited(&d->vdev->dev,
-+				"debai-wl: ignored short completion count=%llu len=%u\\n",
++				"debai-wl: ignored short completion count=%llu len=%u\n",
 +				(unsigned long long)stale_count, len);
 +		sg_init_one(&sg, buf, sizeof(*buf));
 +		if (!virtqueue_add_inbuf(vq, &sg, 1, buf, GFP_ATOMIC))
