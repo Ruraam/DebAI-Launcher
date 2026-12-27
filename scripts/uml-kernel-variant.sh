@@ -22,7 +22,8 @@ esac
 case "$variant" in
   K4) scripts/config --disable PREEMPT_VOLUNTARY --enable PREEMPT ;;
   K5)
-    patch -p1 < "$here/../patches/uml/debai-wl-g1.patch"
+    git apply --check "$here/../patches/uml/debai-wl-g1.patch"
+    git apply "$here/../patches/uml/debai-wl-g1.patch"
     scripts/config --enable VIRTIO_UML --enable VIRTIO_DEBAI_WL
     ;;
 esac
