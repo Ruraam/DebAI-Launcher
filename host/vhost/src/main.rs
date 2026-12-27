@@ -14,7 +14,6 @@ use virtio_queue::QueueT;
 use vm_memory::{Bytes, GuestAddress, GuestAddressSpace, GuestMemory, GuestMemoryAtomic, GuestMemoryMmap, GuestMemoryRegion};
 use vmm_sys_util::epoll::EventSet;
 use vmm_sys_util::eventfd::EventFd;
-use vmm_sys_util::eventfd::EventFd;
 
 const MAGIC: u32 = 0x314c_5742;
 const DONE_MAGIC: u32 = 0x314c_5744;
@@ -420,64 +419,6 @@ impl Backend {
             hash,
             bytes: wanted,
             ..Default::default()
-        }
-    }
-
-    fn drain_releases_to_event(&mut self, event: &VringRwLock) -> io::Result<()> {
-        loop {
-            let release = {
-                let mut q = self.release_queue.lock().unwrap();
-                let pos = q.iter().position(|r| self.slots.get(&r.slot).copied() == Some(r.frame_seq));
-                match pos {
-                    Some(i) => q.remove(i).unwrap(),
-                    None => {
-                        // drop stale releases that no longer match a live slot
-                        while let Some(front) = q.front().copied() {
-                            let live = self.slots.get(&front.slot).copied() == Some(front.frame_seq);
-                            if live { break; }
-                            q.pop_front();
-                        }
-                        return Ok(());
-                    }
-                }
-            };
-            // Post async notification. If no descriptor is available, put it back and retry later.
-            let mem = self.mem.memory();
-            let mut q = event.get_mut();
-            let chain = q.get_queue_mut().pop_descriptor_chain(mem.clone());
-            let Some(chain) = chain else {
-                let mut pending = self.release_queue.lock().unwrap();
-                pending.push_front(release);
-                return Ok(());
-            };
-            let head = chain.head_index();
-            let mut len = 0u32;
-            let mut done = Done::new(STATUS_RELEASE_NOTIFY, 0);
-            done.slot = release.slot;
-            done.frame_seq = release.frame_seq;
-            let raw = done.to_bytes();
-            let mut wrote = false;
-            for desc in chain.writable() {
-                let slice = mem
-                    .get_slice(desc.addr(), desc.len() as usize)
-                    .map_err(|e| io::Error::other(format!("{e:?}")))?;
-                if slice.len() >= raw.len() {
-                    slice.write(&raw, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
-                    len = raw.len() as u32;
-                    wrote = true;
-                    break;
-                }
-            }
-            if !wrote {
-                q.add_used(head, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
-                q.signal_used_queue()?;
-                let mut pending = self.release_queue.lock().unwrap();
-                pending.push_front(release);
-                return Ok(());
-            }
-            self.delivered_releases.insert(release.slot, release.frame_seq);
-            q.add_used(head, len).map_err(|e| io::Error::other(format!("{e:?}")))?;
-            q.signal_used_queue()?;
         }
     }
 
