@@ -664,7 +664,42 @@ static int tx_open(const char *device) {
     return 0;
 }
 
+static int tx_transport_dead(void) {
+    if (tx.fd < 0) return 1;
+    struct debai_wl_stats st;
+    if (ioctl(tx.fd, DEBAI_WL_IOC_STATS, &st) == 0) return 0;
+    return (errno == ENODEV || errno == ENXIO || errno == EBADF);
+}
+
 static void tx_close(void) {
+    /* B1: do not destroy pending ACK state. Defer close while transport alive. */
+    if (tx_npending_ack > 0) {
+        for (int pass = 0; pass < 50 && tx_npending_ack > 0; pass++) {
+            tx_flush_pending_acks();
+            if (tx_npending_ack == 0) break;
+            if (tx_transport_dead()) {
+                logmsg("transport: close abandoned pending ACKs because transport is dead (ENODEV/ENXIO/EBADF)");
+                for (int i = 0; i < tx_npending_ack; i++)
+                    logmsg("transport: dead-transport pending ack slot=%u seq=%llu", tx_pending_ack[i].slot,
+                           (unsigned long long)tx_pending_ack[i].frame_seq);
+                tx_npending_ack = 0;
+                break;
+            }
+            usleep(10000);
+        }
+        if (tx_npending_ack > 0) {
+            if (tx_transport_dead()) {
+                logmsg("transport: close abandoned pending ACKs because transport is dead");
+                for (int i = 0; i < tx_npending_ack; i++)
+                    logmsg("transport: dead-transport pending ack slot=%u seq=%llu", tx_pending_ack[i].slot,
+                           (unsigned long long)tx_pending_ack[i].frame_seq);
+                tx_npending_ack = 0;
+            } else {
+                logmsg("transport: close deferred, %d ACK(s) still pending and transport alive; keeping state", tx_npending_ack);
+                return; /* defer close: do not close fd, do not clear pending ACK state */
+            }
+        }
+    }
     for (int i = 0; i < TX_SLOTS; i++)
         if (tx.slots[i].live) tx_slot_free(&tx.slots[i]);
     for (int i = 0; i < tx.nretired; i++) {
@@ -675,17 +710,6 @@ static void tx_close(void) {
         }
     }
     tx.nretired = 0;
-    if (tx_npending_ack > 0) {
-        /* Bounded best-effort flush on close; never silently drop. */
-        for (int pass = 0; pass < 3 && tx_npending_ack > 0; pass++)
-            tx_flush_pending_acks();
-        if (tx_npending_ack > 0) {
-            for (int i = 0; i < tx_npending_ack; i++)
-                logmsg("transport: close with pending ack unsent slot=%u seq=%llu", tx_pending_ack[i].slot,
-                       (unsigned long long)tx_pending_ack[i].frame_seq);
-        }
-        tx_npending_ack = 0;
-    }
     if (tx.fd >= 0) close(tx.fd);
     tx.fd = -1;
 }

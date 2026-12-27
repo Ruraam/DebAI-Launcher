@@ -407,6 +407,8 @@ impl Backend {
             );
             if let Err(e) = control.line(&line) {
                 eprintln!("debai-wl: control line write failed: {e}");
+                self.stats.rejects += 1;
+                return Done::new(STATUS_RANGE, hdr.seq);
             }
         }
         self.slots.insert(hdr.slot, hdr.seq);
@@ -785,5 +787,37 @@ mod release_tests {
         let mut q = queue.lock().unwrap();
         while let Some(r) = q.pop_front() { seen.insert((r.slot, r.frame_seq)); }
         assert_eq!(seen.len(), total as usize, "no release lost under saturation");
+    }
+
+    #[test]
+    fn b3_control_line_failure_does_not_publish_slot() {
+        use std::os::unix::net::UnixStream;
+        let (writer, reader) = UnixStream::pair().unwrap();
+        drop(reader); // break peer so write fails
+        let control = Control { stream: writer };
+
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let mut backend = Backend::with_control(Some(control), queue);
+        // provide guest memory so handle_msg can read the range
+        let mem = GuestMemoryMmap::from_ranges(&[(GuestAddress(0), 0x1000)]).unwrap();
+        backend.mem = GuestMemoryAtomic::new(mem);
+
+        // Build a READ request: slot=1, gpa=0, len=16, seq=55
+        let mut b = vec![0u8; Hdr::SIZE + 16];
+        b[0..4].copy_from_slice(&MAGIC.to_ne_bytes());
+        b[4..8].copy_from_slice(&VERSION_V2.to_ne_bytes());
+        b[8..12].copy_from_slice(&CMD_READ.to_ne_bytes());
+        b[12..16].copy_from_slice(&1u32.to_ne_bytes()); // sg_count
+        b[16..20].copy_from_slice(&1u32.to_ne_bytes()); // slot
+        b[24..32].copy_from_slice(&16u64.to_ne_bytes()); // size
+        b[40..48].copy_from_slice(&55u64.to_ne_bytes()); // seq
+        // sg entry: gpa=0, len=16
+        b[Hdr::SIZE..Hdr::SIZE + 8].copy_from_slice(&0u64.to_ne_bytes());
+        b[Hdr::SIZE + 8..Hdr::SIZE + 16].copy_from_slice(&16u64.to_ne_bytes());
+
+        let done = backend.handle_msg(&b);
+        assert_ne!(done.status, STATUS_OK, "command must fail when control notify fails");
+        assert!(!backend.slots.contains_key(&1), "slot must not be recorded as published on notify failure");
+        assert_eq!(backend.stats.msgs, 0, "published message count must not increase");
     }
 }
