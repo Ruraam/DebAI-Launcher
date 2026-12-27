@@ -32,6 +32,7 @@ const STATUS_SG: u32 = 5;
 const STATUS_CMD: u32 = 6;
 const STATUS_EMPTY: u32 = 7;
 const STATUS_RELEASE_NOTIFY: u32 = 8;
+const STATUS_RELEASE_TERMINAL: u32 = 9;
 
 const CMD_READ: u32 = 0;
 const CMD_WRITE: u32 = 1;
@@ -339,15 +340,21 @@ impl Backend {
             return Done::new(STATUS_EMPTY, hdr.seq);
         }
         if hdr.cmd == CMD_RELEASE_ACK {
+            if hdr.slot >= 64 || hdr.seed == 0 {
+                self.stats.rejects += 1;
+                return Done::new(STATUS_SLOT, hdr.seq);
+            }
             match self.slots.get_mut(&hdr.slot) {
-                Some(current) if *current == hdr.seed && hdr.seed != 0
-                    && self.delivered_releases.remove(&hdr.slot) == Some(hdr.seed) => {
+                Some(current) if *current == hdr.seed
+                    && self.delivered_releases.get(&hdr.slot) == Some(&hdr.seed) => {
                     *current = 0;
+                    self.delivered_releases.remove(&hdr.slot);
                     return Done::new(STATUS_OK, hdr.seq);
                 }
                 _ => {
-                    self.stats.rejects += 1;
-                    return Done::new(STATUS_SLOT, hdr.seq);
+                    /* Unknown, obsolete-generation or already-acked release:
+                     * explicit terminal result, no state change. */
+                    return Done::new(STATUS_RELEASE_TERMINAL, hdr.seq);
                 }
             }
         }
@@ -727,7 +734,44 @@ mod release_tests {
         assert!(!backend.delivered_releases.contains_key(&7));
 
         let duplicate = backend.handle_msg(&request(CMD_RELEASE_ACK, 7, 42, 102));
-        assert_eq!(duplicate.status, STATUS_SLOT);
+        assert_eq!(duplicate.status, STATUS_RELEASE_TERMINAL);
+    }
+
+    #[test]
+    fn invalid_ack_returns_status_slot() {
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let mut backend = Backend::new(queue);
+        // out-of-range slot is a structural STATUS_SLOT rejection
+        let bad_slot = backend.handle_msg(&request(CMD_RELEASE_ACK, 64, 42, 110));
+        assert_eq!(bad_slot.status, STATUS_SLOT);
+        // zero frame sequence is a structural STATUS_SLOT rejection
+        let zero_seq = backend.handle_msg(&request(CMD_RELEASE_ACK, 7, 0, 111));
+        assert_eq!(zero_seq.status, STATUS_SLOT);
+    }
+
+    #[test]
+    fn unknown_and_obsolete_release_ack_are_terminal_without_state_change() {
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let mut backend = Backend::new(queue);
+        backend.slots.insert(7, 43);
+        backend.delivered_releases.insert(7, 43);
+
+        // Obsolete generation for a slot now carrying a newer frame.
+        let obsolete = backend.handle_msg(&request(CMD_RELEASE_ACK, 7, 42, 120));
+        assert_eq!(obsolete.status, STATUS_RELEASE_TERMINAL);
+        assert_eq!(backend.slots.get(&7), Some(&43));
+        assert_eq!(backend.delivered_releases.get(&7), Some(&43));
+
+        // Unknown slot that is not active at all.
+        let unknown = backend.handle_msg(&request(CMD_RELEASE_ACK, 8, 55, 121));
+        assert_eq!(unknown.status, STATUS_RELEASE_TERMINAL);
+        assert!(!backend.slots.contains_key(&8));
+        assert!(!backend.delivered_releases.contains_key(&8));
+
+        // The current generation remains ackable after terminal rejections.
+        let current = backend.handle_msg(&request(CMD_RELEASE_ACK, 7, 43, 122));
+        assert_eq!(current.status, STATUS_OK);
+        assert_eq!(backend.slots.get(&7), Some(&0));
     }
 
     #[test]
