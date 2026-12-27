@@ -169,15 +169,19 @@ fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release
             if *byte == b'\n' {
                 if !discarding {
                     if let Some(release) = parse_release_line(&line) {
-                        let mut pending = queue.lock().unwrap();
-                        if pending.iter().any(|r| *r == release) {
-                            // duplicate release2 line: keep one notification
-                        } else if pending.len() >= MAX_PENDING_RELEASES {
-                            // bounded by slot count in practice; keep queue intact and report
-                            eprintln!("debai-wl: release queue full ({}), keeping existing entries", pending.len());
-                        } else {
-                            pending.push_back(release);
-                            let _ = notify.write(1);
+                        loop {
+                            let mut pending = queue.lock().unwrap();
+                            if pending.iter().any(|r| *r == release) {
+                                break; // duplicate release2 line: keep one notification
+                            }
+                            if pending.len() < MAX_PENDING_RELEASES {
+                                pending.push_back(release);
+                                let _ = notify.write(1);
+                                break;
+                            }
+                            // backpressure: do not drop; wait for drain then retry
+                            drop(pending);
+                            std::thread::sleep(std::time::Duration::from_millis(5));
                         }
                     }
                 }
@@ -734,5 +738,44 @@ mod release_tests {
         assert_eq!(done.status, STATUS_OK);
         assert_eq!(done.hash, CAP_EVENT_RELEASE);
         assert_eq!(done.bytes, VERSION_V3 as u64);
+    }
+
+    #[test]
+    fn b3_saturation_backpressures_without_loss() {
+        use std::os::unix::net::UnixStream;
+        use std::io::Write;
+        use std::time::Duration;
+        let (mut writer, reader) = UnixStream::pair().unwrap();
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let notify = std::sync::Arc::new(EventFd::new(0).unwrap());
+        let q2 = Arc::clone(&queue);
+        let n2 = Arc::clone(&notify);
+        let reader_thread = std::thread::spawn(move || {
+            read_release_stream(reader, q2, n2);
+        });
+        // Send more than MAX_PENDING_RELEASES unique releases
+        let total: u32 = (MAX_PENDING_RELEASES as u32) + 20;
+        for i in 1..=total {
+            let slot = (i % 64) as u32;
+            let line = format!("release2 {} {}\n", slot, i as u64);
+            writer.write_all(line.as_bytes()).unwrap();
+        }
+        // Drain concurrently until we have seen all
+        let mut seen = std::collections::HashSet::new();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while seen.len() < total as usize && std::time::Instant::now() < deadline {
+            let mut q = queue.lock().unwrap();
+            while let Some(r) = q.pop_front() {
+                seen.insert((r.slot, r.frame_seq));
+            }
+            drop(q);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(writer);
+        let _ = reader_thread.join();
+        // drain remaining
+        let mut q = queue.lock().unwrap();
+        while let Some(r) = q.pop_front() { seen.insert((r.slot, r.frame_seq)); }
+        assert_eq!(seen.len(), total as usize, "no release lost under saturation");
     }
 }

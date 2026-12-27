@@ -315,6 +315,8 @@ struct tx_retired {
     struct debai_wl_slot desc;
     uint8_t *map;
     size_t map_size;
+    int busy;
+    uint64_t frame_seq;
 };
 
 static struct {
@@ -341,10 +343,20 @@ static void tx_slot_free(struct tx_slot *s) {
 }
 
 static void tx_retire(struct tx_slot *s) {
-    if (tx.nretired < TX_RETIRED) {
-        tx.retired[tx.nretired++] = (struct tx_retired){s->desc, s->map, s->map_size};
+    if (s->busy) {
+        if (tx.nretired < TX_RETIRED) {
+            tx.retired[tx.nretired++] = (struct tx_retired){
+                .desc = s->desc, .map = s->map, .map_size = s->map_size,
+                .busy = 1, .frame_seq = s->frame_seq};
+            logmsg("transport: retired busy slot %u seq=%llu (awaiting release)", s->desc.id,
+                   (unsigned long long)s->frame_seq);
+        } else {
+            logmsg("transport: no room to retire busy slot %u seq=%llu, destroying (release may be lost)", s->desc.id,
+                   (unsigned long long)s->frame_seq);
+            tx_slot_free(s);
+            return;
+        }
     } else {
-        logmsg("transport: no room to retire slot %u, destroying it", s->desc.id);
         tx_slot_free(s);
         return;
     }
@@ -438,8 +450,84 @@ static int tx_release(uint32_t id, uint64_t frame_seq) {
     return -1;
 }
 
+static struct debai_wl_release tx_pending_ack[TX_SLOTS + TX_RETIRED];
+static int tx_npending_ack;
+
+static int tx_ack_release(const struct debai_wl_release *release) {
+    if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, release) == 0)
+        return 0;
+    if (errno == ENODEV)
+        return -1;
+    logmsg("transport: acknowledge release slot=%u seq=%llu: %s (will retry)", release->slot,
+           (unsigned long long)release->frame_seq, strerror(errno));
+    return -1;
+}
+
+static void tx_queue_pending_ack(const struct debai_wl_release *release) {
+    for (int i = 0; i < tx_npending_ack; i++) {
+        if (tx_pending_ack[i].slot == release->slot && tx_pending_ack[i].frame_seq == release->frame_seq)
+            return;
+    }
+    if (tx_npending_ack < (int)(TX_SLOTS + TX_RETIRED)) {
+        tx_pending_ack[tx_npending_ack++] = *release;
+    } else {
+        logmsg("transport: pending ack queue full, dropping slot=%u seq=%llu", release->slot,
+               (unsigned long long)release->frame_seq);
+    }
+}
+
+static void tx_apply_acked_release(const struct debai_wl_release *release) {
+    if (tx_release(release->slot, release->frame_seq) == 0)
+        return;
+    for (int i = 0; i < tx.nretired; i++) {
+        if (tx.retired[i].desc.id == release->slot && tx.retired[i].frame_seq == release->frame_seq) {
+            struct debai_wl_slot d = tx.retired[i].desc;
+            munmap(tx.retired[i].map, tx.retired[i].map_size);
+            if (tx.fd >= 0)
+                ioctl(tx.fd, DEBAI_WL_IOC_DESTROY, &d);
+            tx.retired[i] = tx.retired[--tx.nretired];
+            logmsg("transport: retired slot %u seq=%llu released+destroyed", release->slot,
+                   (unsigned long long)release->frame_seq);
+            return;
+        }
+    }
+    logmsg("transport: release raced with slot state slot=%u seq=%llu", release->slot,
+           (unsigned long long)release->frame_seq);
+}
+
+static void tx_flush_pending_acks(void) {
+    int kept = 0;
+    for (int i = 0; i < tx_npending_ack; i++) {
+        struct debai_wl_release *r = &tx_pending_ack[i];
+        if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, r) == 0) {
+            tx_apply_acked_release(r);
+            continue;
+        }
+        if (errno == ENODEV) return;
+        logmsg("transport: ack retry pending slot=%u seq=%llu: %s", r->slot,
+               (unsigned long long)r->frame_seq, strerror(errno));
+        tx_pending_ack[kept++] = *r;
+    }
+    tx_npending_ack = kept;
+}
+
+static int tx_slot_is_known(const struct debai_wl_release *release) {
+    for (int i = 0; i < TX_SLOTS; i++) {
+        struct tx_slot *s = &tx.slots[i];
+        if (s->live && s->desc.id == release->slot && s->busy && s->frame_seq == release->frame_seq)
+            return 1;
+    }
+    for (int i = 0; i < tx.nretired; i++) {
+        struct tx_retired *r = &tx.retired[i];
+        if (r->desc.id == release->slot && r->busy && r->frame_seq == release->frame_seq)
+            return 1;
+    }
+    return 0;
+}
+
 static void tx_drain_releases(void) {
     if (tx.fd < 0) return;
+    tx_flush_pending_acks();
     for (;;) {
         struct debai_wl_release release = {0};
         if (ioctl(tx.fd, DEBAI_WL_IOC_DEQUEUE_RELEASE, &release) < 0) {
@@ -447,28 +535,22 @@ static void tx_drain_releases(void) {
                 logmsg("transport: dequeue release: %s", strerror(errno));
             return;
         }
-        int valid = 0;
-        for (int i = 0; i < TX_SLOTS; i++) {
-            struct tx_slot *s = &tx.slots[i];
-            if (s->live && s->desc.id == release.slot && s->busy
-                    && s->frame_seq == release.frame_seq) {
-                valid = 1;
-                break;
-            }
-        }
-        if (!valid) {
+        if (!tx_slot_is_known(&release)) {
             logmsg("transport: stale release slot=%u seq=%llu", release.slot,
                    (unsigned long long)release.frame_seq);
             continue;
         }
         if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release) < 0) {
-            logmsg("transport: acknowledge release slot=%u seq=%llu: %s", release.slot,
-                   (unsigned long long)release.frame_seq, strerror(errno));
+            int err = errno;
+            if (err != ENODEV)
+                tx_queue_pending_ack(&release);
+            logmsg("transport: acknowledge release slot=%u seq=%llu: %s%s", release.slot,
+                   (unsigned long long)release.frame_seq, strerror(err),
+                   err == ENODEV ? "" : " (queued for retry)");
+            if (err == ENODEV) return;
             continue;
         }
-        if (tx_release(release.slot, release.frame_seq) < 0)
-            logmsg("transport: release raced with slot state slot=%u seq=%llu", release.slot,
-                   (unsigned long long)release.frame_seq);
+        tx_apply_acked_release(&release);
     }
 }
 
@@ -591,6 +673,7 @@ static void tx_close(void) {
         }
     }
     tx.nretired = 0;
+    tx_npending_ack = 0;
     if (tx.fd >= 0) close(tx.fd);
     tx.fd = -1;
 }
@@ -1266,6 +1349,8 @@ int main(int argc, char **argv) {
         if (n < 0) continue;
         if (tx_index >= 0 && (fds[tx_index].revents & (POLLIN | POLLHUP | POLLERR)))
             tx_drain_releases();
+        else if (tx.fd >= 0)
+            tx_flush_pending_acks();
         for (int i = polled_clients - 1; i >= 0; i--) {
             if (fds[client_base + i].revents & (POLLIN | POLLHUP | POLLERR)) {
                 if (client_read(&clients[i]) < 0) client_close(&clients[i]);
