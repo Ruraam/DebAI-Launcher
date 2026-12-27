@@ -438,36 +438,38 @@ static int tx_release(uint32_t id, uint64_t frame_seq) {
     return -1;
 }
 
-static void tx_poll_release(void) {
+static void tx_drain_releases(void) {
     if (tx.fd < 0) return;
-    struct debai_wl_release release = {0};
-    if (ioctl(tx.fd, DEBAI_WL_IOC_WAIT_RELEASE, &release) < 0) {
-        if (errno != EAGAIN && errno != EINTR && errno != ENODEV)
-            logmsg("transport: wait release: %s", strerror(errno));
-        return;
-    }
-    int valid = 0;
-    for (int i = 0; i < TX_SLOTS; i++) {
-        struct tx_slot *s = &tx.slots[i];
-        if (s->live && s->desc.id == release.slot && s->busy
-                && s->frame_seq == release.frame_seq) {
-            valid = 1;
-            break;
+    for (;;) {
+        struct debai_wl_release release = {0};
+        if (ioctl(tx.fd, DEBAI_WL_IOC_DEQUEUE_RELEASE, &release) < 0) {
+            if (errno != EAGAIN && errno != EINTR && errno != ENODEV)
+                logmsg("transport: dequeue release: %s", strerror(errno));
+            return;
         }
+        int valid = 0;
+        for (int i = 0; i < TX_SLOTS; i++) {
+            struct tx_slot *s = &tx.slots[i];
+            if (s->live && s->desc.id == release.slot && s->busy
+                    && s->frame_seq == release.frame_seq) {
+                valid = 1;
+                break;
+            }
+        }
+        if (!valid) {
+            logmsg("transport: stale release slot=%u seq=%llu", release.slot,
+                   (unsigned long long)release.frame_seq);
+            continue;
+        }
+        if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release) < 0) {
+            logmsg("transport: acknowledge release slot=%u seq=%llu: %s", release.slot,
+                   (unsigned long long)release.frame_seq, strerror(errno));
+            continue;
+        }
+        if (tx_release(release.slot, release.frame_seq) < 0)
+            logmsg("transport: release raced with slot state slot=%u seq=%llu", release.slot,
+                   (unsigned long long)release.frame_seq);
     }
-    if (!valid) {
-        logmsg("transport: stale release slot=%u seq=%llu", release.slot,
-               (unsigned long long)release.frame_seq);
-        return;
-    }
-    if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release) < 0) {
-        logmsg("transport: acknowledge release slot=%u seq=%llu: %s", release.slot,
-               (unsigned long long)release.frame_seq, strerror(errno));
-        return;
-    }
-    if (tx_release(release.slot, release.frame_seq) < 0)
-        logmsg("transport: release raced with slot state slot=%u seq=%llu", release.slot,
-               (unsigned long long)release.frame_seq);
 }
 
 static int tx_frame(const uint8_t *pixels, uint32_t w, uint32_t h, uint32_t stride,
@@ -560,7 +562,21 @@ static int tx_open(const char *device) {
         logmsg("transport: %s: %s", device, strerror(errno));
         return -1;
     }
-    logmsg("transport: %s open", device);
+    struct debai_wl_caps caps = {0};
+    if (ioctl(tx.fd, DEBAI_WL_IOC_GET_CAPS, &caps) < 0) {
+        logmsg("transport: %s: event-release caps required (GET_CAPS): %s", device, strerror(errno));
+        close(tx.fd);
+        tx.fd = -1;
+        return -1;
+    }
+    if (caps.version < DEBAI_WL_VERSION_EVENT || !(caps.caps & DEBAI_WL_CAP_EVENT_RELEASE)) {
+        logmsg("transport: %s: event-release capability missing (version=%u caps=0x%llx)",
+               device, caps.version, (unsigned long long)caps.caps);
+        close(tx.fd);
+        tx.fd = -1;
+        return -1;
+    }
+    logmsg("transport: %s open (event-release v%u)", device, caps.version);
     return 0;
 }
 
@@ -1226,20 +1242,32 @@ int main(int argc, char **argv) {
     }
     logmsg("agent listening on %s keymap=%s capture=%s", path, keymap_path, capture_path ? capture_path : "off");
     while (running) {
-        tx_poll_release();
         int polled_clients = nclients;
-        struct pollfd fds[MAX_CLIENTS + 1];
-        fds[0].fd = listen_fd;
-        fds[0].events = POLLIN;
-        for (int i = 0; i < polled_clients; i++) {
-            fds[i + 1].fd = clients[i].fd;
-            fds[i + 1].events = POLLIN;
+        struct pollfd fds[MAX_CLIENTS + 2];
+        nfds_t nfds = 0;
+        int tx_index = -1;
+        fds[nfds].fd = listen_fd;
+        fds[nfds].events = POLLIN;
+        nfds++;
+        if (tx.fd >= 0) {
+            tx_index = (int)nfds;
+            fds[nfds].fd = tx.fd;
+            fds[nfds].events = POLLIN;
+            nfds++;
         }
-        int n = poll(fds, (nfds_t)(polled_clients + 1), 5);
+        int client_base = (int)nfds;
+        for (int i = 0; i < polled_clients; i++) {
+            fds[nfds].fd = clients[i].fd;
+            fds[nfds].events = POLLIN;
+            nfds++;
+        }
+        int n = poll(fds, nfds, 1000);
         if (n < 0 && errno != EINTR) break;
-        if (n <= 0) continue;
+        if (n < 0) continue;
+        if (tx_index >= 0 && (fds[tx_index].revents & (POLLIN | POLLHUP | POLLERR)))
+            tx_drain_releases();
         for (int i = polled_clients - 1; i >= 0; i--) {
-            if (fds[i + 1].revents & (POLLIN | POLLHUP | POLLERR)) {
+            if (fds[client_base + i].revents & (POLLIN | POLLHUP | POLLERR)) {
                 if (client_read(&clients[i]) < 0) client_close(&clients[i]);
             }
         }
