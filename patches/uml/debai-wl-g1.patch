@@ -359,7 +359,7 @@ index 000000000..000000000
 +	if (left == 0) {
 +		d->stats.timeouts++;
 +		if (++d->timeouts >= 3)
-+			d->failed = true;
++			WRITE_ONCE(d->failed, true);
 +		return -ETIMEDOUT;
 +	}
 +	d->timeouts = 0;
@@ -411,7 +411,7 @@ index 000000000..000000000
 +	spin_lock(&d->lock);
 +	if (d->release_count > 0 || d->held_event)
 +		mask |= EPOLLIN | EPOLLRDNORM;
-+	if (d->removed || d->failed)
++	if (READ_ONCE(d->removed) || READ_ONCE(d->failed))
 +		mask |= EPOLLHUP;
 +	spin_unlock(&d->lock);
 +	return mask;
@@ -432,7 +432,7 @@ index 000000000..000000000
 +	u64 latency = 0;
 +	long ret = 0;
 +
-+	if (d->removed)
++	if (READ_ONCE(d->removed))
 +		return -ENODEV;
 +	switch (cmd) {
 +	case DEBAI_WL_IOC_CREATE:
@@ -772,7 +772,7 @@ index 000000000..000000000
 +
 +	if (!d)
 +		return;
-+	d->removed = true;
++	WRITE_ONCE(d->removed, true);
 +	misc_deregister(&d->misc);
 +	virtio_break_device(vdev);
 +	kfree(d->held_event);
