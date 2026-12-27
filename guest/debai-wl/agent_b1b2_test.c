@@ -305,27 +305,32 @@ static void test_b1_shutdown_blocks_while_alive_then_dead(void) {
     ASSERT("B1 shutdown: close() called after dead", mock_close_count == 1);
 }
 
-static void test_b5_unknown_release_acked_terminally_no_slot_free(void) {
+static void test_b5_unknown_and_stale_release_terminal_ack_no_slot_free(void) {
     reset_tx();
     /* one live busy slot */
     tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
     tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 42;
     tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
 
-    /* dequeue: unknown slot, then stale generation of same slot, then valid release */
+    /* dequeue: unknown slot, then stale generation of same slot, then valid release.
+     * Backend answers unknown/stale with STATUS_RELEASE_TERMINAL -> -EALREADY. */
     mock_dequeue_count = 3;
-    mock_releases[0].slot = 99; mock_releases[0].frame_seq = 1;   /* unknown */
-    mock_releases[1].slot = 7;  mock_releases[1].frame_seq = 41;  /* stale generation, live slot is seq 42 */
-    mock_releases[2].slot = 7;  mock_releases[2].frame_seq = 42;  /* valid */
+    mock_releases[0].slot = 99; mock_releases[0].frame_seq = 1;
+    mock_releases[1].slot = 7;  mock_releases[1].frame_seq = 41;
+    mock_releases[2].slot = 7;  mock_releases[2].frame_seq = 42;
+    mock_ack_result_count = 3;
+    mock_ack_results[0] = EALREADY;
+    mock_ack_results[1] = EALREADY;
+    mock_ack_results[2] = 0;
+    mock_ack_result_idx = 0;
 
     tx_drain_releases();
 
-    ASSERT("B5: unknown release got terminal ACK", mock_ack_count >= 2);
-    ASSERT("B5: stale-generation release got terminal ACK", mock_acked_count >= 2);
-    ASSERT("B5: valid release also ACKed", mock_ack_count == 3);
+    ASSERT("B5: unknown/stale/valid ACK all attempted", mock_ack_result_idx == 3);
+    ASSERT("B5: unknown and stale terminal rejections not retried", tx_npending_ack == 0);
+    ASSERT("B5: only valid release ACK succeeded", mock_ack_count == 1 && mock_acked_count == 1);
     ASSERT("B5: live slot freed only by matching valid release", tx.slots[0].busy == 0);
     ASSERT("B5: live slot frame_seq cleared by valid release only", tx.slots[0].frame_seq == 0);
-    ASSERT("B5: no pending acks stuck", tx_npending_ack == 0);
 }
 
 static void test_b5_unknown_release_transient_ack_failure_queued(void) {
@@ -347,34 +352,6 @@ static void test_b5_unknown_release_transient_ack_failure_queued(void) {
     ASSERT("B5: ACK eventually sent", mock_ack_count == 1);
 }
 
-static void test_b5_backend_terminal_and_status_slot_not_retried(void) {
-    reset_tx();
-    tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
-    tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 42;
-    tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
-
-    /* Real backend outcomes via driver:
-     * STATUS_RELEASE_TERMINAL -> -EALREADY (unknown release)
-     * STATUS_SLOT             -> -ESTALE  (obsolete generation rejection)
-     * STATUS_RELEASE_TERMINAL -> -EALREADY (active slot already released) */
-    mock_dequeue_count = 3;
-    mock_releases[0].slot = 99; mock_releases[0].frame_seq = 1;
-    mock_releases[1].slot = 7;  mock_releases[1].frame_seq = 41;
-    mock_releases[2].slot = 7;  mock_releases[2].frame_seq = 42;
-    mock_ack_result_count = 3;
-    mock_ack_results[0] = EALREADY;
-    mock_ack_results[1] = ESTALE;
-    mock_ack_results[2] = EALREADY;
-    mock_ack_result_idx = 0;
-
-    tx_drain_releases();
-
-    ASSERT("B5 terminal: all three ACK attempts performed", mock_ack_result_idx == 3);
-    ASSERT("B5 terminal: terminal rejections never queued for retry", tx_npending_ack == 0);
-    ASSERT("B5 terminal: no successful ACK counted", mock_ack_count == 0);
-    ASSERT("B5 terminal: only exact known release applied locally", tx.slots[0].busy == 0 && tx.slots[0].frame_seq == 0);
-}
-
 static void test_b5_terminal_reject_does_not_free_newer_generation(void) {
     reset_tx();
     tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
@@ -389,34 +366,123 @@ static void test_b5_terminal_reject_does_not_free_newer_generation(void) {
     tx_drain_releases();
 
     ASSERT("B5 terminal: obsolete generation ACK attempted", mock_ack_result_idx == 1);
-    ASSERT("B5 terminal: obsolete release not retried", tx_npending_ack == 0);
+    ASSERT("B5 terminal: obsolete release not queued", tx_npending_ack == 0);
     ASSERT("B5 terminal: newer generation remains busy", tx.slots[0].busy == 1);
     ASSERT("B5 terminal: newer generation frame_seq untouched", tx.slots[0].frame_seq == 43);
     ASSERT("B5 terminal: no local slot released", mock_ack_count == 0);
 }
 
-static void test_b5_status_slot_terminal_and_eproto_terminal(void) {
+static void test_b5_ealready_resolves_obsolete_or_already_treated_ack(void) {
+    /* Obsolete pending ACK for a slot whose active generation is newer. */
     reset_tx();
-    /* Unknown release gets STATUS_SLOT -> -ESTALE: terminal, no retry. */
-    mock_dequeue_count = 1;
-    mock_releases[0].slot = 55; mock_releases[0].frame_seq = 9;
+    tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
+    tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 43;
+    tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
+    tx_npending_ack = 1;
+    tx_pending_ack[0].slot = 7;
+    tx_pending_ack[0].frame_seq = 42;
     mock_ack_result_count = 1;
-    mock_ack_results[0] = ESTALE;
+    mock_ack_results[0] = EALREADY; /* STATUS_RELEASE_TERMINAL */
     mock_ack_result_idx = 0;
-    tx_drain_releases();
-    ASSERT("B5 STATUS_SLOT: attempted once", mock_ack_result_idx == 1);
-    ASSERT("B5 STATUS_SLOT: terminal, no retry queued", tx_npending_ack == 0);
+    tx_flush_pending_acks();
+    ASSERT("B5 EALREADY: obsolete pending ACK resolved", tx_npending_ack == 0);
+    ASSERT("B5 EALREADY: obsolete pending ACK attempted once", mock_ack_result_idx == 1);
+    ASSERT("B5 EALREADY: newer generation still busy", tx.slots[0].busy == 1 && tx.slots[0].frame_seq == 43);
+    ASSERT("B5 EALREADY: no local slot freed for obsolete release", mock_ack_count == 0);
 
-    /* Unexpected backend status -> driver -EPROTO: explicit terminal, not retry spin. */
+    /* Already-treated pending ACK whose retired slot matches exactly. */
     reset_tx();
-    mock_dequeue_count = 1;
-    mock_releases[0].slot = 56; mock_releases[0].frame_seq = 10;
+    tx.nretired = 1;
+    tx.retired[0].desc.id = 8;
+    tx.retired[0].desc.size = 4096;
+    tx.retired[0].map = (uint8_t*)0x1000;
+    tx.retired[0].map_size = 4096;
+    tx.retired[0].busy = 1;
+    tx.retired[0].frame_seq = 2000;
+    tx_npending_ack = 1;
+    tx_pending_ack[0].slot = 8;
+    tx_pending_ack[0].frame_seq = 2000;
     mock_ack_result_count = 1;
-    mock_ack_results[0] = EPROTO;
+    mock_ack_results[0] = EALREADY;
+    mock_ack_result_idx = 0;
+    tx_flush_pending_acks();
+    ASSERT("B5 EALREADY: already-treated pending ACK resolved", tx_npending_ack == 0);
+    ASSERT("B5 EALREADY: retired exact match cleaned up", tx.nretired == 0 && mock_destroy_count == 1);
+
+    /* EALREADY on a still-known exact release resolves terminal and cleans exact local slot. */
+    reset_tx();
+    tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 9;
+    tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 77;
+    tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
+    mock_dequeue_count = 1;
+    mock_releases[0].slot = 9;
+    mock_releases[0].frame_seq = 77;
+    mock_ack_result_count = 1;
+    mock_ack_results[0] = EALREADY;
     mock_ack_result_idx = 0;
     tx_drain_releases();
-    ASSERT("B5 EPROTO: attempted once", mock_ack_result_idx == 1);
-    ASSERT("B5 EPROTO: terminal, no retry queued", tx_npending_ack == 0);
+    ASSERT("B5 EALREADY: exact known release terminal not queued", tx_npending_ack == 0);
+    ASSERT("B5 EALREADY: exact known release cleaned", tx.slots[0].busy == 0 && tx.slots[0].frame_seq == 0);
+}
+
+static void test_b5_unresolved_errors_keep_slot_and_pending_ack(void) {
+    const int errors[] = { ESTALE, EPROTO, EINVAL, ENOENT, EIO };
+    const char *names[] = { "ESTALE", "EPROTO", "EINVAL", "ENOENT", "EIO" };
+    for (unsigned k = 0; k < sizeof(errors) / sizeof(errors[0]); k++) {
+        char label[160];
+
+        /* Known busy slot: failed ACK must not free slot, must conserve ACK. */
+        reset_tx();
+        tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
+        tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 42;
+        tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
+        mock_dequeue_count = 1;
+        mock_releases[0].slot = 7;
+        mock_releases[0].frame_seq = 42;
+        mock_ack_result_count = 1;
+        mock_ack_results[0] = errors[k];
+        mock_ack_result_idx = 0;
+        tx_drain_releases();
+        snprintf(label, sizeof(label), "B5 %s drain: occupied slot not freed", names[k]);
+        ASSERT(label, tx.slots[0].busy == 1 && tx.slots[0].frame_seq == 42);
+        snprintf(label, sizeof(label), "B5 %s drain: ACK conserved pending", names[k]);
+        ASSERT(label, tx_npending_ack == 1 && tx_pending_ack[0].slot == 7 && tx_pending_ack[0].frame_seq == 42);
+        snprintf(label, sizeof(label), "B5 %s drain: no success counted", names[k]);
+        ASSERT(label, mock_ack_count == 0);
+
+        /* Pending flush: same errors must not resolve pending nor free slot. */
+        reset_tx();
+        tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
+        tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 42;
+        tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
+        tx_npending_ack = 1;
+        tx_pending_ack[0].slot = 7;
+        tx_pending_ack[0].frame_seq = 42;
+        mock_ack_result_count = 1;
+        mock_ack_results[0] = errors[k];
+        mock_ack_result_idx = 0;
+        tx_flush_pending_acks();
+        snprintf(label, sizeof(label), "B5 %s flush: pending ACK not resolved", names[k]);
+        ASSERT(label, tx_npending_ack == 1);
+        snprintf(label, sizeof(label), "B5 %s flush: occupied slot not freed", names[k]);
+        ASSERT(label, tx.slots[0].busy == 1 && tx.slots[0].frame_seq == 42);
+        snprintf(label, sizeof(label), "B5 %s flush: no success counted", names[k]);
+        ASSERT(label, mock_ack_count == 0);
+
+        /* Unknown release: unresolved error is conserved, not resolved. */
+        reset_tx();
+        mock_dequeue_count = 1;
+        mock_releases[0].slot = 55;
+        mock_releases[0].frame_seq = 9;
+        mock_ack_result_count = 1;
+        mock_ack_results[0] = errors[k];
+        mock_ack_result_idx = 0;
+        tx_drain_releases();
+        snprintf(label, sizeof(label), "B5 %s unknown: ACK conserved pending", names[k]);
+        ASSERT(label, tx_npending_ack == 1 && tx_pending_ack[0].slot == 55 && tx_pending_ack[0].frame_seq == 9);
+        snprintf(label, sizeof(label), "B5 %s unknown: no success counted", names[k]);
+        ASSERT(label, mock_ack_count == 0);
+    }
 }
 
 static void test_b5_pending_flush_terminal_resolves_without_retry(void) {
@@ -428,7 +494,7 @@ static void test_b5_pending_flush_terminal_resolves_without_retry(void) {
     mock_ack_results[0] = EALREADY;
     mock_ack_result_idx = 0;
     tx_flush_pending_acks();
-    ASSERT("B5 flush: terminal outcome drops pending ACK", tx_npending_ack == 0);
+    ASSERT("B5 flush: STATUS_RELEASE_TERMINAL/EALREADY resolves pending ACK", tx_npending_ack == 0);
     ASSERT("B5 flush: terminal outcome was attempted once", mock_ack_result_idx == 1);
 }
 
@@ -439,11 +505,11 @@ int main(void) {
     test_b1_shutdown_retries_until_ack_resolved();
     test_b1_shutdown_abandons_only_when_dead();
     test_b1_shutdown_blocks_while_alive_then_dead();
-    test_b5_unknown_release_acked_terminally_no_slot_free();
+    test_b5_unknown_and_stale_release_terminal_ack_no_slot_free();
     test_b5_unknown_release_transient_ack_failure_queued();
-    test_b5_backend_terminal_and_status_slot_not_retried();
     test_b5_terminal_reject_does_not_free_newer_generation();
-    test_b5_status_slot_terminal_and_eproto_terminal();
+    test_b5_ealready_resolves_obsolete_or_already_treated_ack();
+    test_b5_unresolved_errors_keep_slot_and_pending_ack();
     test_b5_pending_flush_terminal_resolves_without_retry();
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);

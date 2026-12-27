@@ -497,7 +497,7 @@ enum tx_ack_outcome {
     TX_ACK_OK = 0,
     TX_ACK_TERMINAL,
     TX_ACK_DEAD,
-    TX_ACK_TRANSIENT,
+    TX_ACK_UNRESOLVED,
 };
 
 /* Driver maps backend statuses explicitly:
@@ -505,14 +505,14 @@ enum tx_ack_outcome {
  *   STATUS_RELEASE_TERMINAL  -> -EALREADY (unknown/obsolete/already released)
  *   STATUS_SLOT              -> -ESTALE  (structural slot rejection)
  *   any other backend status -> -EPROTO  (protocol error, not ambiguous ESTALE)
- * All of EALREADY/ESTALE/EINVAL/ENOENT/EPROTO are terminal: no retry. */
+ * Only STATUS_RELEASE_TERMINAL / EALREADY is a confirmed terminal result.
+ * ESTALE, EPROTO, EINVAL, ENOENT (and other errors) are unresolved: they never
+ * free a local slot and never remove a pending ACK as resolved. */
 static enum tx_ack_outcome tx_ack_outcome(int err) {
     if (err == 0) return TX_ACK_OK;
-    if (err == EALREADY || err == ESTALE || err == EINVAL || err == ENOENT || err == EPROTO)
-        return TX_ACK_TERMINAL;
-    if (err == ENODEV || err == ENXIO || err == EBADF)
-        return TX_ACK_DEAD;
-    return TX_ACK_TRANSIENT;
+    if (err == EALREADY) return TX_ACK_TERMINAL;
+    if (err == ENODEV || err == ENXIO || err == EBADF) return TX_ACK_DEAD;
+    return TX_ACK_UNRESOLVED;
 }
 
 static void tx_flush_pending_acks(void) {
@@ -533,13 +533,13 @@ static void tx_flush_pending_acks(void) {
             return;
         }
         if (outcome == TX_ACK_TERMINAL) {
-            logmsg("transport: pending release ack terminal slot=%u seq=%llu: %s", r->slot,
-                   (unsigned long long)r->frame_seq, strerror(err));
+            logmsg("transport: pending release ack confirmed terminal (STATUS_RELEASE_TERMINAL/EALREADY) slot=%u seq=%llu",
+                   r->slot, (unsigned long long)r->frame_seq);
             tx_apply_acked_release(r);
             continue;
         }
-        logmsg("transport: ack retry pending slot=%u seq=%llu: %s", r->slot,
-               (unsigned long long)r->frame_seq, strerror(err));
+        logmsg("transport: pending release ack unresolved slot=%u seq=%llu: %s (conserved, not resolved)",
+               r->slot, (unsigned long long)r->frame_seq, strerror(err));
         tx_pending_ack[kept++] = *r;
     }
     tx_npending_ack = kept;
@@ -577,23 +577,23 @@ static void tx_drain_releases(void) {
             /* B5: unknown/stale release gets an explicit terminal outcome. */
             int rc = ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release);
             if (rc == 0) {
-                logmsg("transport: unknown release acked terminally slot=%u seq=%llu", release.slot,
+                logmsg("transport: unknown release acked by backend slot=%u seq=%llu", release.slot,
                        (unsigned long long)release.frame_seq);
                 continue;
             }
             int err = errno;
             enum tx_ack_outcome outcome = tx_ack_outcome(err);
             if (outcome == TX_ACK_TERMINAL) {
-                logmsg("transport: unknown release terminally rejected slot=%u seq=%llu err=%s", release.slot,
-                       (unsigned long long)release.frame_seq, strerror(err));
+                logmsg("transport: unknown release confirmed terminal (STATUS_RELEASE_TERMINAL/EALREADY) slot=%u seq=%llu",
+                       release.slot, (unsigned long long)release.frame_seq);
             } else if (outcome == TX_ACK_DEAD) {
                 logmsg("transport: unknown release ack aborted, transport dead slot=%u seq=%llu err=%s", release.slot,
                        (unsigned long long)release.frame_seq, strerror(err));
                 return;
             } else {
                 tx_queue_pending_ack(&release);
-                logmsg("transport: unknown release ack deferred slot=%u seq=%llu err=%s (queued for retry)", release.slot,
-                       (unsigned long long)release.frame_seq, strerror(err));
+                logmsg("transport: unknown release ack unresolved slot=%u seq=%llu err=%s (conserved, queued for retry)",
+                       release.slot, (unsigned long long)release.frame_seq, strerror(err));
             }
             continue;
         }
@@ -606,14 +606,14 @@ static void tx_drain_releases(void) {
                 return;
             }
             if (outcome == TX_ACK_TERMINAL) {
-                logmsg("transport: release ack terminal slot=%u seq=%llu err=%s (no retry)", release.slot,
-                       (unsigned long long)release.frame_seq, strerror(err));
+                logmsg("transport: release ack confirmed terminal (STATUS_RELEASE_TERMINAL/EALREADY) slot=%u seq=%llu",
+                       release.slot, (unsigned long long)release.frame_seq);
                 tx_apply_acked_release(&release);
                 continue;
             }
             tx_queue_pending_ack(&release);
-            logmsg("transport: acknowledge release slot=%u seq=%llu: %s (queued for retry)", release.slot,
-                   (unsigned long long)release.frame_seq, strerror(err));
+            logmsg("transport: release ack unresolved slot=%u seq=%llu: %s (slot kept, ACK conserved for retry)",
+                   release.slot, (unsigned long long)release.frame_seq, strerror(err));
             continue;
         }
         tx_apply_acked_release(&release);
