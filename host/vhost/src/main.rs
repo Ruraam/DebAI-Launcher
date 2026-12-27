@@ -13,10 +13,13 @@ use vhost_user_backend::{VhostUserBackendMut, VhostUserDaemon, VringRwLock, Vrin
 use virtio_queue::QueueT;
 use vm_memory::{Bytes, GuestAddress, GuestAddressSpace, GuestMemory, GuestMemoryAtomic, GuestMemoryMmap, GuestMemoryRegion};
 use vmm_sys_util::epoll::EventSet;
+use vmm_sys_util::eventfd::EventFd;
+use vmm_sys_util::eventfd::EventFd;
 
 const MAGIC: u32 = 0x314c_5742;
 const DONE_MAGIC: u32 = 0x314c_5744;
-const VERSION: u32 = 2;
+const VERSION_V2: u32 = 2;
+const VERSION_V3: u32 = 3;
 const MAX_SG: u32 = 16384;
 const MAX_MSG: usize = 512 * 1024;
 const VIRTIO_F_VERSION_1: u64 = 1 << 32;
@@ -28,14 +31,18 @@ const STATUS_RANGE: u32 = 3;
 const STATUS_SLOT: u32 = 4;
 const STATUS_SG: u32 = 5;
 const STATUS_CMD: u32 = 6;
+const STATUS_EMPTY: u32 = 7;
+const STATUS_RELEASE_NOTIFY: u32 = 8;
 
 const CMD_READ: u32 = 0;
 const CMD_WRITE: u32 = 1;
 const CMD_DESTROY: u32 = 2;
 const CMD_RELEASE_WAIT: u32 = 3;
 const CMD_RELEASE_ACK: u32 = 4;
-const STATUS_EMPTY: u32 = 7;
-const MAX_PENDING_RELEASES: usize = 128;
+const CMD_GET_CAPS: u32 = 5;
+
+const CAP_EVENT_RELEASE: u64 = 1 << 0;
+const MAX_PENDING_RELEASES: usize = 256;
 
 #[derive(Clone, Copy, Default)]
 struct Hdr {
@@ -148,7 +155,7 @@ fn parse_release_line(line: &[u8]) -> Option<Release> {
     Some(Release { slot, frame_seq })
 }
 
-fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>) {
+fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release>>>, notify: std::sync::Arc<vmm_sys_util::eventfd::EventFd>) {
     let mut chunk = [0u8; 256];
     let mut line = Vec::with_capacity(128);
     let mut discarding = false;
@@ -164,7 +171,15 @@ fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release
                 if !discarding {
                     if let Some(release) = parse_release_line(&line) {
                         let mut pending = queue.lock().unwrap();
-                        if pending.len() < MAX_PENDING_RELEASES { pending.push_back(release); }
+                        if pending.iter().any(|r| *r == release) {
+                            // duplicate release2 line: keep one notification
+                        } else if pending.len() >= MAX_PENDING_RELEASES {
+                            // bounded by slot count in practice; keep queue intact and report
+                            eprintln!("debai-wl: release queue full ({}), keeping existing entries", pending.len());
+                        } else {
+                            pending.push_back(release);
+                            let _ = notify.write(1);
+                        }
                     }
                 }
                 line.clear();
@@ -185,6 +200,7 @@ fn read_release_stream(mut stream: UnixStream, queue: Arc<Mutex<VecDeque<Release
 struct Backend {
     control: Option<Control>,
     release_queue: Arc<Mutex<VecDeque<Release>>>,
+    release_eventfd: Option<std::sync::Arc<EventFd>>,
     mem: GuestMemoryAtomic<GuestMemoryMmap>,
     slots: HashMap<u32, u64>,
     delivered_releases: HashMap<u32, u64>,
@@ -214,6 +230,7 @@ impl Backend {
         Backend {
             control: None,
             release_queue,
+            release_eventfd: None,
             mem: GuestMemoryAtomic::new(Default::default()),
             slots: HashMap::new(),
             delivered_releases: HashMap::new(),
@@ -269,7 +286,7 @@ impl Backend {
             self.stats.rejects += 1;
             return Done::new(STATUS_MAGIC, hdr.seq);
         }
-        if hdr.version != VERSION {
+        if hdr.version != VERSION_V2 && hdr.version != VERSION_V3 {
             self.stats.rejects += 1;
             return Done::new(STATUS_VERSION, hdr.seq);
         }
@@ -295,6 +312,12 @@ impl Backend {
         if wanted > total {
             self.stats.rejects += 1;
             return Done::new(STATUS_RANGE, hdr.seq);
+        }
+        if hdr.cmd == CMD_GET_CAPS {
+            let mut done = Done::new(STATUS_OK, hdr.seq);
+            done.hash = CAP_EVENT_RELEASE;
+            done.bytes = VERSION_V3 as u64;
+            return done;
         }
         if hdr.cmd == CMD_RELEASE_WAIT {
             let mut queue = self.release_queue.lock().unwrap();
@@ -397,6 +420,120 @@ impl Backend {
             hash,
             bytes: wanted,
             ..Default::default()
+        }
+    }
+
+    fn drain_releases_to_event(&mut self, event: &VringRwLock) -> io::Result<()> {
+        loop {
+            let release = {
+                let mut q = self.release_queue.lock().unwrap();
+                let pos = q.iter().position(|r| self.slots.get(&r.slot).copied() == Some(r.frame_seq));
+                match pos {
+                    Some(i) => q.remove(i).unwrap(),
+                    None => {
+                        // drop stale releases that no longer match a live slot
+                        while let Some(front) = q.front().copied() {
+                            let live = self.slots.get(&front.slot).copied() == Some(front.frame_seq);
+                            if live { break; }
+                            q.pop_front();
+                        }
+                        return Ok(());
+                    }
+                }
+            };
+            // Post async notification. If no descriptor is available, put it back and retry later.
+            let mem = self.mem.memory();
+            let mut q = event.get_mut();
+            let chain = q.get_queue_mut().pop_descriptor_chain(mem.clone());
+            let Some(chain) = chain else {
+                let mut pending = self.release_queue.lock().unwrap();
+                pending.push_front(release);
+                return Ok(());
+            };
+            let head = chain.head_index();
+            let mut len = 0u32;
+            let mut done = Done::new(STATUS_RELEASE_NOTIFY, 0);
+            done.slot = release.slot;
+            done.frame_seq = release.frame_seq;
+            let raw = done.to_bytes();
+            let mut wrote = false;
+            for desc in chain.writable() {
+                let slice = mem
+                    .get_slice(desc.addr(), desc.len() as usize)
+                    .map_err(|e| io::Error::other(format!("{e:?}")))?;
+                if slice.len() >= raw.len() {
+                    slice.write(&raw, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
+                    len = raw.len() as u32;
+                    wrote = true;
+                    break;
+                }
+            }
+            if !wrote {
+                q.add_used(head, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
+                q.signal_used_queue()?;
+                let mut pending = self.release_queue.lock().unwrap();
+                pending.push_front(release);
+                return Ok(());
+            }
+            self.delivered_releases.insert(release.slot, release.frame_seq);
+            q.add_used(head, len).map_err(|e| io::Error::other(format!("{e:?}")))?;
+            q.signal_used_queue()?;
+        }
+    }
+
+    fn drain_releases_to_event(&mut self, event: &VringRwLock) -> io::Result<()> {
+        loop {
+            let release = {
+                let mut q = self.release_queue.lock().unwrap();
+                let pos = q.iter().position(|r| self.slots.get(&r.slot).copied() == Some(r.frame_seq));
+                match pos {
+                    Some(i) => q.remove(i).unwrap(),
+                    None => {
+                        while let Some(front) = q.front().copied() {
+                            let live = self.slots.get(&front.slot).copied() == Some(front.frame_seq);
+                            if live { break; }
+                            q.pop_front();
+                        }
+                        return Ok(());
+                    }
+                }
+            };
+            let mem = self.mem.memory();
+            let mut qv = event.get_mut();
+            let chain = qv.get_queue_mut().pop_descriptor_chain(mem.clone());
+            let Some(chain) = chain else {
+                let mut pending = self.release_queue.lock().unwrap();
+                pending.push_front(release);
+                return Ok(());
+            };
+            let head = chain.head_index();
+            let mut len = 0u32;
+            let mut done = Done::new(STATUS_RELEASE_NOTIFY, 0);
+            done.slot = release.slot;
+            done.frame_seq = release.frame_seq;
+            let raw = done.to_bytes();
+            let mut wrote = false;
+            for desc in chain.writable() {
+                let slice = mem
+                    .get_slice(desc.addr(), desc.len() as usize)
+                    .map_err(|e| io::Error::other(format!("{e:?}")))?;
+                if slice.len() >= raw.len() {
+                    slice.write(&raw, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
+                    len = raw.len() as u32;
+                    wrote = true;
+                    break;
+                }
+            }
+            if !wrote {
+                qv.add_used(head, 0).map_err(|e| io::Error::other(format!("{e:?}")))?;
+                qv.signal_used_queue()?;
+                let mut pending = self.release_queue.lock().unwrap();
+                pending.push_front(release);
+                return Ok(());
+            }
+            self.delivered_releases.insert(release.slot, release.frame_seq);
+            qv.add_used(head, len).map_err(|e| io::Error::other(format!("{e:?}")))?;
+            qv.signal_used_queue()?;
         }
     }
 
@@ -540,8 +677,22 @@ impl VhostUserBackendMut for Backend {
         vrings: &[VringRwLock],
         _thread_id: usize,
     ) -> io::Result<()> {
-        if device_event as usize == 0 && vrings.len() >= 2 {
+        if vrings.len() < 2 {
+            return Ok(());
+        }
+        if device_event == 0 {
             self.process_ctrl(&vrings[0], &vrings[1])?;
+            // Descriptors may have been returned; try to flush pending async releases.
+            self.drain_releases_to_event(&vrings[1])?;
+        } else if device_event == 1 {
+            // Event vring descriptors returned by guest; retry pending releases.
+            self.drain_releases_to_event(&vrings[1])?;
+        } else if device_event == 2 {
+            // release2 reader woke us
+            if let Some(fd) = &self.release_eventfd {
+                let _ = fd.read();
+            }
+            self.drain_releases_to_event(&vrings[1])?;
         }
         Ok(())
     }
@@ -554,17 +705,27 @@ fn main() -> io::Result<()> {
         None => None,
     };
     let release_queue = Arc::new(Mutex::new(VecDeque::new()));
+    let release_eventfd = std::sync::Arc::new(EventFd::new(0).map_err(|e| io::Error::other(e.to_string()))?);
     if let Some(control) = control.as_ref() {
         let reader = control.stream.try_clone()?;
         let queue = Arc::clone(&release_queue);
+        let notify = Arc::clone(&release_eventfd);
         std::thread::Builder::new().name("debai-release-reader".into()).spawn(move || {
-            read_release_stream(reader, queue);
+            read_release_stream(reader, queue, notify);
         })?;
     }
     let mem = GuestMemoryAtomic::new(Default::default());
-    let backend = Arc::new(Mutex::new(Backend::with_control(control, release_queue)));
+    let mut backend = Backend::with_control(control, release_queue);
+    backend.release_eventfd = Some(Arc::clone(&release_eventfd));
+    let backend = Arc::new(Mutex::new(backend));
     let mut daemon =
         VhostUserDaemon::new("debai-wl".to_string(), backend, mem).map_err(|e| io::Error::other(e.to_string()))?;
+    let handlers = daemon.get_epoll_handlers();
+    for handler in handlers {
+        handler
+            .register_listener(release_eventfd.as_raw_fd(), EventSet::IN, 2)
+            .map_err(|e| io::Error::other(e.to_string()))?;
+    }
     eprintln!("debai-wl: listening on {path}");
     daemon.serve(&path).map_err(|e| io::Error::other(e.to_string()))
 }
