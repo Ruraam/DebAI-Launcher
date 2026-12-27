@@ -1156,6 +1156,7 @@ static int client_read(struct client *c) {
     msg.msg_control = cmsgbuf;
     msg.msg_controllen = sizeof(cmsgbuf);
     ssize_t n = recvmsg(c->fd, &msg, MSG_DONTWAIT | MSG_CMSG_CLOEXEC);
+    if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return 0;
     if (n <= 0) return -1;
     c->nfds = 0;
     for (struct cmsghdr *cm = CMSG_FIRSTHDR(&msg); cm; cm = CMSG_NXTHDR(&msg, cm)) {
@@ -1226,16 +1227,22 @@ int main(int argc, char **argv) {
     logmsg("agent listening on %s keymap=%s capture=%s", path, keymap_path, capture_path ? capture_path : "off");
     while (running) {
         tx_poll_release();
+        int polled_clients = nclients;
         struct pollfd fds[MAX_CLIENTS + 1];
         fds[0].fd = listen_fd;
         fds[0].events = POLLIN;
-        for (int i = 0; i < nclients; i++) {
+        for (int i = 0; i < polled_clients; i++) {
             fds[i + 1].fd = clients[i].fd;
             fds[i + 1].events = POLLIN;
         }
-        int n = poll(fds, (nfds_t)(nclients + 1), 5);
+        int n = poll(fds, (nfds_t)(polled_clients + 1), 5);
         if (n < 0 && errno != EINTR) break;
         if (n <= 0) continue;
+        for (int i = polled_clients - 1; i >= 0; i--) {
+            if (fds[i + 1].revents & (POLLIN | POLLHUP | POLLERR)) {
+                if (client_read(&clients[i]) < 0) client_close(&clients[i]);
+            }
+        }
         if (fds[0].revents & POLLIN) {
             int fd = accept(listen_fd, NULL, NULL);
             if (fd >= 0 && nclients < MAX_CLIENTS) {
@@ -1246,11 +1253,6 @@ int main(int argc, char **argv) {
                 obj_new(c, 1, I_DISPLAY);
             } else if (fd >= 0) {
                 close(fd);
-            }
-        }
-        for (int i = nclients - 1; i >= 0; i--) {
-            if (fds[i + 1].revents & (POLLIN | POLLHUP | POLLERR)) {
-                if (client_read(&clients[i]) < 0) client_close(&clients[i]);
             }
         }
     }
