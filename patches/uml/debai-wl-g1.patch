@@ -25,10 +25,10 @@ index eefcfe90d..149f0d8ee 100644
 +obj-$(CONFIG_VIRTIO_DEBAI_WL) += virtio_debai_wl.o
 diff --git a/drivers/virtio/virtio_debai_wl.c b/drivers/virtio/virtio_debai_wl.c
 new file mode 100644
-index 000000000..79e256e46
+index 000000000..000000000
 --- /dev/null
 +++ b/drivers/virtio/virtio_debai_wl.c
-@@ -0,0 +1,574 @@
+@@ -0,0 +1,691 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +#include <linux/device.h>
 +#include <linux/fs.h>
@@ -38,6 +38,7 @@ index 000000000..79e256e46
 +#include <linux/mm.h>
 +#include <linux/module.h>
 +#include <linux/mutex.h>
++#include <linux/poll.h>
 +#include <linux/scatterlist.h>
 +#include <linux/slab.h>
 +#include <linux/uaccess.h>
@@ -50,10 +51,14 @@ index 000000000..79e256e46
 +#define DEBWL_MSG_MAGIC 0x314c5742u
 +#define DEBWL_DONE_MAGIC 0x314c5744u
 +#define DEBWL_VERSION 2
++#define DEBWL_VERSION_EVENT 3
 +#define DEBWL_MAX_EVENTS 8
 +#define DEBWL_MAX_SLOT (64ULL << 20)
 +#define DEBWL_TIMEOUT HZ
 +#define DEBWL_STATUS_EMPTY 7
++#define DEBWL_STATUS_RELEASE_NOTIFY 8
++#define DEBWL_CMD_GET_CAPS 5
++#define DEBWL_CAP_EVENT_RELEASE (1ULL << 0)
 +
 +struct debwl_sg {
 +	__u64 gpa;
@@ -101,11 +106,20 @@ index 000000000..79e256e46
 +	struct mutex ioctl_lock;
 +	spinlock_t lock;
 +	wait_queue_head_t wait;
++	wait_queue_head_t release_wait;
 +	struct {
 +		bool done;
 +		u64 expected_seq;
 +		struct debwl_done value;
 +	} completion;
++	struct {
++		u32 slot;
++		u64 frame_seq;
++		bool used;
++	} releases[DEBAI_WL_MAX_SLOTS];
++	unsigned int release_head;
++	unsigned int release_tail;
++	unsigned int release_count;
 +	struct idr slots;
 +	unsigned long opened;
 +	u64 seq;
@@ -143,6 +157,7 @@ index 000000000..79e256e46
 +
 +	while ((buf = virtqueue_get_buf(vq, &len))) {
 +		bool matched = false;
++		bool release_notify = false;
 +		u64 expected_seq = 0;
 +		u64 stale_count = 0;
 +
@@ -150,7 +165,32 @@ index 000000000..79e256e46
 +		expected_seq = d->completion.expected_seq;
 +		if (len >= sizeof(*buf))
 +			d->stats.completions++;
-+		if (len >= sizeof(*buf) && !d->completion.done &&
++		if (len >= sizeof(*buf) && buf->magic == DEBWL_DONE_MAGIC &&
++		    buf->status == DEBWL_STATUS_RELEASE_NOTIFY && buf->seq == 0 &&
++		    buf->frame_seq != 0 && buf->slot < DEBAI_WL_MAX_SLOTS) {
++			unsigned int i;
++			bool exists = false;
++			for (i = 0; i < d->release_count; i++) {
++				unsigned int idx = (d->release_head + i) % DEBAI_WL_MAX_SLOTS;
++				if (d->releases[idx].used &&
++				    d->releases[idx].slot == buf->slot &&
++				    d->releases[idx].frame_seq == buf->frame_seq) {
++					exists = true;
++					break;
++				}
++			}
++			if (!exists && d->release_count < DEBAI_WL_MAX_SLOTS) {
++				unsigned int tail = d->release_tail;
++				d->releases[tail].slot = buf->slot;
++				d->releases[tail].frame_seq = buf->frame_seq;
++				d->releases[tail].used = true;
++				d->release_tail = (tail + 1) % DEBAI_WL_MAX_SLOTS;
++				d->release_count++;
++				release_notify = true;
++			} else if (!exists) {
++				stale_count = ++d->stale_completions;
++			}
++		} else if (len >= sizeof(*buf) && !d->completion.done &&
 +		    debwl_completion_matches(buf, expected_seq)) {
 +			d->completion.value = *buf;
 +			d->completion.done = true;
@@ -161,12 +201,14 @@ index 000000000..79e256e46
 +		spin_unlock(&d->lock);
 +		if (matched)
 +			wake_up(&d->wait);
++		else if (release_notify)
++			wake_up(&d->release_wait);
 +		else if (len >= sizeof(*buf))
 +			dev_warn_ratelimited(&d->vdev->dev,
-+				"debai-wl: ignored stale completion count=%llu magic=%08x seq=%llu expected=%llu\n",
++				"debai-wl: ignored stale completion count=%llu magic=%08x seq=%llu expected=%llu status=%u\n",
 +				(unsigned long long)stale_count, buf->magic,
 +				(unsigned long long)buf->seq,
-+				(unsigned long long)expected_seq);
++				(unsigned long long)expected_seq, buf->status);
 +		else
 +			dev_warn_ratelimited(&d->vdev->dev,
 +				"debai-wl: ignored short completion count=%llu len=%u\n",
@@ -294,6 +336,21 @@ index 000000000..79e256e46
 +			return ret;
 +	}
 +	return 0;
++}
++
++static __poll_t debwl_poll(struct file *file, poll_table *wait)
++{
++	struct debwl *d = debwl_of(file);
++	__poll_t mask = 0;
++
++	poll_wait(file, &d->release_wait, wait);
++	spin_lock(&d->lock);
++	if (d->release_count > 0)
++		mask |= EPOLLIN | EPOLLRDNORM;
++	if (d->removed || d->failed)
++		mask |= EPOLLHUP;
++	spin_unlock(&d->lock);
++	return mask;
 +}
 +
 +static long debwl_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
@@ -458,6 +515,65 @@ index 000000000..79e256e46
 +		mutex_unlock(&d->ioctl_lock);
 +		return ret;
 +
++	case DEBAI_WL_IOC_GET_CAPS: {
++		struct debai_wl_caps caps = {0};
++		struct debwl_hdr caps_hdr;
++		struct debwl_done caps_done;
++		u64 latency = 0;
++
++		mutex_lock(&d->ioctl_lock);
++		memset(&caps_hdr, 0, sizeof(caps_hdr));
++		caps_hdr.magic = DEBWL_MSG_MAGIC;
++		caps_hdr.version = DEBWL_VERSION_EVENT;
++		caps_hdr.cmd = DEBWL_CMD_GET_CAPS;
++		ret = debwl_send_locked(d, &caps_hdr, NULL, 0, &caps_done, &latency);
++		mutex_unlock(&d->ioctl_lock);
++		if (ret)
++			return ret;
++		if (caps_done.status != 0)
++			return -EOPNOTSUPP;
++		caps.version = (u32)caps_done.bytes;
++		caps.caps = caps_done.hash;
++		if (caps.version < DEBWL_VERSION_EVENT || !(caps.caps & DEBWL_CAP_EVENT_RELEASE))
++			return -EOPNOTSUPP;
++		if (copy_to_user(ptr, &caps, sizeof(caps)))
++			return -EFAULT;
++		return 0;
++	}
++
++	case DEBAI_WL_IOC_DEQUEUE_RELEASE: {
++		struct debai_wl_release rel;
++		bool found = false;
++
++		spin_lock(&d->lock);
++		if (d->release_count > 0) {
++			unsigned int head = d->release_head;
++			rel.slot = d->releases[head].slot;
++			rel.frame_seq = d->releases[head].frame_seq;
++			rel.pad = 0;
++			found = true;
++		}
++		spin_unlock(&d->lock);
++		if (!found)
++			return -EAGAIN;
++		if (copy_to_user(ptr, &rel, sizeof(rel)))
++			return -EFAULT;
++		/* Remove only after successful copy to userspace. */
++		spin_lock(&d->lock);
++		if (d->release_count > 0) {
++			unsigned int head = d->release_head;
++			if (d->releases[head].used &&
++			    d->releases[head].slot == rel.slot &&
++			    d->releases[head].frame_seq == rel.frame_seq) {
++				d->releases[head].used = false;
++				d->release_head = (head + 1) % DEBAI_WL_MAX_SLOTS;
++				d->release_count--;
++			}
++		}
++		spin_unlock(&d->lock);
++		return 0;
++	}
++
 +	case DEBAI_WL_IOC_STATS:
 +		mutex_lock(&d->ioctl_lock);
 +		memcpy(&stats, &d->stats, sizeof(stats));
@@ -520,6 +636,7 @@ index 000000000..79e256e46
 +	mutex_init(&d->ioctl_lock);
 +	spin_lock_init(&d->lock);
 +	init_waitqueue_head(&d->wait);
++	init_waitqueue_head(&d->release_wait);
 +	idr_init(&d->slots);
 +	vdev->priv = d;
 +
@@ -603,72 +720,3 @@ index 000000000..79e256e46
 +MODULE_DEVICE_TABLE(virtio, debwl_id_table);
 +MODULE_DESCRIPTION("DebAI shared-memory Wayland transport for UML");
 +MODULE_LICENSE("GPL");
-diff --git a/include/uapi/linux/debai_wl.h b/include/uapi/linux/debai_wl.h
-new file mode 100644
-index 000000000..704479db4
---- /dev/null
-+++ b/include/uapi/linux/debai_wl.h
-@@ -0,0 +1,63 @@
-+/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
-+#ifndef _UAPI_LINUX_DEBAI_WL_H
-+#define _UAPI_LINUX_DEBAI_WL_H
-+
-+#include <linux/types.h>
-+#include <linux/ioctl.h>
-+
-+#define VIRTIO_ID_DEBAI_WL 0xDEBA1001
-+
-+#define DEBAI_WL_VERSION 2
-+#define DEBAI_WL_MAX_SLOTS 64
-+#define DEBAI_WL_SLOT_STRIDE (1ULL << 32)
-+
-+struct debai_wl_slot {
-+	__u32 id;
-+	__u32 size;
-+	__u64 flags;
-+};
-+
-+enum {
-+	DEBAI_WL_CMD_READ = 0,
-+	DEBAI_WL_CMD_WRITE = 1,
-+	DEBAI_WL_CMD_DESTROY = 2,
-+	DEBAI_WL_CMD_RELEASE_WAIT = 3,
-+	DEBAI_WL_CMD_RELEASE_ACK = 4,
-+};
-+
-+struct debai_wl_send {
-+	__u32 cmd;
-+	__u32 flags;
-+	__u32 slot;
-+	__u32 size;
-+	__u64 seed;
-+	__u64 seq;
-+	__u64 hash;
-+	__u64 bytes;
-+	__u64 latency_ns;
-+	__s32 status;
-+	__u32 pad;
-+};
-+
-+struct debai_wl_release {
-+	__u32 slot;
-+	__u32 pad;
-+	__u64 frame_seq;
-+};
-+
-+struct debai_wl_stats {
-+	__u64 slots;
-+	__u64 sends;
-+	__u64 completions;
-+	__u64 timeouts;
-+	__u64 bytes;
-+};
-+
-+#define DEBAI_WL_IOC_CREATE _IOWR('W', 1, struct debai_wl_slot)
-+#define DEBAI_WL_IOC_DESTROY _IOW('W', 2, struct debai_wl_slot)
-+#define DEBAI_WL_IOC_SEND _IOWR('W', 3, struct debai_wl_send)
-+#define DEBAI_WL_IOC_STATS _IOR('W', 4, struct debai_wl_stats)
-+#define DEBAI_WL_IOC_WAIT_RELEASE _IOR('W', 5, struct debai_wl_release)
-+#define DEBAI_WL_IOC_ACK_RELEASE _IOW('W', 6, struct debai_wl_release)
-+
-+#endif
