@@ -21,6 +21,9 @@ static int mock_transport_dead_after_polls;
 static int mock_stats_polls;
 static int mock_close_count;
 static int mock_mmap_count;
+static int mock_ack_count;
+static struct debai_wl_release mock_acked[128];
+static int mock_acked_count;
 
 static int mock_munmap(void *addr, size_t len) { (void)addr; (void)len; mock_munmap_count++; return 0; }
 static void *mock_mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset) {
@@ -46,6 +49,8 @@ static int mock_ioctl(int fd, unsigned long req, ...) {
     if (req == DEBAI_WL_IOC_ACK_RELEASE) {
         if (mock_transport_dead) { errno = ENODEV; return -1; }
         if (mock_ack_fail_count > 0) { mock_ack_fail_count--; errno = mock_ack_fail_errno; return -1; }
+        if (arg && mock_acked_count < 128) mock_acked[mock_acked_count++] = *(struct debai_wl_release *)arg;
+        mock_ack_count++;
         return 0;
     }
     if (req == DEBAI_WL_IOC_DESTROY) { mock_destroy_count++; return 0; }
@@ -98,6 +103,9 @@ static void reset_tx(void) {
     mock_stats_polls = 0;
     mock_close_count = 0;
     mock_mmap_count = 0;
+    mock_ack_count = 0;
+    mock_acked_count = 0;
+    memset(mock_acked, 0, sizeof(mock_acked));
 }
 
 static void test_b1_ack_retry_beyond_old_capacity(void) {
@@ -286,6 +294,48 @@ static void test_b1_shutdown_blocks_while_alive_then_dead(void) {
     ASSERT("B1 shutdown: polled STATS (real loop ran)", mock_stats_polls >= 3);
     ASSERT("B1 shutdown: close() called after dead", mock_close_count == 1);
 }
+
+static void test_b5_unknown_release_acked_terminally_no_slot_free(void) {
+    reset_tx();
+    /* one live busy slot */
+    tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
+    tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 42;
+    tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
+
+    /* dequeue: unknown slot, then stale generation of same slot, then valid release */
+    mock_dequeue_count = 3;
+    mock_releases[0].slot = 99; mock_releases[0].frame_seq = 1;   /* unknown */
+    mock_releases[1].slot = 7;  mock_releases[1].frame_seq = 41;  /* stale generation, live slot is seq 42 */
+    mock_releases[2].slot = 7;  mock_releases[2].frame_seq = 42;  /* valid */
+
+    tx_drain_releases();
+
+    ASSERT("B5: unknown release got terminal ACK", mock_ack_count >= 2);
+    ASSERT("B5: stale-generation release got terminal ACK", mock_acked_count >= 2);
+    ASSERT("B5: valid release also ACKed", mock_ack_count == 3);
+    ASSERT("B5: live slot freed only by matching valid release", tx.slots[0].busy == 0);
+    ASSERT("B5: live slot frame_seq cleared by valid release only", tx.slots[0].frame_seq == 0);
+    ASSERT("B5: no pending acks stuck", tx_npending_ack == 0);
+}
+
+static void test_b5_unknown_release_transient_ack_failure_queued(void) {
+    reset_tx();
+    /* no known slots */
+    mock_dequeue_count = 1;
+    mock_releases[0].slot = 55; mock_releases[0].frame_seq = 9;
+    mock_ack_fail_count = 1; /* transient failure once */
+    mock_ack_fail_errno = EIO;
+
+    tx_drain_releases();
+    ASSERT("B5: unknown release transient ACK failure queued for retry", tx_npending_ack == 1);
+    ASSERT("B5: queued entry is the unknown release", tx_pending_ack[0].slot == 55 && tx_pending_ack[0].frame_seq == 9);
+
+    /* retry succeeds */
+    mock_ack_fail_count = 0;
+    tx_flush_pending_acks();
+    ASSERT("B5: queued unknown release ACK retried to terminal completion", tx_npending_ack == 0);
+    ASSERT("B5: ACK eventually sent", mock_ack_count == 1);
+}
 int main(void) {
     test_b1_ack_retry_beyond_old_capacity();
     test_b2_retire_beyond_old_limit();
@@ -293,6 +343,8 @@ int main(void) {
     test_b1_shutdown_retries_until_ack_resolved();
     test_b1_shutdown_abandons_only_when_dead();
     test_b1_shutdown_blocks_while_alive_then_dead();
+    test_b5_unknown_release_acked_terminally_no_slot_free();
+    test_b5_unknown_release_transient_ack_failure_queued();
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

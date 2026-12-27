@@ -538,8 +538,25 @@ static void tx_drain_releases(void) {
             return;
         }
         if (!tx_slot_is_known(&release)) {
-            logmsg("transport: stale release slot=%u seq=%llu", release.slot,
-                   (unsigned long long)release.frame_seq);
+            /* B5: unknown/stale release must get an explicit terminal outcome. */
+            if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release) == 0) {
+                logmsg("transport: unknown release acked terminally slot=%u seq=%llu", release.slot,
+                       (unsigned long long)release.frame_seq);
+            } else {
+                int err = errno;
+                if (err == ESTALE || err == EINVAL || err == ENOENT) {
+                    logmsg("transport: unknown release terminally rejected slot=%u seq=%llu err=%s", release.slot,
+                           (unsigned long long)release.frame_seq, strerror(err));
+                } else if (err == ENODEV || err == ENXIO || err == EBADF) {
+                    logmsg("transport: unknown release ack aborted, transport dead slot=%u seq=%llu err=%s", release.slot,
+                           (unsigned long long)release.frame_seq, strerror(err));
+                    return;
+                } else {
+                    tx_queue_pending_ack(&release);
+                    logmsg("transport: unknown release ack deferred slot=%u seq=%llu err=%s (queued for retry)", release.slot,
+                           (unsigned long long)release.frame_seq, strerror(err));
+                }
+            }
             continue;
         }
         if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, &release) < 0) {
