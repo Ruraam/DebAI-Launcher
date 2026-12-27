@@ -678,7 +678,7 @@ mod release_tests {
     fn request(cmd: u32, slot: u32, seed: u64, seq: u64) -> Vec<u8> {
         let mut b = vec![0u8; Hdr::SIZE];
         b[0..4].copy_from_slice(&MAGIC.to_ne_bytes());
-        b[4..8].copy_from_slice(&VERSION.to_ne_bytes());
+        b[4..8].copy_from_slice(&VERSION_V2.to_ne_bytes());
         b[8..12].copy_from_slice(&cmd.to_ne_bytes());
         b[16..20].copy_from_slice(&slot.to_ne_bytes());
         b[32..40].copy_from_slice(&seed.to_ne_bytes());
@@ -724,5 +724,15 @@ mod release_tests {
         let event = backend.handle_msg(&request(CMD_RELEASE_WAIT, 0, 0, 100));
         assert_eq!(event.status, STATUS_EMPTY);
         assert_eq!(backend.slots.get(&7), Some(&42));
+    }
+
+    #[test]
+    fn get_caps_reports_event_release_v3() {
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let mut backend = Backend::new(queue);
+        let done = backend.handle_msg(&request(CMD_GET_CAPS, 0, 0, 99));
+        assert_eq!(done.status, STATUS_OK);
+        assert_eq!(done.hash, CAP_EVENT_RELEASE);
+        assert_eq!(done.bytes, VERSION_V3 as u64);
     }
 }
