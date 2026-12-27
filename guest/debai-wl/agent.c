@@ -296,7 +296,7 @@ static uint64_t fnv(const uint8_t *p, size_t n) {
 // ---------- transport ----------
 
 #define TX_SLOTS 3
-#define TX_RETIRED 4
+#define TX_RETIRED 64
 #define TX_PAGE 16384u
 #define TX_MAX_SLOT (64u * 1024u * 1024u)
 
@@ -342,7 +342,7 @@ static void tx_slot_free(struct tx_slot *s) {
     memset(s, 0, sizeof(*s));
 }
 
-static void tx_retire(struct tx_slot *s) {
+static int tx_retire(struct tx_slot *s) {
     if (s->busy) {
         if (tx.nretired < TX_RETIRED) {
             tx.retired[tx.nretired++] = (struct tx_retired){
@@ -351,16 +351,17 @@ static void tx_retire(struct tx_slot *s) {
             logmsg("transport: retired busy slot %u seq=%llu (awaiting release)", s->desc.id,
                    (unsigned long long)s->frame_seq);
         } else {
-            logmsg("transport: no room to retire busy slot %u seq=%llu, destroying (release may be lost)", s->desc.id,
+            /* Must never destroy an in-flight slot. */
+            logmsg("transport: retired queue full, cannot retire busy slot %u seq=%llu", s->desc.id,
                    (unsigned long long)s->frame_seq);
-            tx_slot_free(s);
-            return;
+            return -1;
         }
     } else {
         tx_slot_free(s);
-        return;
+        return 0;
     }
     memset(s, 0, sizeof(*s));
+    return 0;
 }
 
 static int tx_slot_open(struct tx_slot *s, uint64_t need) {
@@ -409,8 +410,12 @@ static int tx_configure(uint32_t w, uint32_t h, uint32_t stride) {
         logmsg("transport: geometry %ux%u stride=%u, slots reused", w, h, stride);
         return 0;
     }
-    for (int i = 0; i < TX_SLOTS; i++)
-        if (tx.slots[i].live) tx_retire(&tx.slots[i]);
+    for (int i = 0; i < TX_SLOTS; i++) {
+        if (tx.slots[i].live && tx_retire(&tx.slots[i]) < 0) {
+            logmsg("transport: resize blocked, busy slot cannot be retired safely");
+            return -1;
+        }
+    }
     for (int i = 0; i < TX_SLOTS; i++)
         if (tx_slot_open(&tx.slots[i], need) < 0) return -1;
     tx.w = w;
@@ -450,29 +455,22 @@ static int tx_release(uint32_t id, uint64_t frame_seq) {
     return -1;
 }
 
-static struct debai_wl_release tx_pending_ack[TX_SLOTS + TX_RETIRED];
-static int tx_npending_ack;
+#define TX_MAX_PENDING_ACK 64
 
-static int tx_ack_release(const struct debai_wl_release *release) {
-    if (ioctl(tx.fd, DEBAI_WL_IOC_ACK_RELEASE, release) == 0)
-        return 0;
-    if (errno == ENODEV)
-        return -1;
-    logmsg("transport: acknowledge release slot=%u seq=%llu: %s (will retry)", release->slot,
-           (unsigned long long)release->frame_seq, strerror(errno));
-    return -1;
-}
+static struct debai_wl_release tx_pending_ack[TX_MAX_PENDING_ACK];
+static int tx_npending_ack;
 
 static void tx_queue_pending_ack(const struct debai_wl_release *release) {
     for (int i = 0; i < tx_npending_ack; i++) {
         if (tx_pending_ack[i].slot == release->slot && tx_pending_ack[i].frame_seq == release->frame_seq)
             return;
     }
-    if (tx_npending_ack < (int)(TX_SLOTS + TX_RETIRED)) {
+    if (tx_npending_ack < TX_MAX_PENDING_ACK) {
         tx_pending_ack[tx_npending_ack++] = *release;
     } else {
-        logmsg("transport: pending ack queue full, dropping slot=%u seq=%llu", release->slot,
-               (unsigned long long)release->frame_seq);
+        /* Should not happen (bounded by DEBAI_WL_MAX_SLOTS); keep and log loudly. */
+        logmsg("transport: BUG pending ack queue full (%d), cannot store slot=%u seq=%llu", tx_npending_ack,
+               release->slot, (unsigned long long)release->frame_seq);
     }
 }
 
@@ -530,6 +528,10 @@ static void tx_drain_releases(void) {
     tx_flush_pending_acks();
     for (;;) {
         struct debai_wl_release release = {0};
+        if (tx_npending_ack >= TX_MAX_PENDING_ACK) {
+            logmsg("transport: pending ack queue full, deferring dequeue until ack progress");
+            return;
+        }
         if (ioctl(tx.fd, DEBAI_WL_IOC_DEQUEUE_RELEASE, &release) < 0) {
             if (errno != EAGAIN && errno != EINTR && errno != ENODEV)
                 logmsg("transport: dequeue release: %s", strerror(errno));
@@ -673,7 +675,17 @@ static void tx_close(void) {
         }
     }
     tx.nretired = 0;
-    tx_npending_ack = 0;
+    if (tx_npending_ack > 0) {
+        /* Bounded best-effort flush on close; never silently drop. */
+        for (int pass = 0; pass < 3 && tx_npending_ack > 0; pass++)
+            tx_flush_pending_acks();
+        if (tx_npending_ack > 0) {
+            for (int i = 0; i < tx_npending_ack; i++)
+                logmsg("transport: close with pending ack unsent slot=%u seq=%llu", tx_pending_ack[i].slot,
+                       (unsigned long long)tx_pending_ack[i].frame_seq);
+        }
+        tx_npending_ack = 0;
+    }
     if (tx.fd >= 0) close(tx.fd);
     tx.fd = -1;
 }
@@ -1305,6 +1317,7 @@ static void on_signal(int sig) {
     running = 0;
 }
 
+#ifndef DEBAI_WL_AGENT_NO_MAIN
 int main(int argc, char **argv) {
     const char *path = argc > 1 ? argv[1] : "/tmp/g2-wayland-0";
     capture_path = argc > 2 && strcmp(argv[2], "-") ? argv[2] : NULL;
@@ -1372,3 +1385,4 @@ int main(int argc, char **argv) {
     tx_close();
     return 0;
 }
+#endif

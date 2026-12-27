@@ -131,12 +131,15 @@ impl Control {
         Ok(Control { stream })
     }
 
-    fn line(&mut self, line: &str) {
-        let _ = self.stream.write_all(line.as_bytes());
+    fn line(&mut self, line: &str) -> io::Result<()> {
+        self.stream.write_all(line.as_bytes())
     }
 
-    fn fd_line(&mut self, line: &str, fd: i32) {
-        let _ = self.stream.send_with_fds(&[line.as_bytes()], &[fd]);
+    fn fd_line(&mut self, line: &str, fd: i32) -> io::Result<()> {
+        self.stream
+            .send_with_fds(&[line.as_bytes()], &[fd])
+            .map(|_| ())
+            .map_err(|e| io::Error::other(e.to_string()))
     }
 }
 
@@ -402,7 +405,9 @@ impl Backend {
                 hdr.flags,
                 hdr.seq
             );
-            control.line(&line);
+            if let Err(e) = control.line(&line) {
+                eprintln!("debai-wl: control line write failed: {e}");
+            }
         }
         self.slots.insert(hdr.slot, hdr.seq);
         self.stats.msgs += 1;
@@ -608,7 +613,10 @@ impl VhostUserBackendMut for Backend {
                     region.len(),
                     file_offset.start()
                 );
-                control.fd_line(&line, file_offset.file().as_raw_fd());
+                if let Err(e) = control.fd_line(&line, file_offset.file().as_raw_fd()) {
+                    eprintln!("debai-wl: control fd_line write failed: {e}");
+                    return Err(e);
+                }
             }
         }
         self.mem = mem;
