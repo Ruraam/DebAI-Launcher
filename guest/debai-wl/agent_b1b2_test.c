@@ -17,9 +17,17 @@ static int mock_destroy_count;
 static int mock_release_idx;
 static int mock_munmap_count;
 static int mock_transport_dead;
+static int mock_transport_dead_after_polls;
+static int mock_stats_polls;
 static int mock_close_count;
+static int mock_mmap_count;
 
 static int mock_munmap(void *addr, size_t len) { (void)addr; (void)len; mock_munmap_count++; return 0; }
+static void *mock_mmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset) {
+    (void)addr; (void)prot; (void)flags; (void)fd; (void)offset;
+    mock_mmap_count++;
+    return malloc(length); /* usable mapping for test */
+}
 static int mock_close(int fd) { (void)fd; mock_close_count++; return 0; }
 static int mock_usleep(unsigned int usec) { (void)usec; return 0; }
 
@@ -41,10 +49,21 @@ static int mock_ioctl(int fd, unsigned long req, ...) {
         return 0;
     }
     if (req == DEBAI_WL_IOC_DESTROY) { mock_destroy_count++; return 0; }
-    if (req == DEBAI_WL_IOC_CREATE) { return -1; }
+    if (req == DEBAI_WL_IOC_CREATE) {
+        struct debai_wl_slot *sl = (struct debai_wl_slot *)arg;
+        static uint32_t next_id = 500;
+        sl->id = next_id++;
+        sl->offset = (uint64_t)sl->id * 0x10000;
+        sl->size = sl->size ? sl->size : 4096;
+        return 0;
+    }
     if (req == DEBAI_WL_IOC_GET_CAPS) { return -1; }
     if (req == DEBAI_WL_IOC_STATS) {
-        if (mock_transport_dead) { errno = ENODEV; return -1; }
+        mock_stats_polls++;
+        if (mock_transport_dead || (mock_transport_dead_after_polls > 0 && mock_stats_polls >= mock_transport_dead_after_polls)) {
+            mock_transport_dead = 1;
+            errno = ENODEV; return -1;
+        }
         memset(arg, 0, sizeof(struct debai_wl_stats));
         return 0;
     }
@@ -54,6 +73,7 @@ static int mock_ioctl(int fd, unsigned long req, ...) {
 
 #define ioctl mock_ioctl
 #define munmap mock_munmap
+#define mmap mock_mmap
 #define close mock_close
 #define usleep mock_usleep
 #define DEBAI_WL_AGENT_NO_MAIN
@@ -74,7 +94,10 @@ static void reset_tx(void) {
     mock_destroy_count = 0;
     mock_munmap_count = 0;
     mock_transport_dead = 0;
+    mock_transport_dead_after_polls = 0;
+    mock_stats_polls = 0;
     mock_close_count = 0;
+    mock_mmap_count = 0;
 }
 
 static void test_b1_ack_retry_beyond_old_capacity(void) {
@@ -188,6 +211,7 @@ static void test_b2_resize_interrupted_then_resumes(void) {
     ASSERT("B2: resize blocked when retired queue saturated", rc == -1);
     ASSERT("B2: no destroy during blocked resize", mock_destroy_count == 0);
     ASSERT("B2: first busy slot still live/busy", tx.slots[0].live == 1 && tx.slots[0].busy == 1);
+    ASSERT("B2: second busy slot still live/busy", tx.slots[1].live == 1 && tx.slots[1].busy == 1);
     ASSERT("B2: retired queue still full (no partial destructive mutation)", tx.nretired == TX_RETIRED);
 
     /* Free some retired slots by acking their releases */
@@ -200,35 +224,40 @@ static void test_b2_resize_interrupted_then_resumes(void) {
     mock_ack_fail_count = 0;
     tx_drain_releases();
     ASSERT("B2: two retired slots freed after ack", tx.nretired == TX_RETIRED - 2);
+    int destroys_after_drain = mock_destroy_count;
+    ASSERT("B2: only drained retired slots destroyed", destroys_after_drain == 2);
 
-    /* Now retire the active busy slots manually (simulating resumed resize path) */
-    for (int i = 0; i < TX_SLOTS; i++) {
-        if (tx.slots[i].live) {
-            int r2 = tx_retire(&tx.slots[i]);
-            ASSERT("B2: retire succeeds after space freed", r2 == 0);
-        }
-    }
-    /* 2 destroys from acking freed retired slots + 1 destroy for the non-busy slot freed during retire; busy slots must not be destroyed */
-    ASSERT("B2: no destroy of busy slots during retire (only 2 acked retired + 1 non-busy free)", mock_destroy_count == 3);
+    /* Real tx_configure() call resumes after liberation (no manual tx_retire) */
+    rc = tx_configure(100, 100, 400);
+    ASSERT("B2: real tx_configure() succeeds after liberation", rc == 0);
+    ASSERT("B2: geometry updated after resumed configure", tx.w == 100 && tx.h == 100 && tx.stride == 400);
+    ASSERT("B2: new active slots opened", tx.slots[0].live == 1 && tx.slots[1].live == 1 && tx.slots[2].live == 1);
+    ASSERT("B2: busy slots were not destroyed in-flight (retired count grew by 2 busy)", tx.nretired == TX_RETIRED);
+    /* destroys: 2 from drain + 1 for non-busy active slot freed during successful configure */
+    ASSERT("B2: only non-busy active slot destroyed during resumed configure", mock_destroy_count == destroys_after_drain + 1);
 }
 
-static void test_b1_close_defers_when_transport_alive(void) {
+static void test_b1_shutdown_retries_until_ack_resolved(void) {
     reset_tx();
-    /* one pending ack, transport alive */
+    tx.fd = 99;
+    /* pending ack, transport alive, ACK fails transiently then succeeds */
+    tx.slots[0].live = 1; tx.slots[0].busy = 1; tx.slots[0].desc.id = 7;
+    tx.slots[0].desc.size = 4096; tx.slots[0].frame_seq = 42;
+    tx.slots[0].map = (uint8_t*)0x1000; tx.slots[0].map_size = 4096;
     tx_npending_ack = 1;
     tx_pending_ack[0].slot = 7;
     tx_pending_ack[0].frame_seq = 42;
-    /* make ACK fail with transient error (not dead) */
-    mock_ack_fail_count = 1000;
+    mock_ack_fail_count = 5; /* fails 5 times then succeeds */
     mock_ack_fail_errno = EIO;
     mock_transport_dead = 0;
-    tx_close();
-    ASSERT("B1 close: pending ack state preserved when transport alive", tx_npending_ack == 1);
-    ASSERT("B1 close: fd not closed when deferred", tx.fd == 99);
-    ASSERT("B1 close: close() not called when deferred", mock_close_count == 0);
+    tx_close(); /* full shutdown path (main calls this) */
+    ASSERT("B1 shutdown: pending ack resolved before exit", tx_npending_ack == 0);
+    ASSERT("B1 shutdown: slot released after ack resolved", tx.slots[0].busy == 0);
+    ASSERT("B1 shutdown: fd closed after full resolution", tx.fd == -1);
+    ASSERT("B1 shutdown: close() called", mock_close_count == 1);
 }
 
-static void test_b1_close_abandons_only_when_dead(void) {
+static void test_b1_shutdown_abandons_only_when_dead(void) {
     reset_tx();
     tx_npending_ack = 1;
     tx_pending_ack[0].slot = 7;
@@ -236,17 +265,34 @@ static void test_b1_close_abandons_only_when_dead(void) {
     mock_transport_dead = 1;
     mock_ack_fail_count = 1000;
     mock_ack_fail_errno = ENODEV;
+    tx_close(); /* full shutdown path */
+    ASSERT("B1 shutdown: pending ack cleared only on dead transport", tx_npending_ack == 0);
+    ASSERT("B1 shutdown: fd closed after dead-transport abandon", tx.fd == -1);
+    ASSERT("B1 shutdown: close() called once", mock_close_count == 1);
+}
+
+static void test_b1_shutdown_blocks_while_alive_then_dead(void) {
+    reset_tx();
+    /* alive but failing for a few passes, then transport becomes dead */
+    tx_npending_ack = 1;
+    tx_pending_ack[0].slot = 9;
+    tx_pending_ack[0].frame_seq = 77;
+    mock_ack_fail_count = 1000;
+    mock_ack_fail_errno = EIO;
+    mock_transport_dead = 0;
+    mock_transport_dead_after_polls = 3; /* becomes dead on 3rd STATS poll */
     tx_close();
-    ASSERT("B1 close: pending ack state cleared only on dead transport", tx_npending_ack == 0);
-    ASSERT("B1 close: fd closed after dead-transport abandon", tx.fd == -1);
-    ASSERT("B1 close: close() called once", mock_close_count == 1);
+    ASSERT("B1 shutdown: exits on proven-dead transport after alive retries", tx_npending_ack == 0);
+    ASSERT("B1 shutdown: polled STATS (real loop ran)", mock_stats_polls >= 3);
+    ASSERT("B1 shutdown: close() called after dead", mock_close_count == 1);
 }
 int main(void) {
     test_b1_ack_retry_beyond_old_capacity();
     test_b2_retire_beyond_old_limit();
     test_b2_resize_interrupted_then_resumes();
-    test_b1_close_defers_when_transport_alive();
-    test_b1_close_abandons_only_when_dead();
+    test_b1_shutdown_retries_until_ack_resolved();
+    test_b1_shutdown_abandons_only_when_dead();
+    test_b1_shutdown_blocks_while_alive_then_dead();
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
