@@ -42,6 +42,7 @@ const CMD_RELEASE_ACK: u32 = 4;
 const CMD_GET_CAPS: u32 = 5;
 
 const CAP_EVENT_RELEASE: u64 = 1 << 0;
+const RELEASE_EVENT_ID: u16 = 3;
 const MAX_PENDING_RELEASES: usize = 256;
 
 #[derive(Clone, Copy, Default)]
@@ -208,6 +209,7 @@ struct Backend {
     control: Option<Control>,
     release_queue: Arc<Mutex<VecDeque<Release>>>,
     release_eventfd: Option<std::sync::Arc<EventFd>>,
+    exit_eventfd: Option<std::sync::Arc<EventFd>>,
     mem: GuestMemoryAtomic<GuestMemoryMmap>,
     slots: HashMap<u32, u64>,
     delivered_releases: HashMap<u32, u64>,
@@ -238,6 +240,7 @@ impl Backend {
             control: None,
             release_queue,
             release_eventfd: None,
+            exit_eventfd: None,
             mem: GuestMemoryAtomic::new(Default::default()),
             slots: HashMap::new(),
             delivered_releases: HashMap::new(),
@@ -632,6 +635,10 @@ impl VhostUserBackendMut for Backend {
         Ok(())
     }
 
+    fn exit_event(&self, _thread_index: usize) -> Option<EventFd> {
+        self.exit_eventfd.as_ref()?.try_clone().ok()
+    }
+
     fn handle_event(
         &mut self,
         device_event: u16,
@@ -649,7 +656,7 @@ impl VhostUserBackendMut for Backend {
         } else if device_event == 1 {
             // Event vring descriptors returned by guest; retry pending releases.
             self.drain_releases_to_event(&vrings[1])?;
-        } else if device_event == 2 {
+        } else if device_event == RELEASE_EVENT_ID {
             // release2 reader woke us
             if let Some(fd) = &self.release_eventfd {
                 let _ = fd.read();
@@ -668,6 +675,10 @@ fn main() -> io::Result<()> {
     };
     let release_queue = Arc::new(Mutex::new(VecDeque::new()));
     let release_eventfd = std::sync::Arc::new(EventFd::new(0).map_err(|e| io::Error::other(e.to_string()))?);
+    let exit_eventfd = Arc::new(EventFd::new(0).map_err(|e| {
+        eprintln!("debai-wl: exit eventfd creation failed: {e}");
+        io::Error::other(e.to_string())
+    })?);
     if let Some(control) = control.as_ref() {
         let reader = control.stream.try_clone()?;
         let queue = Arc::clone(&release_queue);
@@ -679,14 +690,25 @@ fn main() -> io::Result<()> {
     let mem = GuestMemoryAtomic::new(Default::default());
     let mut backend = Backend::with_control(control, release_queue);
     backend.release_eventfd = Some(Arc::clone(&release_eventfd));
+    backend.exit_eventfd = Some(Arc::clone(&exit_eventfd));
     let backend = Arc::new(Mutex::new(backend));
-    let mut daemon =
-        VhostUserDaemon::new("debai-wl".to_string(), backend, mem).map_err(|e| io::Error::other(e.to_string()))?;
+    let mut daemon = match VhostUserDaemon::new("debai-wl".to_string(), backend, mem) {
+        Ok(daemon) => daemon,
+        Err(e) => {
+            eprintln!("debai-wl: daemon creation failed: {e}");
+            return Err(io::Error::other(e.to_string()));
+        }
+    };
     let handlers = daemon.get_epoll_handlers();
     for handler in handlers {
-        handler
-            .register_listener(release_eventfd.as_raw_fd(), EventSet::IN, 2)
-            .map_err(|e| io::Error::other(e.to_string()))?;
+        if let Err(e) = handler.register_listener(
+            release_eventfd.as_raw_fd(),
+            EventSet::IN,
+            RELEASE_EVENT_ID as u64,
+        ) {
+            eprintln!("debai-wl: release listener registration failed: {e}");
+            return Err(io::Error::other(e.to_string()));
+        }
     }
     eprintln!("debai-wl: listening on {path}");
     daemon.serve(&path).map_err(|e| io::Error::other(e.to_string()))
@@ -705,6 +727,40 @@ mod release_tests {
         b[32..40].copy_from_slice(&seed.to_ne_bytes());
         b[40..48].copy_from_slice(&seq.to_ne_bytes());
         b
+    }
+
+    #[test]
+    fn release_event_id_is_above_queues_and_dispatches_release_event() {
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let mut backend = Backend::new(queue);
+        let release_eventfd = Arc::new(EventFd::new(0).unwrap());
+        backend.release_eventfd = Some(Arc::clone(&release_eventfd));
+
+        assert!(RELEASE_EVENT_ID as usize > backend.num_queues());
+        release_eventfd.write(1).unwrap();
+
+        let mem = GuestMemoryAtomic::new(
+            GuestMemoryMmap::from_ranges(&[(GuestAddress(0), 0x4000)]).unwrap(),
+        );
+        let vrings = vec![
+            VringRwLock::new(mem.clone(), 0x1000).unwrap(),
+            VringRwLock::new(mem, 0x2000).unwrap(),
+        ];
+        backend
+            .handle_event(RELEASE_EVENT_ID, EventSet::IN, &vrings, 0)
+            .unwrap();
+    }
+
+    #[test]
+    fn exit_event_returns_a_clone_of_the_backend_eventfd() {
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let mut backend = Backend::new(queue);
+        let retained = Arc::new(EventFd::new(0).unwrap());
+        backend.exit_eventfd = Some(Arc::clone(&retained));
+
+        let worker_event = VhostUserBackendMut::exit_event(&backend, 0).unwrap();
+        worker_event.write(1).unwrap();
+        assert_eq!(retained.read().unwrap(), 1);
     }
 
     #[test]
