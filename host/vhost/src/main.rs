@@ -636,7 +636,11 @@ impl VhostUserBackendMut for Backend {
     }
 
     fn exit_event(&self, _thread_index: usize) -> Option<EventFd> {
-        self.exit_eventfd.as_ref()?.try_clone().ok()
+        let eventfd = self.exit_eventfd.as_ref()?;
+        Some(eventfd.try_clone().unwrap_or_else(|e| {
+            eprintln!("debai-wl: exit eventfd clone failed: {e}");
+            panic!("debai-wl: cannot clone exit eventfd: {e}");
+        }))
     }
 
     fn handle_event(
