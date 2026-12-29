@@ -1,0 +1,1057 @@
+widget "héliotrope" {
+  meta { owl: 23; description: "Éveille un jardin de cristal endormi : ton doigt devient un rayon de soleil qui fait éclore les fleurs et dissout les ombres"; version: "1.0"; license: "MIT"; category: "games" }
+  page: 4
+  order: 1
+  size: 5x9
+  minSize: 3x5
+  padding: 0
+  fps: mode == "play" && !paused && len(fingers) > 0 ? 30 : 20
+
+  // ————— palette —————
+  let gold = #ffd166
+  let lightGold = #fff1bd
+  let deepGold = #ff9f43
+  let ink = #050814
+  let night = #0a1026
+  let leafDark = #10383c
+
+  // ————— états —————
+  state mode = "title"           // title | play | over
+  state paused = false
+  state best = 0 persist
+  state bestWave = 0 persist
+  state newRecord = false
+  state score = 0
+  state wave = 1
+  state lives = 3
+  state combo = 0
+  state gt = 0
+  state waveSeed = 0
+  state newGame = 0
+  state pendingNew = false
+  state clearing = false
+  state clearAt = 0
+  state lastBonus = 0
+  state shadeAt = 99
+  state shadeGap = 3.4
+  state nextShade = 0
+  state lx = 0
+  state ly = 0
+  state beamA = 0
+  state hurt = 0
+  state fingers = []
+  state flowers = []
+  state shades = []
+  state bursts = []
+  state pops = []
+  state demoSeed = random(1000000)
+  state builtSeed = -1
+
+  // ————— dimensions & caméras —————
+  let W = tileWidth ?? 690
+  let H = tileHeight ?? 1089
+  let SWraw = screenWidth ?? 720
+  let SHraw = screenHeight ?? 1560
+  let SW = SWraw > 100 ? SWraw : 720
+  let SH = SHraw > 100 ? SHraw : 1560
+  let TAU = 2 * pi
+  let R = 4.4
+  let VIEW_TAN = tan(rad(21))
+  let FIT = 5.15
+  let tileDist = max(14, FIT / (VIEW_TAN * (W / H)))
+  let screenDist = max(14, FIT / (VIEW_TAN * (SW / SH)))
+  let camTile = {eye: [0, tileDist * 0.80, tileDist * 0.62], look: [0, -2.6, 0], fov: 42, near: 1, far: 100}
+  let camS = {eye: [0, screenDist * 0.78, screenDist * 0.64], look: [0, 0.2, 0], fov: 42, near: 1, far: 110}
+  let BEAM_R = SW * 0.145
+  let bloomedCount = count(flowers, f => f.grow >= 1)
+  let progressClear = clamp((gt - clearAt) / 1.6, 0, 1)
+
+  // ————— l'île de cristal —————
+  let SEG = 22
+  let TOP_R = [0.0, 0.2, 0.42, 0.63, 0.8, 0.93, 1.0]
+  let TOP_H = [0.68, 0.653, 0.560, 0.410, 0.245, 0.092, 0.0]
+  let UND_R = [0.97, 0.86, 0.7, 0.46, 0.2]
+  let UND_H = [-0.34, -0.86, -1.5, -2.15, -2.78]
+  let NR = len(TOP_R) - 1
+  let NUR = len(UND_R)
+  let NTOP = 1 + NR * SEG
+  let TOPO = 1 + (NR - 1) * SEG
+  let TIP = NTOP + NUR * SEG
+
+  let topPts = [[0, TOP_H[0], 0]] + flatten(range(1, len(TOP_R)).map(i => range(SEG).map(j => [TOP_R[i] * R * cos(j * TAU / SEG), TOP_H[i], TOP_R[i] * R * sin(j * TAU / SEG)])))
+  let undPts = flatten(range(NUR).map(k => range(SEG).map(j => [UND_R[k] * R * cos(j * TAU / SEG), UND_H[k], UND_R[k] * R * sin(j * TAU / SEG)])))
+  let ISLE_PTS = topPts + undPts + [[0, -3.35, 0]]
+
+  let topFaces = flatten(range(SEG).map(j => [[0, 1 + (j + 1) % SEG, 1 + j]])) + flatten(flatten(range(1, len(TOP_R)).map(k => range(SEG).map(j => [[1 + (k - 1) * SEG + j, 1 + k * SEG + (j + 1) % SEG, 1 + k * SEG + j], [1 + (k - 1) * SEG + j, 1 + (k - 1) * SEG + (j + 1) % SEG, 1 + k * SEG + (j + 1) % SEG]]))))
+  let underFaces = flatten(flatten(range(NUR).map(k => range(SEG).map(j => [[(k == 0 ? TOPO : NTOP + (k - 1) * SEG) + j, (k == 0 ? TOPO : NTOP + (k - 1) * SEG) + (j + 1) % SEG, NTOP + k * SEG + j], [(k == 0 ? TOPO : NTOP + (k - 1) * SEG) + (j + 1) % SEG, NTOP + k * SEG + (j + 1) % SEG, NTOP + k * SEG + j]])))) + flatten(range(SEG).map(j => [[NTOP + (NUR - 1) * SEG + j, NTOP + (NUR - 1) * SEG + (j + 1) % SEG, TIP]]))
+  let ISLE_FACES = topFaces + underFaces
+
+  let grassA = #11484c
+  let grassB = #23806b
+  let grassC = #5ed9a8
+  let rockA = #22305c
+  let rockB = #0c1330
+  let rockC = #3a4d86
+  let topCols = range(SEG).map(j => mix(mix(grassA, grassB, 0.5 + 0.3 * sin(j * TAU / SEG * 2 + 0.7)), grassC, 0.2)) + flatten(flatten(range(1, len(TOP_R)).map(k => range(SEG).map(j => [
+    mix(mix(mix(grassA, grassB, 0.32 + 0.36 * (0.5 + 0.5 * sin(j * TAU / SEG * 2 + k * 0.75)) + (hash(k, j, 2) - 0.5) * 0.24), grassC, hash(k, j, 3) < 0.14 ? 0.55 : 0.22 * hash(k, j, 4)), grassB, 0.25),
+    mix(mix(grassA, grassB, 0.32 + 0.36 * (0.5 + 0.5 * sin(j * TAU / SEG * 2 + k * 0.75)) + (hash(k, j, 2) - 0.5) * 0.24), grassC, hash(k, j, 3) < 0.14 ? 0.55 : 0.22 * hash(k, j, 4))
+  ]))))
+  let underCols = flatten(flatten(range(NUR).map(k => range(SEG).map(j => [
+    mix(k == 0 ? mix(mix(rockB, rockA, hash(k, j, 5)), grassA, 0.35) : (hash(k, j, 6) < 0.12 ? rockC : mix(rockB, rockA, hash(k, j, 5))), rockB, 0.25),
+    k == 0 ? mix(mix(rockB, rockA, hash(k, j, 5)), grassA, 0.35) : (hash(k, j, 6) < 0.12 ? rockC : mix(rockB, rockA, hash(k, j, 5)))
+  ])))) + range(SEG).map(j => mix(rockB, rockA, hash(j, 7) * 0.5))
+  let ISLE = mesh(ISLE_PTS, ISLE_FACES, topCols + underCols)
+
+  // ————— fleur de cristal : trois couronnes de pétales pliés —————
+  let outerN = 8
+  let midN = 7
+  let innerN = 5
+  let O_C = {r0: 0.08, y0: 0.02, rm: 0.56, ym: 0.34, rt: 1.0, yt: 0.60, w: 0.32, rot: 0.0}
+  let M_C = {r0: 0.06, y0: 0.14, rm: 0.40, ym: 0.30, rt: 0.72, yt: 0.52, w: 0.23, rot: 0.22}
+  let I_C = {r0: 0.05, y0: 0.24, rm: 0.24, ym: 0.34, rt: 0.44, yt: 0.54, w: 0.15, rot: 0.44}
+  let O_PTS = flatten(range(outerN).map(p => [[O_C.r0, O_C.y0, 0], [O_C.rm, O_C.ym, -O_C.w], [O_C.rm + 0.07, O_C.ym + 0.05, 0], [O_C.rm, O_C.ym, O_C.w], [O_C.rt, O_C.yt, 0]].map(q => [q[0] * cos(p * TAU / outerN + O_C.rot) - q[2] * sin(p * TAU / outerN + O_C.rot), q[1], q[0] * sin(p * TAU / outerN + O_C.rot) + q[2] * cos(p * TAU / outerN + O_C.rot)])))
+  let M_PTS = flatten(range(midN).map(p => [[M_C.r0, M_C.y0, 0], [M_C.rm, M_C.ym, -M_C.w], [M_C.rm + 0.06, M_C.ym + 0.05, 0], [M_C.rm, M_C.ym, M_C.w], [M_C.rt, M_C.yt, 0]].map(q => [q[0] * cos(p * TAU / midN + M_C.rot) - q[2] * sin(p * TAU / midN + M_C.rot), q[1], q[0] * sin(p * TAU / midN + M_C.rot) + q[2] * cos(p * TAU / midN + M_C.rot)])))
+  let I_PTS = flatten(range(innerN).map(p => [[I_C.r0, I_C.y0, 0], [I_C.rm, I_C.ym, -I_C.w], [I_C.rm + 0.05, I_C.ym + 0.05, 0], [I_C.rm, I_C.ym, I_C.w], [I_C.rt, I_C.yt, 0]].map(q => [q[0] * cos(p * TAU / innerN + I_C.rot) - q[2] * sin(p * TAU / innerN + I_C.rot), q[1], q[0] * sin(p * TAU / innerN + I_C.rot) + q[2] * cos(p * TAU / innerN + I_C.rot)])))
+  let FLOWER_PTS = O_PTS + M_PTS + I_PTS
+  let F_OFF = outerN * 5
+  let G_OFF = F_OFF + midN * 5
+  let FLOWER_FACES = flatten(range(outerN).map(p => [[p * 5, p * 5 + 1, p * 5 + 2], [p * 5, p * 5 + 2, p * 5 + 3], [p * 5 + 1, p * 5 + 4, p * 5 + 2], [p * 5 + 2, p * 5 + 4, p * 5 + 3]])) + flatten(range(midN).map(p => [[F_OFF + p * 5, F_OFF + p * 5 + 1, F_OFF + p * 5 + 2], [F_OFF + p * 5, F_OFF + p * 5 + 2, F_OFF + p * 5 + 3], [F_OFF + p * 5 + 1, F_OFF + p * 5 + 4, F_OFF + p * 5 + 2], [F_OFF + p * 5 + 2, F_OFF + p * 5 + 4, F_OFF + p * 5 + 3]])) + flatten(range(innerN).map(p => [[G_OFF + p * 5, G_OFF + p * 5 + 1, G_OFF + p * 5 + 2], [G_OFF + p * 5, G_OFF + p * 5 + 2, G_OFF + p * 5 + 3], [G_OFF + p * 5 + 1, G_OFF + p * 5 + 4, G_OFF + p * 5 + 2], [G_OFF + p * 5 + 2, G_OFF + p * 5 + 4, G_OFF + p * 5 + 3]]))
+  let FLOWER = mesh(FLOWER_PTS, FLOWER_FACES)
+
+  // ————— feuillage : trois losanges au sol —————
+  let LP = [[0.02, 0.08, 0.0], [0.62, 0.14, 0.0], [0.28, 0.13, -0.16], [0.28, 0.13, 0.16]]
+  let LA = 0.4
+  let LEAF_PTS = flatten(range(3).map(p => LP.map(q => [q[0] * cos(p * TAU / 3 + LA) - q[2] * sin(p * TAU / 3 + LA), q[1], q[0] * sin(p * TAU / 3 + LA) + q[2] * cos(p * TAU / 3 + LA)])))
+  let LEAF_FACES = flatten(range(3).map(p => [[p * 4, p * 4 + 1, p * 4 + 2], [p * 4, p * 4 + 3, p * 4 + 1]]))
+  let LEAF = mesh(LEAF_PTS, LEAF_FACES)
+
+  let PETAL_COLS = [#ff8fb3, #ffd166, #7ee8fa, #b69cff, #ff9f6e, #8dffb8]
+  let PETAL_DIM = [#362b5e, #3a3458, #223c63, #2c2a62, #40305c, #1d3d55]
+
+  // ————— déclencheurs —————
+  on newGame {
+    mode = "play"
+    paused = false
+    score = 0
+    wave = 1
+    lives = 3
+    combo = 0
+    gt = 0
+    clearing = false
+    clearAt = 0
+    lastBonus = 0
+    newRecord = false
+    hurt = 0
+    beamA = 0
+    fingers = []
+    shades = []
+    bursts = []
+    pops = []
+    nextShade = 0
+    lx = SW / 2
+    ly = SH * 0.54
+    waveSeed = random(1000000)
+    pendingNew = true
+  }
+
+  when pendingNew {
+    let w = wave
+    let wseed = waveSeed
+    let wc = min(4 + w, 9)
+    let wmax = R - 1.85
+    flowers = range(wc).map(i => [i * 2.39996 + hash(wseed, i, 1) * 0.55 + w * 0.37].map(a => [0.82 + sqrt((i + 0.65) / wc) * wmax].map(rr => {
+      id: i,
+      x: cos(a) * rr,
+      z: sin(a) * rr,
+      col: (i + w + floor(hash(wseed, i, 2) * 3)) % 6,
+      grow: 0
+    })[0])[0])
+    shades = []
+    bursts = []
+    pops = []
+    combo = 0
+    clearing = false
+    clearAt = 0
+    lastBonus = 0
+    hurt = 0
+    shadeAt = gt + 1.9
+    shadeGap = max(1.25, 3.8 - w * 0.26)
+    pendingNew = false
+  }
+
+  when mode == "title" && builtSeed != demoSeed {
+    let dseed = demoSeed
+    flowers = range(8).map(i => [i * 2.39996 + 0.65].map(a => [0.95 + sqrt((i + 0.6) / 8) * (R - 1.95)].map(rr => {
+      id: i,
+      x: cos(a) * rr,
+      z: sin(a) * rr,
+      col: i % 6,
+      grow: i == 2 || i == 5 ? 0.56 : (i == 7 ? 0.82 : 1.0)
+    })[0])[0])
+    shades = [
+      {id: 900, x: 2.9, z: 1.3, hp: 0.72, max: 1, phase: 0.4, stuck: false, vx: 0, vz: 0, speed: 0, rem: 0, tid: -1},
+      {id: 901, x: -2.7, z: -1.6, hp: 1, max: 1, phase: 2.4, stuck: false, vx: 0, vz: 0, speed: 0, rem: 0, tid: -1}
+    ]
+    bursts = []
+    pops = []
+    builtSeed = demoSeed
+  }
+
+  // ————— boucle de jeu —————
+  every frame {
+    if !(mode == "play" && !paused && len(fingers) > 0) {
+      beamA = beamA + (0 - beamA) * min(1, 9 * dt)
+    }
+    if hurt > 0.01 {
+      hurt = max(0, hurt - dt * 1.15)
+    } else if hurt != 0 {
+      hurt = 0
+    }
+
+    if mode == "play" && !paused && len(fingers) > 0 {
+      let fir = first(fingers)
+      if fir != null {
+        lx = fir.x
+        ly = fir.y
+      }
+      gt = gt + dt
+      beamA = min(1, beamA + dt * 6.5)
+
+      let agedB1 = bursts.map(b => merge(b, {x: b.x + b.vx * dt, y: b.y + b.vy * dt, vy: b.vy + b.g * dt, life: b.life - dt})).filter(b => b.life > 0)
+      bursts = agedB1
+      let agedP1 = pops.map(p => merge(p, {y: p.y - p.vy * dt, life: p.life - dt})).filter(p => p.life > 0)
+      pops = agedP1
+
+      if clearing {
+        if gt >= clearAt + 1.6 {
+          clearing = false
+          wave = wave + 1
+          waveSeed = random(1000000)
+          pendingNew = true
+        }
+      } else if !pendingNew {
+        let fvs = flowers.map(f => merge(f, {head: project([f.x, 0.68 * (1 - (f.x * f.x + f.z * f.z) / (R * R)) + 0.70 + f.grow * 0.24, f.z], camS, SW, SH)}))
+        let sv = shades.map(s => merge(s, {p: project([s.x, 0.68 * (1 - (s.x * s.x + s.z * s.z) / (R * R)) + 0.86 + sin(time * 3.2 + s.phase) * 0.07, s.z], camS, SW, SH)}))
+        let burnt = sv.map(s => merge(s, {hp: s.hp - (s.p != null && (s.p.x - lx) * (s.p.x - lx) + (s.p.y - ly) * (s.p.y - ly) < BEAM_R * BEAM_R ? 1.65 * beamA * dt : 0)}))
+        let killedS = burnt.filter(s => s.hp <= 0)
+        let aliveS = burnt.filter(s => s.hp > 0)
+
+        if len(killedS) > 0 {
+          score = score + len(killedS) * (20 + 10 * wave)
+          let kb = flatten(killedS.map(s => range(10).map(j => {
+            x: s.p.x,
+            y: s.p.y,
+            vx: cos(j * TAU / 10 + random() * 0.6) * (34 + random() * 86),
+            vy: sin(j * TAU / 10 + random() * 0.6) * (34 + random() * 86) - 22,
+            g: 90,
+            life: 0.35 + random() * 0.35,
+            max: 0.7,
+            r: 1.8 + random() * 2.2,
+            c: j % 2 == 0 ? #c79bff : #fff1f7
+          })))
+          let allKB = bursts + kb
+          bursts = drop(allKB, max(0, len(allKB) - 140))
+          let kp = pops + killedS.map(s => {text: "+${20 + 10 * wave}", x: s.p.x, y: s.p.y - 18, vy: 42, life: 0.8, max: 0.8, c: #e5d4ff, size: 13})
+          pops = drop(kp, max(0, len(kp) - 16))
+          haptic("light")
+        }
+
+        let movedS = aliveS.map(s => merge(s, {
+          x: s.stuck ? s.x : s.x + s.vx * dt,
+          z: s.stuck ? s.z : s.z + s.vz * dt,
+          rem: s.rem - s.speed * dt,
+          stuck: s.stuck || s.rem - s.speed * dt <= 0.62
+        }))
+        let contactS = movedS.filter(s => s.stuck)
+        let snuffList = contactS.filter(s => any(flowers, f => f.id == s.tid && f.grow >= 1)).map(s => s.tid)
+        let snuffIds = unique(snuffList)
+        let nSnuff = len(snuffIds)
+
+        if nSnuff > 0 {
+          let oldBest = best
+          lives = max(0, lives - nSnuff)
+          combo = 0
+          hurt = 1
+          haptic("strong")
+          let snuffViews = fvs.filter(f => any(snuffIds, id => id == f.id))
+          let sb = flatten(snuffViews.map(f => range(12).map(j => {
+            x: f.head.x,
+            y: f.head.y,
+            vx: cos(j * TAU / 12 + random() * 0.5) * (30 + random() * 70),
+            vy: sin(j * TAU / 12 + random() * 0.5) * (30 + random() * 70) - 16,
+            g: 80,
+            life: 0.45 + random() * 0.35,
+            max: 0.8,
+            r: 2 + random() * 2,
+            c: j % 2 == 0 ? #ff5c93 : #8f5dff
+          })))
+          let allSB = bursts + sb
+          bursts = drop(allSB, max(0, len(allSB) - 140))
+          let sp = pops + snuffViews.map(f => {text: "FANÉE", x: f.head.x, y: f.head.y - 30, vy: 36, life: 1.0, max: 1.0, c: #ff7cae, size: 13})
+          pops = drop(sp, max(0, len(sp) - 16))
+          if lives <= 0 {
+            mode = "over"
+            newRecord = score > oldBest && score > 0
+            best = max(oldBest, score)
+            bestWave = max(bestWave, wave)
+            shades = []
+            fingers = []
+            paused = false
+            clearing = false
+            beamA = 0
+          }
+        }
+
+        if mode == "play" {
+          shades = movedS.filter(s => !any(snuffIds, id => id == s.tid))
+          let grownF = fvs.map(f => {
+            id: f.id,
+            x: f.x,
+            z: f.z,
+            col: f.col,
+            grow: any(snuffIds, id => id == f.id) ? 0.12 : min(1, max(0, f.grow + (f.grow < 1 && f.head != null && (f.head.x - lx) * (f.head.x - lx) + (f.head.y - ly) * (f.head.y - ly) < BEAM_R * BEAM_R ? 0.58 * beamA * dt : 0) - (f.grow < 1 ? count(contactS, s => s.tid == f.id) * 0.30 * dt : 0)))
+          })
+          flowers = grownF
+
+          let fresh = grownF.filter(f => f.grow >= 1 && !any(fvs, o => o.id == f.id && o.grow >= 1))
+          let nFresh = len(fresh)
+          if nFresh > 0 {
+            let freshViews = fvs.filter(f => any(fresh, n => n.id == f.id))
+            let oldCombo = combo
+            let basePts = 40 + 20 * wave
+            let addPts = nFresh * basePts + 10 * (nFresh * oldCombo + nFresh * (nFresh - 1) / 2)
+            score = score + addPts
+            combo = oldCombo + nFresh
+            let fb = flatten(freshViews.map(f => range(14).map(j => {
+              x: f.head.x,
+              y: f.head.y,
+              vx: cos(j * TAU / 14 + f.id * 0.8) * (36 + (j % 4) * 22),
+              vy: sin(j * TAU / 14 + f.id * 0.8) * (36 + (j % 4) * 22) - 34,
+              g: 110,
+              life: 0.5 + (j % 3) * 0.14,
+              max: 0.5 + (j % 3) * 0.14,
+              r: 2 + (j % 3) * 0.9,
+              c: j % 3 == 0 ? lightGold : PETAL_COLS[f.col]
+            })))
+            let allFB = bursts + fb
+            bursts = drop(allFB, max(0, len(allFB) - 140))
+            let np = pops + freshViews.map((f, i) => {text: "+${basePts + 10 * (oldCombo + i)}", x: f.head.x, y: f.head.y - 28, vy: 44, life: 1.15, max: 1.15, c: PETAL_COLS[f.col], size: 16})
+            pops = drop(np, max(0, len(np) - 16))
+            haptic(nFresh >= 2 ? "medium" : "light")
+          }
+
+          if !clearing && len(grownF) > 0 && all(grownF, f => f.grow >= 1) {
+            clearing = true
+            clearAt = gt
+            let bonus = 100 * wave + lives * 25
+            lastBonus = bonus
+            score = score + bonus
+            best = max(best, score)
+            bestWave = max(bestWave, wave)
+            if wave % 2 == 0 {
+              lives = min(3, lives + 1)
+            }
+            shades = []
+            let cb = flatten(fvs.map(f => range(8).map(j => {
+              x: f.head.x,
+              y: f.head.y,
+              vx: cos(j * TAU / 8 + f.id) * (30 + (j % 3) * 24),
+              vy: sin(j * TAU / 8 + f.id) * (30 + (j % 3) * 24) - 50,
+              g: 70,
+              life: 0.7 + (j % 3) * 0.18,
+              max: 0.7 + (j % 3) * 0.18,
+              r: 2.4 + (j % 2) * 1.2,
+              c: j % 2 == 0 ? gold : lightGold
+            })))
+            let allCB = bursts + cb
+            bursts = drop(allCB, max(0, len(allCB) - 140))
+            haptic("medium")
+          }
+
+          if mode == "play" && !clearing && !pendingNew && lives > 0 && gt >= shadeAt && len(shades) < min(2 + wave, 8) && len(flowers) > 0 {
+            let bloomedNow = flowers.filter(f => f.grow >= 1)
+            let pool = len(bloomedNow) > 0 ? bloomedNow : flowers
+            let tgt = pool[min(len(pool) - 1, floor(random() * len(pool)))]
+            let spAng = random() * TAU
+            let sx0 = cos(spAng) * R * 0.96
+            let sz0 = sin(spAng) * R * 0.96
+            let sdx = tgt.x - sx0
+            let sdz = tgt.z - sz0
+            let sdd = max(0.25, sqrt(sdx * sdx + sdz * sdz))
+            let spd = 0.54 + min(0.72, wave * 0.052) + random() * 0.12
+            let shp = min(4, 1 + floor((wave - 1) / 2))
+            shades = shades + [{id: nextShade, x: sx0, z: sz0, vx: sdx / sdd * spd, vz: sdz / sdd * spd, speed: spd, rem: sdd, tid: tgt.id, hp: shp, max: shp, phase: random() * TAU, stuck: false}]
+            nextShade = nextShade + 1
+            shadeAt = gt + shadeGap * (0.72 + random() * 0.55)
+          }
+        }
+      }
+    } else if mode == "over" && !paused {
+      let agedB2 = bursts.map(b => merge(b, {x: b.x + b.vx * dt, y: b.y + b.vy * dt, vy: b.vy + b.g * dt, life: b.life - dt})).filter(b => b.life > 0)
+      bursts = agedB2
+      let agedP2 = pops.map(p => merge(p, {y: p.y - p.vy * dt, life: p.life - dt})).filter(p => p.life > 0)
+      pops = agedP2
+    }
+  }
+
+  // ————— scène partagée (aperçu du widget + écran de jeu) —————
+  component Stage(viewCam, logicalW, sunY, isScreen = false) {
+    Box {
+      fill: true
+      Canvas {
+        fill: true
+        let u = width / 690
+        let SX = width / 2
+        let SY = min(sunY, height * 0.22)
+        let RPOOL = width * 0.145
+        let autoBeam = mode == "title"
+        let bx = width * 0.5 + sin(time * 0.37) * width * 0.27
+        let by = height * 0.56 + cos(time * 0.29) * height * 0.075
+        let tx = autoBeam ? bx : (isScreen ? lx : lx / SW * width)
+        let ty = autoBeam ? by : (isScreen ? ly : ly / SH * height)
+        let bOn = autoBeam ? 1.0 : (mode == "play" ? clamp(beamA, 0, 1) * (paused ? 0.3 : 1) : 0.0)
+
+        // ————— ciel de nuit profonde (100 % Canvas, aucun shader GPU) —————
+        rect(0, 0, width, height, fill: linear(0, 0, 0, height, [#040614, #070c20, #0a1436, #172554, #1a2a5c]))
+        let haloR = max(width, height) * 0.62
+        circle(width * 0.5, height * 0.62, haloR, fill: radial(width * 0.5, height * 0.62, haloR, [alpha(#ffcf7a, 0.13), alpha(#ffcf7a, 0.045), alpha(#ffcf7a, 0)]))
+
+        // voiles d'aurore : rubans superposés du turquoise au violet (calculés une fois par ruban)
+        for i in range(3) {
+          let fi = i
+          let baseY = width * ((isScreen ? 0.27 : 0.19) + fi * (isScreen ? 0.085 : 0.062))
+          let amp = width * 0.03
+          let ac = mix(#3fe0c5, #7b6cff, 0.18 + fi * 0.32)
+          let ax = range(17).map(k => -0.12 * width + k * 1.24 * width / 16)
+          let ay = ax.map(x => baseY + amp * sin(x / width * 7.8 + fi * 1.9 + time * 0.08) + amp * 0.42 * sin(x / width * 14.4 - time * 0.06 + fi * 2.7))
+          let oT = range(17).map(k => [ax[k], ay[k] - width * 0.072])
+          let oB = range(17).map(k => [ax[16 - k], ay[16 - k] + width * 0.072])
+          let mT = range(17).map(k => [ax[k], ay[k] - width * 0.036])
+          let mB = range(17).map(k => [ax[16 - k], ay[16 - k] + width * 0.036])
+          let iT = range(17).map(k => [ax[k], ay[k] - width * 0.012])
+          let iB = range(17).map(k => [ax[16 - k], ay[16 - k] + width * 0.012])
+          let fade = 1.0 - fi * 0.14
+          path(oT + oB, closed: true, fill: alpha(ac, 0.075 * fade))
+          path(mT + mB, closed: true, fill: alpha(ac, 0.11 * fade))
+          path(iT + iB, closed: true, fill: alpha(mix(ac, #f4fffd, 0.22), 0.13 * fade))
+          for r in range(5) {
+            let ri = 2 + r * 3
+            let rx = ax[ri] + sin(time * 0.12 + r * 2.2 + fi) * width * 0.014
+            let ry = ay[ri]
+            let rh = width * (0.065 + 0.045 * sin(r * 1.7 + fi * 2.1 + time * 0.14))
+            line(rx, ry - rh * 0.4, rx + sin(time * 0.09 + r) * width * 0.012, ry + rh, stroke: alpha(mix(#c8fff4, #cfc0ff, r / 4), 0.07 + 0.035 * (0.5 + 0.5 * sin(r + fi + time * 0.2))), width: 2.2 * u, cap: round)
+          }
+        }
+
+        // étoiles scintillantes
+        for k in range(14) {
+          let sx0 = width * (0.04 + hash(k, 3) * 0.92)
+          let sy0 = width * (0.015 + hash(k, 7) * 0.43)
+          let tw = 0.55 + 0.45 * sin(time * (0.7 + hash(k, 9) * 1.9) + k * 2.31)
+          let sr = 0.75 + hash(k, 11) * 0.95
+          circle(sx0, sy0, sr * 2.9, fill: alpha(#d5e2ff, 0.10 * tw))
+          circle(sx0, sy0, sr, fill: alpha(#eef3ff, 0.80 * tw))
+        }
+
+        // étoile filante périodique
+        let sh = (time * 0.055 + 0.35) % 1
+        if sh > 0.05 && sh < 0.93 {
+          let sf = sin((sh - 0.05) / 0.88 * pi)
+          let shx = width * (0.12 + sh * 0.85)
+          let shy = width * (0.07 + sh * 0.16)
+          for k in range(4) {
+            let t0 = k * 6.5
+            let t1 = t0 + 6.5
+            line(shx - t1 * 0.93, shy - t1 * 0.37, shx - t0 * 0.93, shy - t0 * 0.37, stroke: alpha(#eaf4ff, sf * (0.75 - k * 0.16)), width: (2.2 - k * 0.45), cap: round)
+          }
+          circle(shx, shy, 2.4, fill: alpha(#ffffff, sf * 0.9))
+        }
+
+        // vignette douce du ciel
+        rect(0, 0, width, height, fill: radial(width / 2, height * 0.48, max(width, height) * 0.78, [alpha(ink, 0), alpha(ink, 0), alpha(ink, 0.42)]))
+
+        scene(viewCam, light: [0.45, 1.0, 0.55], ambient: 0.36, fog: ink) {
+          // rochers satellites
+          for i in range(5) {
+            let a = i * 1.2566 + time * (0.03 + (i % 2) * 0.015) + 0.4
+            let rr = 5.5 + (i % 2) * 0.5
+            let yy = -1.3 - (i % 3) * 0.45 + sin(time * 0.5 + i) * 0.16
+            model(cube(), at: [cos(a) * rr, yy, sin(a) * rr], turn: [sin(time * 0.2 + i) * 30, i * 47 + time * 8, i * 19], scale: [0.36 + (i % 2) * 0.14, 0.28 + (i % 3) * 0.08, 0.32], color: mix(rockA, rockC, 0.35 + (i % 2) * 0.2))
+          }
+          // cristaux sous l'île
+          for i in range(4) {
+            let a = i * 1.5708 + 0.8 + time * 0.02
+            let rr = 2.0 + (i % 2) * 0.75
+            model(cone(5), at: [cos(a) * rr, -3.55 - (i % 2) * 0.35, sin(a) * rr], turn: [180, i * 60 + time * 5, 0], scale: [0.40 + (i % 2) * 0.1, 1.35 + (i % 2) * 0.5, 0.40], color: mix(cyan, accent, 0.35 + (i % 2) * 0.3), ambient: 0.95)
+          }
+          model(cone(6), at: [0, -3.6, 0], turn: [180, time * 4, 0], scale: [0.72, 2.1, 0.72], color: mix(#1c2b5e, accent, 0.32), ambient: 0.82)
+          model(ISLE, at: [0, 0, 0], smooth: false, ambient: 0.54, twoSided: true)
+        }
+
+        // ————— ce qui pousse sur l'île : trié après le sol —————
+        scene(viewCam, light: [0.45, 1.0, 0.55], ambient: 0.36, fog: ink) {
+          // cristaux de bordure
+          for i in range(6) {
+            let ca = i * 1.0472 + 0.55
+            let crr = R * 0.86
+            let ch = 0.68 * (1 - crr * crr / (R * R))
+            model(cone(5), at: [cos(ca) * crr, ch + 0.13 + (i % 2) * 0.05, sin(ca) * crr], turn: [(i % 3 - 1) * 9, i * 31 + time * 3, 6], scale: [0.10 + (i % 2) * 0.04, 0.32 + (i % 3) * 0.1, 0.10 + (i % 2) * 0.04], color: mix(cyan, #b69cff, (i % 3) / 2), ambient: 0.92)
+          }
+
+          // fleurs de cristal
+          for f in flowers {
+            let fc = PETAL_COLS[f.col]
+            let dimc = PETAL_DIM[f.col]
+            let fy = 0.68 * (1 - (f.x * f.x + f.z * f.z) / (R * R))
+            let stemH = 0.60 + f.grow * 0.12
+            let bloom = clamp(f.grow, 0, 1)
+            let petalScale = 0.15 + bloom * bloom * 0.52
+            let sway = sin(time * 1.5 + f.id * 1.9) * 2.2
+            model(LEAF, at: [f.x, fy + 0.01, f.z], turn: [0, f.id * 67 + time * 2.5 + sway, 0], scale: 0.52 + bloom * 0.22, color: mix(leafDark, fc, 0.18 + bloom * 0.3))
+            model(cylinder(6), at: [f.x, fy + stemH * 0.5, f.z], scale: [0.07, stemH, 0.07], color: mix(leafDark, #46c08a, 0.3 + bloom * 0.55))
+            model(FLOWER, at: [f.x, fy + stemH - 0.02, f.z], turn: [0, f.id * 47 + time * (5 + bloom * 9) + sway, 0], scale: petalScale, color: mix(dimc, fc, clamp(bloom * 1.15 + 0.05, 0, 1)), ambient: 0.58 + bloom * 0.4, twoSided: true)
+            model(sphere(8), at: [f.x, fy + stemH + 0.10 + bloom * 0.12, f.z], scale: 0.12 + bloom * 0.18, color: mix(#8b7d5c, lightGold, bloom), ambient: 1.0)
+          }
+        }
+
+        // ————— halos et lucioles des fleurs —————
+        for f in flowers {
+          let fc = PETAL_COLS[f.col]
+          let fy = 0.68 * (1 - (f.x * f.x + f.z * f.z) / (R * R))
+          let hp = project([f.x, fy + 0.70 + f.grow * 0.24, f.z], viewCam, width, height) ?? {x: width / 2, y: height / 2}
+          let bp = project([f.x, fy + 0.03, f.z], viewCam, width, height) ?? {x: width / 2, y: height / 2}
+          let pulse = 0.5 + 0.5 * sin(time * 2.2 + f.id * 1.7)
+          if f.grow >= 1 {
+            let threat = mode == "play" && any(shades, s => s.tid == f.id)
+            scale(1, 0.5, bp.x, bp.y) {
+              circle(bp.x, bp.y, 74 * u, fill: radial(bp.x, bp.y, 74 * u, [alpha(fc, 0.26 + pulse * 0.08), alpha(fc, 0.05), alpha(fc, 0)]))
+            }
+            circle(hp.x, hp.y, (28 + pulse * 5) * u, stroke: alpha(threat ? #ff6b9d : fc, 0.22 + pulse * 0.1), width: 1.4 * u)
+            rotate(time * 18 + f.id * 31, hp.x, hp.y) {
+              for k in range(4) {
+                rotate(k * 90, hp.x, hp.y) {
+                  line(hp.x, hp.y - 30 * u, hp.x, hp.y - (38 + pulse * 4) * u, stroke: alpha(lightGold, 0.45), width: 1.5 * u, cap: round)
+                }
+              }
+            }
+            if threat {
+              circle(hp.x, hp.y, (23 + pulse * 8) * u, stroke: alpha(#ff6b9d, 0.55 + pulse * 0.35), width: 2.2 * u)
+            }
+            for k in range(3) {
+              let fy2 = (time * 15 + k * 19 + f.id * 13) % 62
+              let fx2 = sin(time * 0.8 + k * 2.1 + f.id) * 22 * u
+              let al = clamp(1 - fy2 / 62, 0, 1)
+              circle(hp.x + fx2, hp.y - 16 * u - fy2 * u, (2.2 + al * 1.1) * u, fill: alpha(mix(fc, lightGold, 0.5), al * 0.85))
+              circle(hp.x + fx2, hp.y - 16 * u - fy2 * u, 5.5 * u, fill: alpha(fc, al * 0.16))
+            }
+          } else {
+            circle(hp.x, hp.y, (14 + pulse * 2.5) * u, fill: radial(hp.x, hp.y, (14 + pulse * 2.5) * u, [alpha(fc, 0.16 + pulse * 0.08), alpha(fc, 0)]))
+            circle(hp.x, hp.y, 16 * u, stroke: alpha(foreground, 0.2), width: 1.6 * u)
+            arc(hp.x, hp.y, 16 * u, -90, f.grow * 360, stroke: alpha(fc, 0.95), width: 2.4 * u, cap: round)
+            circle(hp.x, hp.y, 3.2 * u, fill: alpha(mix(fc, lightGold, 0.4), 0.85))
+          }
+        }
+
+        // ————— poussière lumineuse flottante —————
+        for k in range(12) {
+          let mh1 = hash(k, 11)
+          let mh2 = hash(k, 23)
+          let mx = width * (0.1 + mh1 * 0.8) + sin(time * (0.25 + mh2 * 0.3) + k * 1.7) * 26 * u
+          let my = height * (0.32 + mh2 * 0.34) + cos(time * (0.2 + mh1 * 0.3) + k * 2.3) * 20 * u - ((time * (5 + mh1 * 8)) % 74) * u
+          let ma = (0.25 + 0.35 * (0.5 + 0.5 * sin(time * 1.2 + k * 2.1))) * (mode == "over" ? 0.35 : 1)
+          circle(mx, my, 1.7 * u, fill: alpha(mix(gold, cyan, mh1), ma))
+          circle(mx, my, 5.2 * u, fill: alpha(mix(gold, cyan, mh1), ma * 0.18))
+        }
+
+        // ————— faisceau et bassin de lumière —————
+        if bOn > 0.01 {
+          let dx = tx - SX
+          let dy = ty - SY
+          let dl = max(sqrt(dx * dx + dy * dy), 1)
+          let nx = -dy / dl
+          let ny = dx / dl
+          let wS = 5 * u
+          let wT = RPOOL * 0.55
+          path([[SX + nx * wS, SY + ny * wS], [tx + nx * wT, ty + ny * wT], [tx - nx * wT, ty - ny * wT], [SX - nx * wS, SY - ny * wS]], closed: true, fill: linear(SX, SY, tx, ty, [alpha(lightGold, 0.20 * bOn), alpha(gold, 0.10 * bOn), alpha(deepGold, 0.03 * bOn)]))
+          path([[SX + nx * 2 * u, SY + ny * 2 * u], [tx + nx * wT * 0.5, ty + ny * wT * 0.5], [tx - nx * wT * 0.5, ty - ny * wT * 0.5], [SX - nx * 2 * u, SY - ny * 2 * u]], closed: true, fill: linear(SX, SY, tx, ty, [alpha(#ffffff, 0.22 * bOn), alpha(lightGold, 0.06 * bOn), alpha(deepGold, 0)]))
+          line(SX, SY, tx, ty, stroke: alpha(#fff8dc, 0.5 * bOn), width: 2.2 * u, cap: round)
+          for k in range(6) {
+            let ph = (time * 0.45 + k * 0.17) % 1
+            let px = SX + dx * ph + nx * sin(k * 4.1 + time * 2.0) * (8 + ph * 24) * u
+            let py = SY + dy * ph + ny * sin(k * 4.1 + time * 2.0) * (8 + ph * 24) * u
+            circle(px, py, (1.5 + ph * 1.3) * u, fill: alpha(lightGold, (1 - abs(ph - 0.5) * 1.4) * 0.5 * bOn))
+          }
+          scale(1, 0.88, tx, ty) {
+            circle(tx, ty, RPOOL * 1.38, fill: radial(tx, ty, RPOOL * 1.38, [alpha(deepGold, 0.14 * bOn), alpha(deepGold, 0)]))
+            circle(tx, ty, RPOOL, fill: radial(tx, ty, RPOOL, [alpha(lightGold, 0.40 * bOn), alpha(gold, 0.22 * bOn), alpha(deepGold, 0.07 * bOn), alpha(deepGold, 0)]))
+          }
+          let ph1 = (time * 0.55) % 1
+          let ph2 = (time * 0.55 + 0.5) % 1
+          scale(1, 0.88, tx, ty) {
+            circle(tx, ty, RPOOL * (0.28 + ph1 * 0.68), stroke: alpha(lightGold, (1 - ph1) * 0.34 * bOn), width: 1.6 * u)
+            circle(tx, ty, RPOOL * (0.28 + ph2 * 0.68), stroke: alpha(lightGold, (1 - ph2) * 0.26 * bOn), width: 1.4 * u)
+          }
+          rotate(time * 12, tx, ty) {
+            for k in range(8) {
+              rotate(k * 45, tx, ty) {
+                line(tx, ty - RPOOL * 0.5, tx, ty - RPOOL * 0.9, stroke: alpha(lightGold, 0.12 * bOn), width: 2 * u, cap: round)
+              }
+            }
+          }
+        }
+
+        // ————— anneaux d'aube —————
+        if clearing {
+          let cph = clamp((gt - clearAt) / 1.6, 0, 1)
+          let cp = project([0, 0.8, 0], viewCam, width, height) ?? {x: width / 2, y: height * 0.55}
+          let eR = (40 + cph * 360) * u
+          circle(cp.x, cp.y, 160 * u, fill: radial(cp.x, cp.y, 160 * u, [alpha(gold, 0.18 * (1 - cph * 0.5)), alpha(gold, 0)]))
+          scale(1, 0.55, cp.x, cp.y) {
+            circle(cp.x, cp.y, eR, stroke: alpha(lightGold, (1 - cph) * 0.55), width: 3 * u)
+            circle(cp.x, cp.y, eR * 0.72, stroke: alpha(gold, (1 - cph) * 0.35), width: 2 * u)
+          }
+        }
+
+        // ————— ombres —————
+        for s in shades {
+          let sxw = mode == "play" ? s.x : s.x + sin(time * 0.55 + s.phase) * 0.5
+          let szw = mode == "play" ? s.z : s.z + cos(time * 0.45 + s.phase) * 0.5
+          let syw = 0.68 * (1 - (sxw * sxw + szw * szw) / (R * R))
+          let bob = sin(time * 2.4 + s.phase) * 0.07
+          let sp = project([sxw, syw + 0.84 + bob, szw], viewCam, width, height) ?? {x: width / 2, y: height / 2}
+          let gd = project([sxw, syw + 0.02, szw], viewCam, width, height) ?? {x: width / 2, y: height / 2}
+          let tf = s.tid >= 0 ? flowers.find(f => f.id == s.tid) : null
+          let danger = tf != null && tf.grow >= 1
+          let near = bOn > 0.2 && (sp.x - tx) * (sp.x - tx) + (sp.y - ty) * (sp.y - ty) < (RPOOL + 10 * u) * (RPOOL + 10 * u)
+          let jit = near || s.stuck ? sin(time * 38 + s.id * 2.1) * 1.7 * u : 0
+          let bx2 = sp.x + jit
+          let by2 = sp.y
+          scale(1, 0.45, gd.x, gd.y) {
+            circle(gd.x, gd.y, 27 * u, fill: alpha(black, 0.42))
+          }
+          for k in range(3) {
+            let wob = sin(time * 3.2 + s.phase + k * 2.0) * 7 * u
+            let yy = by2 + (15 + k * 7) * u
+            line(bx2 + (k - 1) * 7 * u, yy, bx2 + (k - 1) * 8.5 * u + wob, yy + 14 * u, stroke: alpha(danger ? #ff5c93 : #8f5dff, 0.36 - k * 0.08), width: (3.4 - k * 0.7) * u, cap: round)
+          }
+          circle(bx2, by2, 36 * u, fill: radial(bx2, by2, 36 * u, [alpha(near ? gold : (danger ? #ff5c93 : #9b5cff), 0.30), alpha(#9b5cff, 0)]))
+          path([[bx2 - 15 * u, by2 - 9 * u], [bx2 - 10 * u, by2 - 22 * u], [bx2 - 1 * u, by2 - 15 * u]], closed: true, fill: #0b0718)
+          path([[bx2 + 15 * u, by2 - 9 * u], [bx2 + 10 * u, by2 - 22 * u], [bx2 + 1 * u, by2 - 15 * u]], closed: true, fill: #0b0718)
+          circle(bx2, by2, 17.5 * u, fill: #0c0819, stroke: alpha(near ? gold : (danger ? #ff6b9d : #a66bff), 0.7), width: 1.6 * u)
+          circle(bx2 - 11 * u, by2 + 5 * u, 9 * u, fill: #0c0819)
+          circle(bx2 + 11 * u, by2 + 5 * u, 9 * u, fill: #0c0819)
+          let ecol = near ? lightGold : (danger ? #ff7cae : #c38bff)
+          scale(1, 1.25, bx2, by2) {
+            circle(bx2 - 6.4 * u, by2 - 3 * u, 3.1 * u, fill: ecol)
+            circle(bx2 + 6.4 * u, by2 - 3 * u, 3.1 * u, fill: ecol)
+            circle(bx2 - 6.4 * u, by2 - 3 * u, 1.25 * u, fill: #1a0c2c)
+            circle(bx2 + 6.4 * u, by2 - 3 * u, 1.25 * u, fill: #1a0c2c)
+          }
+          if s.hp < s.max - 0.01 {
+            arc(bx2, by2 - 25 * u, 7 * u, -90, 360 * clamp(s.hp / max(s.max, 1), 0, 1), stroke: alpha(lightGold, 0.95), width: 2.2 * u, cap: round)
+          }
+          if s.stuck && mode == "play" {
+            let wob2 = sin(time * 18 + s.id) * 2 * u
+            line(bx2 - 8 * u, by2 + 14 * u, bx2 - 14 * u + wob2, by2 + 26 * u, stroke: alpha(#8f5dff, 0.7), width: 2.2 * u, cap: round)
+            line(bx2 + 8 * u, by2 + 14 * u, bx2 + 14 * u - wob2, by2 + 26 * u, stroke: alpha(#8f5dff, 0.7), width: 2.2 * u, cap: round)
+          }
+        }
+
+        // ————— particules —————
+        for b in bursts {
+          let al = clamp(b.life / max(b.max, 0.01), 0, 1)
+          circle(b.x, b.y, b.r * u * 2.2, fill: alpha(b.c, al * 0.14))
+          circle(b.x, b.y, b.r * u * (0.4 + al * 0.8), fill: alpha(b.c, al * 0.9))
+        }
+        for p in pops {
+          let al = clamp(p.life / max(p.max, 0.01), 0, 1)
+          text(p.text, p.x, p.y, size: p.size * u * (isScreen ? 1.2 : 1), align: "center", bold: true, color: alpha(p.c, al))
+        }
+
+        // ————— soleil —————
+        let sunPulse = (4 + sin(time * 1.8) * 3) * u
+        let sunR = 22 * u
+        let sunOff = mode == "over" ? 0.45 : 1.0
+        circle(SX, SY, 70 * u + sunPulse, fill: radial(SX, SY, 70 * u + sunPulse, [alpha(gold, 0.34 * sunOff), alpha(deepGold, 0.1 * sunOff), alpha(deepGold, 0)]))
+        rotate(time * 9, SX, SY) {
+          for i in range(12) {
+            rotate(i * 30, SX, SY) {
+              line(SX, SY - 29 * u, SX, SY - (35 + (i % 2) * 8) * u - sunPulse * 0.4, stroke: alpha(lightGold, 0.62 * sunOff), width: 2 * u, cap: round)
+            }
+          }
+        }
+        rotate(-time * 14, SX, SY) {
+          for i in range(8) {
+            rotate(i * 45 + 22.5, SX, SY) {
+              line(SX, SY - 23 * u, SX, SY - 28 * u - sunPulse * 0.25, stroke: alpha(gold, 0.5 * sunOff), width: 1.5 * u, cap: round)
+            }
+          }
+        }
+        circle(SX, SY, sunR, fill: radial(SX - 6 * u, SY - 7 * u, 27 * u, [alpha(#fffbe8, sunOff), alpha(lightGold, sunOff), alpha(gold, sunOff), alpha(deepGold, sunOff)]))
+        circle(SX, SY, sunR, stroke: alpha(#ffffff, 0.55 * sunOff), width: 1.2 * u)
+
+        // ————— vignette de blessure & nuit —————
+        if hurt > 0.01 {
+          rect(0, 0, width, height, fill: radial(width / 2, height / 2, max(width, height) * 0.72, [alpha(red, 0), alpha(red, 0), alpha(red, 0.42 * hurt)]))
+        }
+        if mode == "over" {
+          rect(0, 0, width, height, fill: alpha(ink, 0.46))
+        }
+      }
+    }
+  }
+
+  // ————— tuile d'accueil —————
+  Box {
+    fill: true
+    background: ink
+    clip: true
+    radius: 22 * corners
+    onTap: {
+      if mode == "play" {
+        paused = false
+        screen()
+      } else if mode == "over" {
+        newGame = newGame + 1
+        screen()
+      } else {
+        screen()
+      }
+    }
+
+    Stage { viewCam: camTile; logicalW: W; sunY: 126; isScreen: false }
+
+    Column {
+      fill: true
+      Row {
+        fill: width
+        align: center
+        padding: [18, 16, 18, 0]
+        Column {
+          weight: 1
+          gap: 1
+          Text { text: "✦ HÉLIOTROPE"; font: serif; fontSize: 15; letterSpacing: 2.4; bold: true; color: lightGold; maxLines: 1 }
+          Text { text: "L'ÉVEIL DU JARDIN ENDORMI"; style: label; fontSize: 8; letterSpacing: 1.1; color: alpha(foreground, 0.48); maxLines: 1 }
+        }
+        if best > 0 && mode == "title" {
+          Text { text: "RECORD ${fmtNum(best)}"; style: small; fontSize: 10; bold: true; letterSpacing: 1.1; color: alpha(lightGold, 0.82) }
+        }
+      }
+      Spacer { weight: 1 }
+      if mode == "title" {
+        Column {
+          fill: width
+          align: center
+          gap: 6
+          padding: [20, 14, 20, 10]
+          background: linear(0, 0, 0, 1, [alpha(ink, 0), alpha(ink, 0.78), alpha(ink, 0.95)])
+          Text { text: "HÉLIOTROPE"; font: serif; fontSize: 27; fontWeight: 700; letterSpacing: 2.4; color: #fff3d1; align: center; maxLines: 1 }
+          Text { text: "Ton doigt est un rayon de soleil. Fais éclore les bourgeons, brûle les ombres avant qu'elles ne fanent tes fleurs."; style: small; fontSize: 11; color: alpha(foreground, 0.78); align: center; maxLines: 3 }
+          Box {
+            background: linear(0, 0, 1, 0, [gold, deepGold])
+            radius: 24 * corners
+            padding: [11, 30]
+            Text { text: "✦  ÉVEILLER LE JARDIN"; style: small; fontSize: 12; bold: true; letterSpacing: 1.2; color: #241505; align: center }
+          }
+          if best > 0 {
+            Text { text: "Meilleur : ${fmtNum(best)}  ·  Vague ${bestWave}"; style: muted; fontSize: 10.5; color: alpha(foreground, 0.55); align: center }
+          } else {
+            Text { text: "Touche pour ouvrir le jardin"; style: muted; fontSize: 9.5; letterSpacing: 0.8; color: alpha(foreground, 0.45); align: center }
+          }
+        }
+      } else if mode == "play" {
+        Column {
+          fill: width
+          align: center
+          gap: 6
+          padding: [20, 14, 20, 10]
+          background: linear(0, 0, 0, 1, [alpha(ink, 0), alpha(ink, 0.8), alpha(ink, 0.95)])
+          Text { text: "VAGUE ${wave}  ·  ${bloomedCount}/${len(flowers)} ÉCLOS"; style: label; fontSize: 10; letterSpacing: 1.4; color: alpha(lightGold, 0.85); align: center }
+          Text { text: "${fmtNum(score)}"; font: serif; fontSize: 30; bold: true; color: #fff3d1; align: center }
+          Box {
+            background: linear(0, 0, 1, 0, [gold, deepGold])
+            radius: 24 * corners
+            padding: [11, 30]
+            Text { text: "✦  REPRENDRE"; style: small; fontSize: 12; bold: true; letterSpacing: 1.2; color: #241505; align: center }
+          }
+          Text { text: "ÉCLATS DE SOLEIL ${lives}/3"; style: muted; fontSize: 9.5; letterSpacing: 0.9; color: alpha(foreground, 0.5); align: center }
+        }
+      } else {
+        Column {
+          fill: width
+          align: center
+          gap: 6
+          padding: [20, 14, 20, 12]
+          background: linear(0, 0, 0, 1, [alpha(ink, 0), alpha(ink, 0.84), alpha(ink, 0.96)])
+          Text { text: "LA NUIT EST TOMBÉE"; font: serif; fontSize: 22; bold: true; letterSpacing: 2; color: #ffd9e6; align: center; maxLines: 1 }
+          Text { text: "Score ${fmtNum(score)}  ·  Vague ${wave}"; style: small; fontSize: 12; color: alpha(foreground, 0.8); align: center }
+          if newRecord {
+            Text { text: "✦ NOUVEAU RECORD ✦"; style: label; fontSize: 10; letterSpacing: 1.4; color: gold; align: center }
+          }
+          Box {
+            background: linear(0, 0, 1, 0, [gold, deepGold])
+            radius: 24 * corners
+            padding: [11, 30]
+            Text { text: "✦  REJOUER"; style: small; fontSize: 12; bold: true; letterSpacing: 1.2; color: #241505; align: center }
+          }
+          Text { text: "Meilleur : ${fmtNum(best)}  ·  Vague ${bestWave}"; style: muted; fontSize: 10.5; color: alpha(foreground, 0.55) }
+        }
+      }
+    }
+  }
+
+  // ————— écran de jeu plein écran —————
+  screen {
+    title: "Héliotrope"
+    Box {
+      fill: true
+      background: ink
+
+      Box {
+        fill: true
+        onTouch: fingers = touches
+        Stage { viewCam: camS; logicalW: SW; sunY: 184; isScreen: true }
+      }
+
+      Column {
+        fill: true
+        padding: [22, 18, 22, 22]
+
+        if mode != "title" {
+          Row {
+            fill: width
+            align: center
+            gap: 10
+            Column {
+              weight: 1
+              gap: 2
+              Text { text: "✦ HÉLIOTROPE"; font: serif; fontSize: 19; bold: true; letterSpacing: 2.6; color: lightGold; maxLines: 1 }
+              Text { text: "VAGUE ${wave}  ·  ${bloomedCount}/${max(len(flowers), 1)} ÉCLOS"; style: label; fontSize: 10; letterSpacing: 1.6; color: alpha(foreground, 0.62) }
+            }
+            if mode == "play" && !clearing {
+              Box {
+                width: 46
+                height: 46
+                radius: 23 * corners
+                background: alpha(ink, 0.55)
+                border: 1
+                borderColor: alpha(lightGold, 0.28)
+                align: center
+                onTap: { paused = !paused }
+                Text { text: paused ? "▶" : "❚❚"; fontSize: 15; color: lightGold; align: center; bold: true }
+              }
+            }
+          }
+          Spacer { height: 10 }
+          Row {
+            fill: width
+            align: center
+            gap: 8
+            Row {
+              weight: 1
+              gap: 5
+              align: center
+              for i in range(3) {
+                Text { text: "✦"; fontSize: 19; bold: true; color: i < lives ? lightGold : alpha(foreground, 0.16) }
+              }
+              if combo >= 2 {
+                Box {
+                  background: alpha(gold, 0.18)
+                  border: 1
+                  borderColor: alpha(gold, 0.4)
+                  radius: 11 * corners
+                  padding: [3, 7]
+                  Text { text: "SÉRIE ×${combo}"; style: label; fontSize: 9; bold: true; letterSpacing: 0.8; color: lightGold; maxLines: 1 }
+                }
+              }
+            }
+            Column {
+              width: 138
+              align: end
+              gap: 0
+              Text { text: "${fmtNum(score)}"; font: serif; fontSize: 31; bold: true; color: #fff3d1; align: end; maxLines: 1 }
+              Text { text: "RECORD ${fmtNum(best)}"; style: muted; fontSize: 8.5; letterSpacing: 0.8; color: alpha(foreground, 0.5); align: end; maxLines: 1 }
+            }
+          }
+        }
+        Spacer { weight: 1 }
+        if mode == "play" && !paused && !clearing && wave == 1 {
+          Column {
+            fill: width
+            align: center
+            padding: [10, 8]
+            radius: 18 * corners
+            background: alpha(ink, 0.42)
+            border: 1
+            borderColor: alpha(lightGold, 0.14)
+            Text { text: "☀  Glisse ton doigt : le rayon fait éclore et brûle les ombres"; style: small; fontSize: 12; color: alpha(foreground, 0.8); align: center; maxLines: 2 }
+          }
+        }
+      }
+
+      if mode == "title" {
+        Column {
+          fill: true
+          align: center
+          padding: [22, 22, 22, 30]
+          Column {
+            align: center
+            gap: 3
+            padding: [16, 9, 16, 11]
+            radius: 20 * corners
+            background: alpha(ink, 0.38)
+            border: 1
+            borderColor: alpha(gold, 0.22)
+            Text { text: "✦"; fontSize: 15; color: lightGold; align: center }
+            Text { text: "HÉLIOTROPE"; font: serif; fontSize: 33; fontWeight: 700; letterSpacing: 3.6; color: #fff3d1; align: center; maxLines: 1 }
+            Text { text: "L'ÉVEIL DU JARDIN ENDORMI"; style: label; fontSize: 9; letterSpacing: 1.9; color: alpha(lightGold, 0.86); align: center; maxLines: 1 }
+          }
+          Spacer { weight: 1 }
+          Column {
+            fill: width
+            align: center
+            gap: 8
+            padding: [16, 14, 14, 14]
+            radius: 24 * corners
+            background: alpha(ink, 0.66)
+            border: 1
+            borderColor: alpha(gold, 0.34)
+            Text { text: "Ton doigt est un rayon de soleil : fais éclore les bourgeons de cristal et brûle les ombres avant qu'elles ne fanent tes fleurs."; style: small; fontSize: 11; color: alpha(foreground, 0.85); align: center; maxLines: 4 }
+            Text { text: "☀  Maintiens et glisse pour diriger le rayon\n⏸  Relâche : le temps du jardin se fige"; style: small; fontSize: 10; color: alpha(foreground, 0.6); align: center; maxLines: 2 }
+            Box {
+              fill: width
+              background: linear(0, 0, 1, 0, [gold, deepGold])
+              radius: 24 * corners
+              padding: [12, 20]
+              onTap: { newGame = newGame + 1 }
+              Text { text: "✦  ÉVEILLER LE JARDIN"; style: small; fontSize: 12.5; bold: true; letterSpacing: 1.3; color: #241505; align: center }
+            }
+            if best > 0 {
+              Text { text: "Meilleur : ${fmtNum(best)}  ·  Vague ${bestWave}"; style: muted; fontSize: 10.5; color: alpha(foreground, 0.58); align: center }
+            }
+          }
+        }
+      }
+
+      if mode == "play" && clearing && !paused {
+        Column {
+          fill: true
+          align: center
+          justify: center
+          padding: 30
+          Column {
+            fill: width
+            align: center
+            gap: 9
+            padding: [22, 24]
+            radius: 26 * corners
+            background: alpha(ink, 0.72)
+            border: 1
+            borderColor: alpha(gold, 0.4)
+            Text { text: "AUBE"; font: serif; fontSize: 44; fontWeight: 700; letterSpacing: 8; color: #fff3d1; align: center; maxLines: 1 }
+            Text { text: "Vague ${wave} sauvée  ·  +${fmtNum(lastBonus)}"; style: label; fontSize: 12; letterSpacing: 1.4; color: lightGold; align: center }
+            Progress { value: progressClear; max: 1; color: gold; track: alpha(foreground, 0.14) }
+            Text { text: "Maintiens ton doigt pour appeler la vague suivante"; style: small; fontSize: 11; color: alpha(foreground, 0.65); align: center }
+          }
+        }
+      }
+
+      if mode == "play" && paused && !clearing {
+        Column {
+          fill: true
+          align: center
+          justify: center
+          padding: 30
+          background: alpha(ink, 0.66)
+          Column {
+            fill: width
+            align: center
+            gap: 11
+            padding: [24, 22]
+            radius: 26 * corners
+            background: alpha(ink, 0.78)
+            border: 1
+            borderColor: alpha(lightGold, 0.3)
+            Text { text: "PAUSE"; font: serif; fontSize: 38; fontWeight: 700; letterSpacing: 6; color: #fff3d1; align: center }
+            Text { text: "Le jardin retient son souffle."; style: small; fontSize: 13; color: alpha(foreground, 0.68); align: center }
+            Spacer { height: 2 }
+            Box {
+              fill: width
+              background: linear(0, 0, 1, 0, [gold, deepGold])
+              radius: 22 * corners
+              padding: [13, 20]
+              onTap: { paused = false }
+              Text { text: "✦  REPRENDRE"; style: small; fontSize: 13; bold: true; letterSpacing: 1.3; color: #241505; align: center }
+            }
+            Box {
+              fill: width
+              background: alpha(foreground, 0.08)
+              border: 1
+              borderColor: alpha(lightGold, 0.25)
+              radius: 22 * corners
+              padding: [13, 20]
+              onTap: { newGame = newGame + 1 }
+              Text { text: "RECOMMENCER"; style: small; fontSize: 13; bold: true; letterSpacing: 1.3; color: lightGold; align: center }
+            }
+            Box {
+              fill: width
+              background: alpha(foreground, 0.05)
+              border: 1
+              borderColor: alpha(foreground, 0.14)
+              radius: 22 * corners
+              padding: [13, 20]
+              onTap: { paused = true; close() }
+              Text { text: "QUITTER"; style: small; fontSize: 13; letterSpacing: 1.3; color: alpha(foreground, 0.72); align: center }
+            }
+          }
+        }
+      }
+
+      if mode == "over" {
+        Column {
+          fill: true
+          align: center
+          justify: center
+          padding: 18
+          background: alpha(ink, 0.52)
+          Column {
+            fill: width
+            align: center
+            gap: 10
+            padding: [22, 24]
+            radius: 28 * corners
+            background: alpha(ink, 0.82)
+            border: 1
+            borderColor: alpha(#ff8fb3, 0.35)
+            Text { text: "LA NUIT EST TOMBÉE"; font: serif; fontSize: 22; fontWeight: 700; letterSpacing: 1.4; color: #ffd9e6; align: center; maxLines: 1 }
+            Text { text: "${fmtNum(score)}"; font: serif; fontSize: 54; fontWeight: 700; color: #fff3d1; align: center }
+            Text { text: "Vague ${wave}  ·  ${bloomedCount}/${max(len(flowers), 1)} fleurs écloses"; style: small; fontSize: 12; color: alpha(foreground, 0.7); align: center }
+            if newRecord {
+              Text { text: "✦ NOUVEAU RECORD ✦"; style: label; fontSize: 11; letterSpacing: 1.8; color: gold }
+            }
+            Spacer { height: 4 }
+            Box {
+              fill: width
+              background: linear(0, 0, 1, 0, [gold, deepGold])
+              radius: 24 * corners
+              padding: [14, 24]
+              onTap: { newGame = newGame + 1 }
+              Text { text: "✦  REJOUER"; style: small; fontSize: 14; bold: true; letterSpacing: 1.4; color: #241505; align: center }
+            }
+            Box {
+              fill: width
+              background: alpha(foreground, 0.06)
+              border: 1
+              borderColor: alpha(foreground, 0.16)
+              radius: 24 * corners
+              padding: [13, 24]
+              onTap: close()
+              Text { text: "FERMER"; style: small; fontSize: 13; letterSpacing: 1.3; color: alpha(foreground, 0.72); align: center }
+            }
+            Text { text: "Meilleur : ${fmtNum(best)}  ·  Vague ${bestWave}"; style: muted; fontSize: 11; color: alpha(foreground, 0.55); align: center }
+          }
+        }
+      }
+    }
+  }
+}
