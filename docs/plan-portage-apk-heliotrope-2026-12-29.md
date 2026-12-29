@@ -19,3 +19,12 @@ Lots :
 4. Qualification S24+, release GitHub APK + SHA-256.
 
 Exécutant à désigner par Rom. Aucun lancement sans son GO par lot.
+
+## Idées en réserve, après jeu complet fidèle au widget
+- Particules et bloom GPU : pollen doré dans le rayon, éclats à l'éclosion.
+- Ombres qui se dissolvent en fumée violette sous le rayon.
+- Saisons/biomes par vague : nuit, aube, crépuscule, hiver cristallin.
+- Fleurs spéciales : fleur-lune qui gèle les ombres, fleur-soleil en zone.
+- Score persistant, meilleur score, classement local.
+- Musique générative synthétisée, notes cristallines à l'éclosion, combo = gamme.
+- Mode zen sans ombres.
