@@ -453,7 +453,7 @@ fn verify_pattern(base: *mut u8, start: usize, end: usize, seed: u64) -> Result<
 
 fn dma_buf_sync(fd: i32, flags: u64) -> io::Result<()> {
     let sync = DmaBufSync { flags };
-    if unsafe { libc::ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync) } < 0 {
+    if unsafe { libc::ioctl(fd, DMA_BUF_IOCTL_SYNC as libc::c_int, &sync) } < 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())
