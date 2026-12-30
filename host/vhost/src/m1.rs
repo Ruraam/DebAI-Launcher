@@ -217,7 +217,11 @@ fn listener_thread(
 
     let mut packet_bytes = [0u8; M0_PACKET_SIZE];
     let mut fds = [-1i32; 2];
-    let (received, fd_count) = conn.recv_with_fds(&mut packet_bytes, &mut fds)
+    let mut packet_iov = [libc::iovec {
+        iov_base: packet_bytes.as_mut_ptr().cast::<libc::c_void>(),
+        iov_len: packet_bytes.len(),
+    }];
+    let (received, fd_count) = conn.recv_with_fds(&mut packet_iov, &mut fds)
         .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
     if received != M0_PACKET_SIZE || fd_count != 1 {
         for fd in fds.iter().take(fd_count) { unsafe { libc::close(*fd); } }
