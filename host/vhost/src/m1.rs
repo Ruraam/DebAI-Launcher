@@ -221,7 +221,10 @@ fn listener_thread(
         iov_base: packet_bytes.as_mut_ptr().cast::<libc::c_void>(),
         iov_len: packet_bytes.len(),
     }];
-    let (received, fd_count) = conn.recv_with_fds(&mut packet_iov, &mut fds)
+    // SAFETY: packet_iov points to a live, writable packet buffer and fds
+    // points to two initialized slots; recv_with_fds writes only within these
+    // caller-provided buffers and returns ownership of any received descriptors.
+    let (received, fd_count) = unsafe { conn.recv_with_fds(&mut packet_iov, &mut fds) }
         .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
     if received != M0_PACKET_SIZE || fd_count != 1 {
         for fd in fds.iter().take(fd_count) { unsafe { libc::close(*fd); } }
@@ -232,7 +235,7 @@ fn listener_thread(
     }
     let packet = unsafe { ptr::read_unaligned(packet_bytes.as_ptr() as *const M0Packet) };
     let file = unsafe { File::from_raw_fd(fds[0]) };
-    let result = handle_packet(&conn, packet, file, backend_req, identity_slot, memtable);
+    let result = handle_packet(packet, file, backend_req, identity_slot, memtable);
     match result {
         Ok(()) => {
             send_ack(&conn, true, 0, "complete");
@@ -248,7 +251,6 @@ fn listener_thread(
 }
 
 fn handle_packet(
-    conn: &UnixStream,
     packet: M0Packet,
     file: File,
     backend_req: Arc<BackendReqSlot>,

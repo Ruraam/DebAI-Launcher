@@ -388,7 +388,7 @@ impl Backend {
         let contiguous = ranges
             .iter()
             .enumerate()
-            .all(|(i, (gpa, len))| *gpa == ranges[0].0 + ranges[..i].iter().map(|r| r.1).sum::<u64>())
+            .all(|(i, (gpa, _len))| *gpa == ranges[0].0 + ranges[..i].iter().map(|r| r.1).sum::<u64>())
             && !ranges.is_empty();
         let gpa0 = ranges.first().map(|r| r.0).unwrap_or(0);
         let mut left = wanted;
