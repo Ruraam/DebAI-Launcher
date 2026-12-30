@@ -3,6 +3,9 @@ use std::io;
 use std::io::{Read, Write};
 use std::mem::size_of;
 use std::os::fd::AsRawFd;
+use vhost::vhost_user::Backend as VhostBackendReq;
+
+mod m1;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::{Arc, Mutex};
 
@@ -216,6 +219,10 @@ struct Backend {
     stats: Stats,
     acked: u64,
     event_idx: bool,
+    m1_enabled: bool,
+    m1_backend_req: Arc<m1::BackendReqSlot>,
+    m1_identity: Arc<Mutex<Option<m1::M1Identity>>>,
+    m1_memtable: Arc<m1::M1MemTableSlot>,
 }
 
 fn fnv(data: &[u8], mut h: u64) -> u64 {
@@ -247,6 +254,10 @@ impl Backend {
             stats: Stats::default(),
             acked: 0,
             event_idx: false,
+            m1_enabled: std::env::var("APKARCHY_M1_PHYSMEM").map(|v| v == "1").unwrap_or(false),
+            m1_backend_req: Arc::new(m1::BackendReqSlot::new()),
+            m1_identity: Arc::new(Mutex::new(None)),
+            m1_memtable: Arc::new(m1::M1MemTableSlot::new()),
         }
     }
 
@@ -598,9 +609,22 @@ impl VhostUserBackendMut for Backend {
     }
 
     fn protocol_features(&self) -> VhostUserProtocolFeatures {
-        VhostUserProtocolFeatures::MQ
+        let base = VhostUserProtocolFeatures::MQ
             | VhostUserProtocolFeatures::CONFIG
-            | VhostUserProtocolFeatures::REPLY_ACK
+            | VhostUserProtocolFeatures::REPLY_ACK;
+        if self.m1_enabled {
+            base
+                | VhostUserProtocolFeatures::BACKEND_REQ
+                | VhostUserProtocolFeatures::BACKEND_SEND_FD
+                | VhostUserProtocolFeatures::SHARED_OBJECT
+        } else {
+            base
+        }
+    }
+
+    fn set_backend_req_fd(&mut self, backend: VhostBackendReq) {
+        backend.set_shared_object_flag(self.m1_enabled);
+        self.m1_backend_req.set(backend);
     }
 
     fn set_event_idx(&mut self, enabled: bool) {
@@ -610,25 +634,72 @@ impl VhostUserBackendMut for Backend {
     fn update_memory(&mut self, mem: GuestMemoryAtomic<GuestMemoryMmap>) -> io::Result<()> {
         let memory = mem.memory();
         for region in memory.iter() {
-            let file_offset = region.file_offset();
-            eprintln!(
-                "debai-wl: memory region gpa=0x{:x} size={} host=0x{:x} file_offset={:?}",
-                region.start_addr().0,
-                region.len(),
-                region.as_ptr() as usize,
-                file_offset.as_ref().map(|f| (f.start(), f.file().as_raw_fd()))
-            );
-            if let (Some(control), Some(file_offset)) = (self.control.as_mut(), file_offset) {
-                let line = format!(
-                    "mem {} {} {}\n",
+            if let Some(offset) = region.file_offset() {
+                let fd = offset.file().as_raw_fd();
+                let (dev, ino, fd_size) = if self.m1_enabled {
+                    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+                    if unsafe { libc::fstat(fd, &mut st) } < 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    let dev = st.st_dev as u64;
+                    let ino = st.st_ino as u64;
+                    let fd_size = st.st_size as u64;
+                    if let Some(expected) = *self.m1_identity.lock().unwrap() {
+                        if region.len() == expected.size {
+                            if offset.start() == expected.offset
+                                && dev == expected.dev
+                                && ino == expected.ino
+                                && fd_size == expected.size
+                            {
+                                let gpa = region.start_addr().0;
+                                self.m1_memtable.set(gpa);
+                                eprintln!(
+                                    "M1_BACKEND_MEMTABLE_IDENTITY=PASS gpa=0x{:x} size={} offset={} dev={} ino={} fd={}",
+                                    gpa, region.len(), offset.start(), dev, ino, fd
+                                );
+                            } else {
+                                eprintln!(
+                                    "M1_BACKEND_MEMTABLE_IDENTITY=BLOCKED gpa=0x{:x} size={} offset={} dev={} ino={} fd_size={} expected_offset={} expected_dev={} expected_ino={} expected_size={}",
+                                    region.start_addr().0, region.len(), offset.start(), dev, ino,
+                                    fd_size, expected.offset, expected.dev, expected.ino, expected.size
+                                );
+                            }
+                        }
+                    }
+                    (dev, ino, fd_size)
+                } else {
+                    (0, 0, 0)
+                };
+                eprintln!(
+                    "debai-wl: memory region gpa=0x{:x} size={} host=0x{:x} file_offset={:?}",
                     region.start_addr().0,
                     region.len(),
-                    file_offset.start()
+                    region.as_ptr() as usize,
+                    Some((offset.start(), fd))
                 );
-                if let Err(e) = control.fd_line(&line, file_offset.file().as_raw_fd()) {
-                    eprintln!("debai-wl: control fd_line write failed: {e}");
-                    return Err(e);
+                if let Some(control) = self.control.as_mut() {
+                    let line = if self.m1_enabled {
+                        format!(
+                            "mem {} {} {} {} {} {}\n",
+                            region.start_addr().0, region.len(), offset.start(),
+                            dev, ino, fd_size
+                        )
+                    } else {
+                        format!(
+                            "mem {} {} {}\n",
+                            region.start_addr().0, region.len(), offset.start()
+                        )
+                    };
+                    if let Err(e) = control.fd_line(&line, fd) {
+                        eprintln!("debai-wl: control fd_line write failed: {e}");
+                        return Err(e);
+                    }
                 }
+            } else {
+                eprintln!(
+                    "debai-wl: memory region without file backing gpa=0x{:x} size={}",
+                    region.start_addr().0, region.len()
+                );
             }
         }
         self.mem = mem;
@@ -673,8 +744,9 @@ impl VhostUserBackendMut for Backend {
 
 fn main() -> io::Result<()> {
     let path = std::env::args().nth(1).unwrap_or_else(|| "/data/local/tmp/debai-wl.sock".to_string());
-    let control = match std::env::args().nth(2) {
-        Some(p) => Some(Control::accept(&p)?),
+    let control_path = std::env::args().nth(2);
+    let control = match control_path.as_deref() {
+        Some(p) => Some(Control::accept(p)?),
         None => None,
     };
     let release_queue = Arc::new(Mutex::new(VecDeque::new()));
@@ -695,6 +767,13 @@ fn main() -> io::Result<()> {
     let mut backend = Backend::with_control(control, release_queue);
     backend.release_eventfd = Some(Arc::clone(&release_eventfd));
     backend.exit_eventfd = Some(Arc::clone(&exit_eventfd));
+    if control_path.is_some() && backend.m1_enabled {
+        m1::spawn_listener(
+            Arc::clone(&backend.m1_backend_req),
+            Arc::clone(&backend.m1_identity),
+            Arc::clone(&backend.m1_memtable),
+        )?;
+    }
     let backend = Arc::new(Mutex::new(backend));
     let mut daemon = match VhostUserDaemon::new("debai-wl".to_string(), backend, mem) {
         Ok(daemon) => daemon,

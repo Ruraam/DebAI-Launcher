@@ -59,6 +59,8 @@ dependencies = [
 name = "debai-vhost"
 version = "0.1.0"
 dependencies = [
+ "libc",
+ "uuid",
  "vhost",
  "vhost-user-backend",
  "virtio-queue",

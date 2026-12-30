@@ -10,6 +10,8 @@ vhost-user-backend = "0.20"
 virtio-queue = "0.16"
 vm-memory = { version = "0.16", features = ["backend-mmap"] }
 vmm-sys-util = "0.14"
+libc = "0.2"
+uuid = "1"
 
 [profile.release]
 opt-level = 3
