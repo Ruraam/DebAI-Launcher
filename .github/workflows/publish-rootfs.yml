@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Download the validated artifact from the given run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: debian-rootfs-${{ inputs.version }}
           path: dist
